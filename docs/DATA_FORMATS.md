@@ -10,6 +10,7 @@ data/
   hud.json
   player.json
   noise.json
+  audio.json
   guards.json
   gadgets.json
   difficulty.json
@@ -78,13 +79,14 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "health": 100,
   "healthStep": 25,
   "healthRegenPerSecond": 2.0,
   "walkSpeed": 3.5,
   "runSpeed": 6.0,
   "crouchSpeed": 1.8,
+  "carrySpeedMultiplier": 0.6,
   "capsuleRadius": 0.3,
   "heightStanding": 1.8,
   "heightCrouched": 1.15,
@@ -94,7 +96,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
   "stepHeight": 0.3,
   "jumpSpeed": 4.2,
   "gravity": 9.81,
-  "interactReach": 2.0,
+  "interactReach": 2.5,
   "checkpointReach": 1.2,
   "doorOpenSeconds": 0.5,
   "fallDamageStartsAt": 4.0,
@@ -106,7 +108,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 }
 ```
 
-`heightStanding` and `heightCrouched` are the capsule heights, including both rounded ends. `gravity` is in m/s². `interactReach` is how far away a door can be used. `profileCrouched` and `profileStill` scale the visibility value. `fullLightLevel` is the light on the body that reads as 100: lower it to make the player show up more. `sampleHeights` are the shares of body height where light is measured (D-024). Health heals at `healthRegenPerSecond` up to the next multiple of `healthStep`. A fall of more than `fallDamageStartsAt` metres hurts, rising evenly to all of `health` at `fallLethalAt`. `checkpointReach` is how close to a checkpoint keeps it. The carry limits are not read yet.
+`heightStanding` and `heightCrouched` are the capsule heights, including both rounded ends. `gravity` is in m/s². `interactReach` is how far away something can be used. `carrySpeedMultiplier` scales every speed while carrying a body. `profileCrouched` and `profileStill` scale the visibility value. `fullLightLevel` is the light on the body that reads as 100: lower it to make the player show up more. `sampleHeights` are the shares of body height where light is measured (D-024). Health heals at `healthRegenPerSecond` up to the next multiple of `healthStep`. A fall of more than `fallDamageStartsAt` metres hurts, rising evenly to all of `health` at `fallLethalAt`. `checkpointReach` is how close to a checkpoint keeps it. The player starts each mission with the full carry limit of coins, lockpicks and darts; `smokeBombs` and `jammers` are read with those gadgets.
 
 ## 2. noise.json
 
@@ -125,7 +127,7 @@ Noise radius (metres) per action, and surface and wall modifiers.
 }
 ```
 
-Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all four materials are required), `closedDoorMultiplier` and `wallMultiplierPerMetre`. `dart` and `lockpick` are read from M9.
+Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all four materials are required), `closedDoorMultiplier` `wallMultiplierPerMetre`, `dart` and `lockpick`. A thrown coin's radius is also scaled by the surface it lands on (D-042).
 
 A noise reaches `radius x sensitivity` metres in the open. Each closed door in the way multiplies that by `closedDoorMultiplier`, and solid wall by `wallMultiplierPerMetre` to the power of its thickness in metres (D-033).
 
@@ -133,7 +135,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "navigation": { "cellSize": 0.5 },
   "types": {
     "patrol": {
@@ -155,7 +157,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
       "walkWithinDegrees": 60,
       "doorReach": 0.9,
       "retrySeconds": 2.0,
-      "walkAnimation": { "strideMetres": 1.5, "legSwingDegrees": 32, "armSwingDegrees": 24, "blendSeconds": 0.2 },
+      "walkAnimation": { "strideMetres": 1.5, "legSwingDegrees": 32, "armSwingDegrees": 24, "blendSeconds": 0.2, "strikeSeconds": 0.35, "strikeArmDegrees": 110 },
       "flashlight": {
         "color": [0.85, 0.92, 1.0], "intensity": 3.5, "range": 11, "coneDegrees": 48, "pitchDownDegrees": 16,
         "offset": { "up": 1.2, "forward": 0.18, "right": 0.22 }
@@ -172,7 +174,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 `inherits` copies a base type, then overrides the listed fields.
 
-`cellSize` is the width of a navigation cell. `walkWithinDegrees`: a guard turns on the spot until it faces this close to the way it is going. `doorReach` is how far ahead a closed door is opened. `retrySeconds` is how long a blocked guard waits before trying again. `strideMetres` is the ground covered by one walk cycle (two steps), and `blendSeconds` the time from standing to a full swing. The flashlight `offset` is from the feet; `forward` and `right` together must stay within `body.radius`, so that the light cannot end up inside a wall.
+`cellSize` is the width of a navigation cell. `walkWithinDegrees`: a guard turns on the spot until it faces this close to the way it is going. `doorReach` is how far ahead a closed door is opened. `retrySeconds` is how long a blocked guard waits before trying again. `strideMetres` is the ground covered by one walk cycle (two steps), and `blendSeconds` the time from standing to a full swing. A blow swings the arm up by `strikeArmDegrees` over `strikeSeconds`. The flashlight `offset` is from the feet; `forward` and `right` together must stay within `body.radius`, so that the light cannot end up inside a wall.
 
 `shadowWidth` is the width of the square box that blocks lamp light for the visibility value. `vision` is explained in D-030 and D-031: `range` and `fovDegrees` make the view, `closeAwareness` and `closeFovDegrees` the near zone where light does not matter, `unseenBelow` is the visibility value that hides the player, `movingFactor` speeds detection of a moving player, `forgetSeconds` empties a full awareness ring, `noticeAt` is the awareness at which the guard stops to look, and `eyeHeight` is where it sees and hears from. `hearing.sensitivity` multiplies every noise radius. `timers.suspiciousSeconds` is how long a suspicious guard looks, `searchSeconds` how long it searches once it is there, `alertLoseSightSeconds` how long an alerted guard goes on without seeing the player, and `returnToCalmSeconds` how long a returning guard with no way back keeps trying.
 
@@ -180,7 +182,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 `alarm` is for the whole building (D-035, D-036): the alarm leads to lockdown after `lockdownAfterSeconds`, which brings `extraGuardsOnLockdown` of the level's reinforcements, and the mission fails when `failWhenSeenBy` guards see the player at once.
 
-Loaded so far (M8): `navigation`, `alarm`, and per type everything shown for `patrol` except `health` (read with the dart pistol in M9), all required. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
+Loaded so far (M9): `navigation`, `alarm`, and per type everything shown for `patrol` except `health` (nothing wears a guard down: one dart or one takedown is enough), all required. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
 
 ## 4. gadgets.json
 
@@ -188,17 +190,42 @@ Loaded so far (M8): `navigation`, `alarm`, and per type everything shown for `pa
 {
   "version": 1,
   "gadgets": {
-    "stunBaton":   { "type": "melee", "takedownSeconds": 1.5, "fromBehindOnly": true, "unlockedAt": "start", "cost": 0 },
-    "dartPistol":  { "type": "ranged", "darts": 6, "sleepSeconds": 1.0, "range": 20, "unlockedAt": "start", "cost": 0 },
-    "lockpick":    { "type": "tool", "pickSecondsByTier": [3, 5, 8], "unlockedAt": "start", "cost": 0 },
-    "coin":        { "type": "throwable", "noiseRadius": 12, "unlockedAt": "start", "cost": 0 },
-    "smokeBomb":   { "type": "throwable", "radius": 4, "durationSeconds": 8, "unlockedAt": "mission_02", "cost": 4000 },
-    "jammer":      { "type": "device", "radius": 10, "durationSeconds": 15, "unlockedAt": "mission_02", "cost": 6000 },
-    "grapple":     { "type": "tool", "range": 15, "cooldownSeconds": 6, "unlockedAt": "mission_03", "cost": 9000 },
-    "sleepGrenade":{ "type": "throwable", "radius": 5, "sleepSeconds": 3, "unlockedAt": "mission_05", "cost": 12000 }
+    "stunBaton":  { "takedownSeconds": 1.5, "reach": 1.4, "behindDegrees": 120, "aimDegrees": 60, "swingSeconds": 0.6 },
+    "dartPistol": { "sleepSeconds": 1.0, "range": 20, "cooldownSeconds": 1.0, "lampHitRadius": 0.25 },
+    "lockpick":   { "pickSecondsByTier": [3, 5, 8], "sealedMultiplier": 2.0 },
+    "coin":       { "throwSpeed": 11, "cooldownSeconds": 0.6, "lifetimeSeconds": 10 }
   }
 }
 ```
+
+`stunBaton`: a takedown takes `takedownSeconds`, needs the guard within `reach` metres and within `aimDegrees` of the view, and the player within the `behindDegrees` wedge at the guard's back. `swingSeconds` is the wait after a swing at nothing. `dartPistol`: the guard drops `sleepSeconds` after a hit, `range` is how far a dart flies, `cooldownSeconds` the wait between shots and `lampHitRadius` how near a lamp a dart must pass to break it. `lockpick`: `pickSecondsByTier` is the time for lock tiers 1 to 3, multiplied by `sealedMultiplier` for a door sealed by a lockdown (D-039). `coin`: thrown at `throwSpeed` m/s, `cooldownSeconds` between throws, and gone after `lifetimeSeconds`.
+
+Carry limits are in `player.json` and noise radii in `noise.json`. The other gadgets of the GDD (smoke bomb, jammer, grapple, sleep grenade), with their unlock missions and costs, are added with progression (M11 to M13).
+
+## 4a. audio.json
+
+What the player hears. What guards hear is `noise.json` (D-044).
+
+```json
+{
+  "version": 1,
+  "masterVolume": 0.8,
+  "fullVolumeMetres": 1.5,
+  "occlusion": { "strength": 0.8, "muffledHertz": 600 },
+  "footsteps": {
+    "walkStrideMetres": 0.75, "runStrideMetres": 1.1, "crouchStrideMetres": 0.6,
+    "runVolume": 1.4, "crouchVolume": 0.35
+  },
+  "rhythm": { "lockpickClickSeconds": 0.35, "hackBeepSeconds": 0.5 },
+  "heartbeatAtOrBelowHealth": 25,
+  "sounds": {
+    "footstepConcrete": { "volume": 0.45, "rangeMetres": 14 },
+    "alarm": { "volume": 0.3, "rangeMetres": 0 }
+  }
+}
+```
+
+`sounds` must name every sound (the example is cut short): `footstepConcrete`, `footstepCarpet`, `footstepMetal`, `footstepGlass`, `land`, `doorOpen`, `doorClose`, `unlock`, `lockpick`, `switchClick`, `coin`, `throwCoin`, `dartShot`, `dartHit`, `lampBreak`, `batonSwing`, `takedown`, `bodyDrop`, `locker`, `terminalBeep`, `terminalDone`, `guardNotice`, `guardAlert`, `blow`, `alarm`, `hum`, `heartbeat`. `volume` is 0 to 1. A sound is at full volume within `fullVolumeMetres` and silent beyond its `rangeMetres`; 0 means it has no place in the world. `occlusion.strength` is how much walls take away, and `muffledHertz` the low-pass cutoff of a fully muffled sound. `footsteps` sets how far one step covers and how loud running and crouching are. `rhythm` is the time between clicks of a pick and beeps of a hack.
 
 ## 5. difficulty.json
 
@@ -314,10 +341,12 @@ Field notes
 - `switches`: `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023). The whole `switches` list is optional.
 - `seed` (optional, 1 if absent) seeds the random numbers of the level, such as flicker.
 - `route.loop`: `loop` (back to the first point), `pingpong` (reverse at the end), `once`.
-- `doors`: `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` and `keycard` are not read yet. The whole `doors` list is optional.
+- `doors`: `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` (1 to 3, 1 if absent) sets how long the lock takes to pick. `keycard` is not read yet. The whole `doors` list is optional.
+- `props`: only `locker` is loaded; other types are skipped with a warning. `pos` is on the floor at the middle of the locker, which is 0.9 x 2.0 x 0.6 m and solid. `rotationDegrees` is rounded to a quarter turn. With `canHideBody` one body fits inside.
+- `terminals` (optional): `pos` is the middle of a small screen. `action` must be `openDoor`, `target` names the door and `hackSeconds` is how long E is held.
 - `lights`: `range` is where the light fades to zero. `coneDegrees` (spot lights) is the full cone angle. `dir` may have any length.
 - `entryPoints.facingDegrees` (optional) is the direction faced on arrival, measured like `lookDegrees`. The first entry point is the start position for now (D-019).
-- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights`, `guards`, `reinforcements`, `checkpoints` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
+- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights`, `locker` props, `terminals`, `guards`, `reinforcements`, `checkpoints` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
 - `guards`: `type` names a type in `guards.json`. `spawn` is where the guard starts; its height picks the floor the guard walks on (D-027). `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional, and `loop` is `loop` if absent. `floor` is not read yet. The whole `guards` list is optional. At most 8 flashlights give light.
 - `reinforcements` (optional) are written like `guards` and arrive during a lockdown, in the order listed.
 - `checkpoints` (optional): `pos` is on the floor (D-036).

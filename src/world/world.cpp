@@ -34,6 +34,7 @@ World::World(const Level& level, float doorOpenSeconds, const FlickerSettings& f
     staticCount_ = solids_.size();
     for (const Door& door : level.doors) {
         doors_.push_back({door});
+        doors_.back().locked = door.locked;
         solids_.push_back(Aabb::fromCenter(door.center, door.size));
     }
     for (std::size_t i = 0; i < level.lights.size(); ++i) {
@@ -76,7 +77,7 @@ void World::update(float stepSeconds, std::span<const Capsule> blockers) {
                     glm::mix(flicker_.minSeconds, flicker_.maxSeconds, lamp.rng.nextFloat());
             }
         }
-        levels_[i] = lamp.on ? lamp.brightness : 0.0f;
+        levels_[i] = lamp.on && !lamp.broken ? lamp.brightness : 0.0f;
     }
 
     const float change = stepSeconds / openSeconds_;
@@ -173,7 +174,7 @@ std::optional<std::size_t> World::switchInView(const glm::vec3& origin,
 bool World::switchOn(std::size_t index) const {
     const auto& lamps = switches_[index].lights;
     return std::any_of(lamps.begin(), lamps.end(),
-                       [this](std::size_t light) { return lights_[light].on; });
+                       [this](std::size_t light) { return lightOn(light); });
 }
 
 bool World::useSwitch(std::size_t index) {
@@ -181,7 +182,7 @@ bool World::useSwitch(std::size_t index) {
     const bool anyOn = switchOn(index);
     for (const std::size_t light : wallSwitch.lights) {
         lights_[light].on = !anyOn;
-        levels_[light] = anyOn ? 0.0f : lights_[light].brightness;
+        levels_[light] = lightOn(light) ? lights_[light].brightness : 0.0f;
     }
     return !anyOn;
 }
@@ -236,9 +237,21 @@ Box World::switchBox(std::size_t index) const {
             Material::Glass};
 }
 
+void World::breakLight(std::size_t index) {
+    lights_[index].broken = true;
+    levels_[index] = 0.0f;
+}
+
+void World::unlockDoor(std::size_t index) {
+    doors_[index].locked = false;
+    doors_[index].unlockedSince = true;
+    doors_[index].mustClose = false;
+}
+
 void World::lockDown() {
     lockedDown_ = true;
     for (DoorRuntime& door : doors_) {
+        door.unlockedSince = false;
         if (door.state != DoorState::Closed) {
             door.state = DoorState::Closing;
             door.mustClose = true;
@@ -248,7 +261,7 @@ void World::lockDown() {
 
 DoorUse World::useDoor(std::size_t index, bool hasKey) {
     DoorRuntime& door = doors_[index];
-    if (door.definition.locked || (lockedDown_ && !hasKey)) {
+    if (keyLocked(index) || (sealed(index) && !hasKey)) {
         return DoorUse::Locked;
     }
     door.mustClose = false;

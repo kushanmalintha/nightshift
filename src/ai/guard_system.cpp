@@ -73,7 +73,7 @@ GuardReport GuardSystem::update(world::World& world, const world::Capsule& playe
     GuardReport report;
     for (std::size_t i = 0; i < guards_.size(); ++i) {
         // A player the guard already overlaps is left out, so it cannot be shoved about.
-        const bool apart = !world::overlaps(guards_[i].capsule(), playerBox);
+        const bool apart = !guards_[i].out() && !world::overlaps(guards_[i].capsule(), playerBox);
         const std::span<const world::Aabb> blockers(&playerBox, apart ? 1 : 0);
         guards_[i].update(world, *grids_[gridOf_[i]], blockers, stimuli, gravity, stepSeconds,
                           log_);
@@ -87,13 +87,19 @@ GuardReport GuardSystem::update(world::World& world, const world::Capsule& playe
             continue;
         }
         for (Guard& other : guards_) {
-            if (&other != &caller && glm::distance(caller.capsule().feet, other.capsule().feet) <=
+            if (&other != &caller && !other.out() && glm::distance(caller.capsule().feet, other.capsule().feet) <=
                                          caller.type().callRadius) {
                 other.call(*point);
             }
         }
     }
     return report;
+}
+
+void GuardSystem::forgetBody(std::size_t index) {
+    for (Guard& guard : guards_) {
+        guard.forgetBody(index);
+    }
 }
 
 std::size_t GuardSystem::reinforce(std::size_t count, const glm::vec3& lastKnown) {
@@ -119,6 +125,9 @@ std::vector<world::Light> GuardSystem::flashlights(float alpha) const {
     lights.reserve(guards_.size());
     for (const Guard& guard : guards_) {
         lights.push_back(guard.flashlight(alpha));
+        if (guard.out()) {
+            lights.back().intensity = 0.0f; // kept in the list, which follows the guards
+        }
     }
     return lights;
 }
@@ -127,7 +136,8 @@ std::vector<world::Aabb> GuardSystem::shadowBoxes() const {
     std::vector<world::Aabb> boxes;
     boxes.reserve(guards_.size());
     for (const Guard& guard : guards_) {
-        boxes.push_back(guard.shadowBox());
+        boxes.push_back(guard.out() ? world::Aabb{guard.capsule().feet, guard.capsule().feet}
+                                    : guard.shadowBox());
     }
     return boxes;
 }

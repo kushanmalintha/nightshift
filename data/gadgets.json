@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "gadgets": {
+    "stunBaton":  { "takedownSeconds": 1.5, "reach": 1.4, "behindDegrees": 120, "aimDegrees": 60, "swingSeconds": 0.6 },
+    "dartPistol": { "sleepSeconds": 1.0, "range": 20, "cooldownSeconds": 1.0, "lampHitRadius": 0.25 },
+    "lockpick":   { "pickSecondsByTier": [3, 5, 8], "sealedMultiplier": 2.0 },
+    "coin":       { "throwSpeed": 11, "cooldownSeconds": 0.6, "lifetimeSeconds": 10 }
+  }
+}

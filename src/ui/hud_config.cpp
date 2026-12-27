@@ -137,6 +137,36 @@ std::string_view failureReason(game::Failure failure) {
     return "";
 }
 
+std::string_view actionName(game::Action action) {
+    switch (action) {
+    case game::Action::SwitchOn: return "LIGHTS ON";
+    case game::Action::SwitchOff: return "LIGHTS OFF";
+    case game::Action::OpenDoor: return "OPEN DOOR";
+    case game::Action::CloseDoor: return "CLOSE DOOR";
+    case game::Action::LockedDoor: return "LOCKED";
+    case game::Action::PickLock: return "HOLD TO PICK LOCK";
+    case game::Action::PickSealedLock: return "HOLD TO PICK SEALED LOCK";
+    case game::Action::HackTerminal: return "HOLD TO HACK TERMINAL";
+    case game::Action::TakeDown: return "TAKE DOWN";
+    case game::Action::CarryBody: return "PICK UP BODY";
+    case game::Action::HideBody: return "HIDE BODY";
+    case game::Action::DropBody: return "DROP BODY";
+    case game::Action::None: break;
+    }
+    return "";
+}
+
+std::string_view gadgetHint(game::Gadget gadget) {
+    switch (gadget) {
+    case game::Gadget::Baton: return "STUN BATON: TAKE DOWN FROM BEHIND";
+    case game::Gadget::DartPistol: return "DART PISTOL: PUTS A GUARD TO SLEEP";
+    case game::Gadget::Coin: return "COIN: THROW TO DISTRACT";
+    case game::Gadget::Lockpick: return "LOCKPICK: HOLD E AT A LOCKED DOOR";
+    case game::Gadget::Count: break;
+    }
+    return "";
+}
+
 std::string_view stanceName(game::Stance stance) {
     switch (stance) {
     case game::Stance::Crouching: return "CROUCHING";

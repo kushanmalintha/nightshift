@@ -167,3 +167,46 @@ TEST_CASE("guards load with their routes") {
     wrong["guards"][0]["loop"] = "figure8";
     CHECK(errorFor(wrong) == "test.json: g1: unknown loop \"figure8\"");
 }
+
+namespace {
+
+nlohmann::json toolLevel() {
+    return nlohmann::json::parse(R"({
+        "version": 1, "id": "t", "name": "t", "ambientLight": 0.1,
+        "geometry": [], "lights": [],
+        "doors": [{"id": "d", "pos": [0, 1, 0], "size": [1.4, 2.2, 0.15], "locked": true,
+                   "lockTier": 3}],
+        "props": [{"id": "l", "type": "locker", "pos": [2, 0, 3], "rotationDegrees": 90},
+                  {"id": "desk", "type": "desk", "pos": [0, 0, 0]}],
+        "terminals": [{"id": "t1", "pos": [1, 1, 1], "action": "openDoor", "target": "d",
+                       "hackSeconds": 6}],
+        "entryPoints": [{"id": "e", "name": "e", "pos": [0, 0, 0]}]
+    })");
+}
+
+} // namespace
+
+TEST_CASE("lockers are solid boxes, terminals name a door and locks have a tier") {
+    std::vector<std::string> warnings;
+    const auto level = parseLevel(toolLevel(), "t.json", warnings);
+    CHECK(level.doors[0].lockTier == 3);
+    REQUIRE(level.lockers.size() == 1);
+    CHECK(level.lockers[0].canHideBody);
+    CHECK(level.lockers[0].size.x < level.lockers[0].size.z); // turned a quarter
+    REQUIRE(level.boxes.size() == 1);
+    CHECK(level.boxes[0].center.y == doctest::Approx(level.lockers[0].size.y / 2));
+    REQUIRE(level.terminals.size() == 1);
+    CHECK(level.terminals[0].door == 0);
+    CHECK(level.terminals[0].hackSeconds == doctest::Approx(6.0f));
+    CHECK(warnings.size() == 1); // the desk
+}
+
+TEST_CASE("a terminal with an unknown target or action is an error") {
+    std::vector<std::string> warnings;
+    auto json = toolLevel();
+    json["terminals"][0]["target"] = "nowhere";
+    CHECK_THROWS_AS(parseLevel(json, "t.json", warnings), ns::core::ConfigError);
+    json = toolLevel();
+    json["terminals"][0]["action"] = "dance";
+    CHECK_THROWS_AS(parseLevel(json, "t.json", warnings), ns::core::ConfigError);
+}

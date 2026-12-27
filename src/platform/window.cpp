@@ -112,7 +112,9 @@ void Window::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, in
         GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL, GLFW_KEY_W,     GLFW_KEY_A,
         GLFW_KEY_S,            GLFW_KEY_D,             GLFW_KEY_C,     GLFW_KEY_SPACE,
         GLFW_KEY_LEFT_SHIFT,   GLFW_KEY_E,             GLFW_KEY_F5,            GLFW_KEY_F6,
-        GLFW_KEY_F3,           GLFW_KEY_F8,            GLFW_KEY_F4,    GLFW_KEY_ENTER};
+        GLFW_KEY_F3,           GLFW_KEY_F8,            GLFW_KEY_F4,    GLFW_KEY_ENTER,
+        GLFW_KEY_F,            GLFW_KEY_1,             GLFW_KEY_2,     GLFW_KEY_3,
+        GLFW_KEY_4};
 
     auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
     for (std::size_t i = 0; i < keyCount; ++i) {

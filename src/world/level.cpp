@@ -4,13 +4,16 @@
 
 #include <glm/geometric.hpp>
 
+#include <cmath>
 #include <format>
 #include <set>
+#include <utility>
 
 namespace ns::world {
 namespace {
 
 constexpr double maxCoordinate = 10000.0;
+const glm::vec3 lockerSize{0.9f, 2.0f, 0.6f}; // width, height, depth, facing along Z
 
 glm::vec3 readVec3(core::JsonObject& object, const char* key, double min, double max) {
     const auto v = object.vec3(key, min, max);
@@ -66,9 +69,61 @@ public:
         door.center = readPosition(item);
         door.size = readVec3(item, "size", 0.01, maxCoordinate);
         door.locked = item.boolean("locked");
-        item.ignore({"lockTier", "keycard"});
+        if (item.has("lockTier")) {
+            door.lockTier = item.integer("lockTier", 1, 3);
+        }
+        item.ignore({"keycard"});
         item.finish();
         return door;
+    }
+
+    void readProp(core::JsonObject& item, Level& level) {
+        const std::string id = readId(item);
+        const std::string type = item.string("type");
+        if (type != "locker") {
+            warnings_.push_back(
+                std::format("{}: {}: props of type \"{}\" are not supported yet, skipped", file_,
+                            id, type));
+            return;
+        }
+        Locker locker;
+        locker.id = id;
+        locker.position = readPosition(item);
+        locker.size = lockerSize;
+        float degrees = 0.0f;
+        if (item.has("rotationDegrees")) {
+            degrees = readFloat(item, "rotationDegrees", -360.0, 360.0);
+        }
+        if (std::abs(std::remainder(degrees, 180.0f)) > 45.0f) {
+            std::swap(locker.size.x, locker.size.z); // boxes only turn in quarter steps
+        }
+        if (item.has("canHideBody")) {
+            locker.canHideBody = item.boolean("canHideBody");
+        }
+        item.finish();
+        level.boxes.push_back({id, locker.position + glm::vec3(0.0f, locker.size.y * 0.5f, 0.0f),
+                               locker.size, Material::Metal});
+        level.lockers.push_back(std::move(locker));
+    }
+
+    // Doors must be read first, so that "target" can be resolved.
+    void readTerminal(core::JsonObject& item, Level& level) {
+        Terminal terminal;
+        terminal.id = readId(item);
+        terminal.position = readPosition(item);
+        if (const std::string action = item.string("action"); action != "openDoor") {
+            fail(std::format("{}: unknown action \"{}\"", terminal.id, action));
+        }
+        const std::string target = item.string("target");
+        while (terminal.door < level.doors.size() && level.doors[terminal.door].id != target) {
+            ++terminal.door;
+        }
+        if (terminal.door == level.doors.size()) {
+            fail(std::format("{}: target is unknown door \"{}\"", terminal.id, target));
+        }
+        terminal.hackSeconds = readFloat(item, "hackSeconds", 0.1, 600.0);
+        item.finish();
+        level.terminals.push_back(std::move(terminal));
     }
 
     Light readLight(core::JsonObject& item) {
@@ -232,6 +287,16 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
             level.doors.push_back(loader.readDoor(item));
         }
     }
+    if (root.has("props")) {
+        for (core::JsonObject& item : root.objects("props")) {
+            loader.readProp(item, level);
+        }
+    }
+    if (root.has("terminals")) {
+        for (core::JsonObject& item : root.objects("terminals")) {
+            loader.readTerminal(item, level);
+        }
+    }
     for (core::JsonObject& item : root.objects("lights")) {
         level.lights.push_back(loader.readLight(item));
     }
@@ -267,8 +332,7 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     }
 
     // Parts of the format that later milestones read.
-    root.ignore({"description", "floors", "props", "terminals", "cameras", "objectives",
-                 "zones"});
+    root.ignore({"description", "floors", "cameras", "objectives", "zones"});
     root.finish();
     return level;
 }

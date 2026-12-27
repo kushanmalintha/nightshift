@@ -10,6 +10,7 @@ find_package(glad CONFIG REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
+find_path(MINIAUDIO_INCLUDE_DIRS "miniaudio.h" REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
 # Compile settings shared by every target in this project.
@@ -60,7 +61,16 @@ nightshift_add_module(world
         src/world/world.cpp
     DEPENDS nightshift_core glm::glm
 )
-nightshift_add_module(audio SOURCES src/audio/module.cpp DEPENDS nightshift_core)
+nightshift_add_module(audio
+    SOURCES
+        src/audio/device.cpp
+        src/audio/mixer.cpp
+        src/audio/sound.cpp
+        src/audio/spatial.cpp
+        src/audio/synth.cpp
+    DEPENDS nightshift_core glm::glm
+)
+target_include_directories(nightshift_audio SYSTEM PRIVATE ${MINIAUDIO_INCLUDE_DIRS})
 nightshift_add_module(render
     SOURCES
         src/render/bitmap_font.cpp
@@ -93,13 +103,19 @@ nightshift_add_module(game
     SOURCES
         src/game/app_config.cpp
         src/game/awareness.cpp
+        src/game/coins.cpp
         src/game/free_camera.cpp
+        src/game/gadget_config.cpp
         src/game/health.cpp
         src/game/hud_state.cpp
+        src/game/interaction.cpp
+        src/game/inventory.cpp
         src/game/look.cpp
         src/game/noise.cpp
         src/game/player.cpp
         src/game/session.cpp
+        src/game/session_tools.cpp
+        src/game/soundscape.cpp
     DEPENDS
         nightshift_core
         nightshift_platform
@@ -122,6 +138,7 @@ target_link_libraries(nightshift PRIVATE
     nightshift_options
     nightshift_game
     nightshift_ui
+    nightshift_audio
 )
 
 include(CTest)

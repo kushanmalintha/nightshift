@@ -22,6 +22,9 @@ struct Figure {
     float legDegrees = 0.0f; // the left leg forward by this much, the right leg back
     float armDegrees = 0.0f; // the free arm, against the leg on its side
     glm::vec3 torch{};       // where the flashlight is held: up, forward, right of the feet
+    bool lying = false;      // unconscious, face down, the middle of the body at feet
+    bool hidden = false;     // not to be drawn: carried off or in a locker
+    bool torchOn = true;
 };
 
 struct FigurePart {

@@ -11,6 +11,7 @@
 #include <glm/vec3.hpp>
 
 #include <cstddef>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -24,6 +25,16 @@ struct GuardPose {
     float yawDegrees = 0.0f;
     float walkPhase = 0.0f;  // radians round the walk cycle
     float walkAmount = 0.0f; // 0 standing, 1 walking
+    float strike = 0.0f;     // through a blow, 0 to 1 (0 when not striking)
+};
+
+// What has been done to a guard.
+enum class GuardCondition {
+    Awake,
+    Held,    // being taken down: does nothing
+    Down,    // unconscious on the floor
+    Carried, // by the player
+    Hidden,  // in a locker
 };
 
 enum class GuardActivity {
@@ -37,6 +48,8 @@ enum class GuardActivity {
     Searching,     // walking to where the player was, and looking round
     Chasing,       // after the player
     Attacking,     // close enough to strike
+    Held,
+    Unconscious,
 };
 
 const char* activityName(GuardActivity activity);
@@ -63,6 +76,31 @@ public:
     const world::GuardSpawn& spawn() const { return spawn_; }
     GuardActivity activity() const;
     AlertState state() const { return brain_.state(); }
+    GuardCondition condition() const { return condition_; }
+    // On the floor or somewhere else, and no part of things any more.
+    bool out() const {
+        return condition_ != GuardCondition::Awake && condition_ != GuardCondition::Held;
+    }
+    bool drugged() const { return drowsyLeft_ > 0.0f; }
+
+    // A takedown has begun.
+    void hold() { condition_ = GuardCondition::Held; }
+    // A dart has hit: unconscious after this long.
+    void sedate(float seconds);
+    void knockOut();
+    void carry() { condition_ = GuardCondition::Carried; }
+    // Puts an unconscious guard down, its middle at position.
+    void lay(const glm::vec3& position, float yawDegrees);
+    void hide() { condition_ = GuardCondition::Hidden; }
+    // Forgets having seen that body, so that it can be found again where it is next left.
+    void forgetBody(std::size_t guard) { bodies_.erase(guard); }
+    bool knowsBody(std::size_t guard) const {
+        const auto found = bodies_.find(guard);
+        return found != bodies_.end() && found->second >= 1.0f;
+    }
+    // Whether a foot came down during the last tick.
+    bool stepped() const { return stepped_; }
+
     // Another guard says the player is there. Acted on at the next update.
     void call(const glm::vec3& point) { call_ = point; }
     // Alerted, with the player in view this tick.
@@ -81,6 +119,7 @@ public:
 
     // alpha runs from the previous tick (0) to the current one (1).
     GuardPose pose(float alpha = 1.0f) const;
+    // Where it stands, or for an unconscious guard the middle of where it lies.
     world::Capsule capsule() const { return {body_.feet, type_.radius, type_.height}; }
     world::Aabb bounds() const;
     // The narrower box that blocks light.
@@ -128,6 +167,11 @@ private:
     GuardType type_;
     world::Body body_;
     GuardPose previous_;
+    GuardCondition condition_ = GuardCondition::Awake;
+    float drowsyLeft_ = 0.0f;
+    float strikeShown_ = 0.0f; // seconds left of the arm going out
+    bool stepped_ = false;
+    std::map<std::size_t, float> bodies_; // how far each has been made out, 1 found
     float yaw_ = 0.0f;
     float walkPhase_ = 0.0f;
     float walkAmount_ = 0.0f;

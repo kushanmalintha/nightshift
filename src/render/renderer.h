@@ -41,6 +41,14 @@ struct CameraView {
     glm::vec3 position;
 };
 
+// A small box that shines by itself when on: a lamp, a screen, a coin catching the light. It
+// casts no shadow, so that a lamp does not shut in its own light.
+struct GlowBox {
+    glm::vec3 center{};
+    glm::vec3 size{};
+    bool on = true;
+};
+
 class Renderer {
 public:
     // Throws std::runtime_error if the shaders cannot be built.
@@ -63,6 +71,7 @@ public:
         std::span<const float> lightLevels;      // of the lamps, 0 is off
         std::span<const Figure> figures;         // the guards
         std::span<const world::Light> flashlights; // one per figure, in the same order
+        std::span<const GlowBox> glows;
     };
 
     // Draws the level and what moves into the back buffer. Shadow maps that anything has
@@ -109,6 +118,7 @@ private:
     std::array<Batch, world::materialCount> movingBatches_; // rebuilt every frame
     Texture palette_;                   // the colours of the guards
     std::vector<Batch> figureBatches_;  // one per figure, rebuilt every frame
+    Batch glowBatch_; // rebuilt every frame
     DebugLines debugLines_;
     std::vector<world::Light> lights_; // the lamps, then the flashlights
     std::size_t lampCount_ = 0;

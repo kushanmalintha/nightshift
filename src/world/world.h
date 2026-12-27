@@ -65,6 +65,9 @@ public:
     std::optional<std::size_t> switchInView(const glm::vec3& origin, const glm::vec3& direction,
                                             float reach) const;
 
+    // Picked or hacked: the door is no longer locked, or sealed, for anyone.
+    void unlockDoor(std::size_t index);
+
     // hasKey: a guard, who can still use a door that a lockdown has sealed.
     DoorUse useDoor(std::size_t index, bool hasKey = false);
 
@@ -73,9 +76,11 @@ public:
     void lockDown();
     bool lockedDown() const { return lockedDown_; }
     // Whether the player can open the door.
-    bool locked(std::size_t index) const {
-        return doors_[index].definition.locked || lockedDown_;
-    }
+    bool locked(std::size_t index) const { return keyLocked(index) || sealed(index); }
+    // Locked even against a guard's keys.
+    bool keyLocked(std::size_t index) const { return doors_[index].locked; }
+    // Shut by a lockdown and not picked since.
+    bool sealed(std::size_t index) const { return lockedDown_ && !doors_[index].unlockedSince; }
 
     // Turns the switch's lamps off if any is on, otherwise on. Returns whether they are now on.
     bool useSwitch(std::size_t index);
@@ -91,13 +96,17 @@ public:
     Box switchBox(std::size_t index) const;
     bool switchOn(std::size_t index) const; // any of its lamps is on
 
-    bool lightOn(std::size_t index) const { return lights_[index].on; }
+    bool lightOn(std::size_t index) const { return lights_[index].on && !lights_[index].broken; }
+    // A shot-out lamp stays dark whatever its switch says.
+    void breakLight(std::size_t index);
+    bool lightBroken(std::size_t index) const { return lights_[index].broken; }
 
     // Every light there is: the level's lamps first, then the flashlights.
     std::size_t lightCount() const { return lamps_.size() + flashlights_.size(); }
     const Light& light(std::size_t index) const {
         return index < lamps_.size() ? lamps_[index] : flashlights_[index - lamps_.size()];
     }
+    std::size_t lampCount() const { return lamps_.size(); } // without the flashlights
     float ambientLight() const { return ambient_; }
     LampLight lampLight(std::size_t index, const glm::vec3& point) const;
 
@@ -115,6 +124,8 @@ private:
         float open = 0.0f; // 0 closed, 1 fully open
         float previousOpen = 0.0f;
         bool mustClose = false; // by the lockdown
+        bool locked = false;
+        bool unlockedSince = false; // picked or hacked, since any lockdown began
     };
     struct LampRuntime {
         float flicker = 0.0f; // 0 steady, 1 can go dark
@@ -122,6 +133,7 @@ private:
         float brightness = 1.0f;
         float holdSeconds = 0.0f; // until the next flicker change
         core::Rng rng;
+        bool broken = false;
     };
 
     static glm::vec3 doorCentre(const Door& door, float open);

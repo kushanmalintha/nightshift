@@ -5,6 +5,7 @@
 #include "ai/guard_system.h"
 #include "core/angles.h"
 #include "core/json_reader.h"
+#include "game/gadget_config.h"
 #include "game/noise.h"
 #include "game/player.h"
 #include "world/visibility.h"
@@ -36,6 +37,11 @@ inline game::NoiseSettings shippedNoise() {
 inline game::PlayerConfig shippedPlayer() {
     std::vector<std::string> warnings;
     return game::parsePlayerConfig(shippedJson("player.json"), "player.json", warnings);
+}
+
+inline game::GadgetSettings shippedGadgets() {
+    std::vector<std::string> warnings;
+    return game::parseGadgetSettings(shippedJson("gadgets.json"), "gadgets.json", warnings);
 }
 
 // An open concrete floor with one guard standing at the origin, facing +Z.

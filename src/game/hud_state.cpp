@@ -15,7 +15,7 @@ void HudTracker::update(float stepSeconds, const HudInput& input) {
         state_.visibility += (input.visibility - state_.visibility) * blend;
     }
 
-    if (input.landed) {
+    if (input.landed || input.shot) {
         heldNoise_ = input.noiseMetres;
         holdLeft_ = timings_.noiseHoldSeconds;
     }

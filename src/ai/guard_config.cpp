@@ -84,6 +84,8 @@ GuardType readType(core::JsonObject& item) {
     type.animation.legSwingDegrees = readFloat(walk, "legSwingDegrees", 0.0, 80.0);
     type.animation.armSwingDegrees = readFloat(walk, "armSwingDegrees", 0.0, 80.0);
     type.animation.blendSeconds = readFloat(walk, "blendSeconds", 0.01, 2.0);
+    type.animation.strikeSeconds = readFloat(walk, "strikeSeconds", 0.05, 2.0);
+    type.animation.strikeArmDegrees = readFloat(walk, "strikeArmDegrees", 0.0, 180.0);
     walk.finish();
 
     auto light = item.object("flashlight");
@@ -112,9 +114,9 @@ GuardType readType(core::JsonObject& item) {
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 3) {
+    if (const int version = root.integer("version", 0, 1000000); version != 4) {
         throw core::ConfigError(
-            std::format("{}: version: expected 3, found {}", fileName, version));
+            std::format("{}: version: expected 4, found {}", fileName, version));
     }
 
     GuardSettings settings;

@@ -93,10 +93,10 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 - Cameras and dogs are variants of the same perception code with different parameters from `data/guards.json`.
 
 ### audio
-miniaudio device, a small mixer, a library of sounds synthesized at startup (footsteps per surface, doors, alarm, hum, radio tones), 3D positional playback with distance attenuation and a simple low-pass for occlusion.
+miniaudio device, a small mixer, a library of sounds synthesized at startup (footsteps per surface, doors, alarm, hum, radio tones), 3D positional playback with distance attenuation and a simple low-pass for occlusion. It knows nothing of the game: `game::Soundscape` decides what plays (D-044).
 
 ### game
-The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, game states (menu, briefing, loadout, playing, paused, debrief), save and load, difficulty settings.
+The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, game states (menu, briefing, loadout, playing, paused, debrief), save and load, difficulty settings. `Session` is split in two files: `session.cpp` runs the tick and `session_tools.cpp` the interactions and gadgets. A tick leaves behind sound cues that `Soundscape` plays.
 
 ### ui
 HUD (see `docs/UI_SPEC.md`), menus, briefing screen. Dear ImGui is used for debug panels and the level editor only. The player-facing UI is drawn with the 2D batch and bitmap font.

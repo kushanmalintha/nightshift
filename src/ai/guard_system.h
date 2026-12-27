@@ -34,6 +34,10 @@ public:
     void restore(std::vector<Guard> saved) { guards_ = std::move(saved); }
 
     std::span<const Guard> guards() const { return guards_; }
+    // To take down, carry or drug one.
+    Guard& guard(std::size_t index) { return guards_[index]; }
+    // Everybody forgets having found that body.
+    void forgetBody(std::size_t index);
     const world::NavGrid& grid(std::size_t guard) const { return *grids_[gridOf_[guard]]; }
 
     std::vector<world::Light> flashlights(float alpha = 1.0f) const;

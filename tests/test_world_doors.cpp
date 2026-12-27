@@ -132,3 +132,41 @@ TEST_CASE("a lockdown shuts open doors and seals them against anyone without a k
     CHECK(world.doorState(0) == DoorState::Closed);
     CHECK(world.doorState(1) == DoorState::Open); // opened since, so it stays
 }
+
+TEST_CASE("a picked door opens to anyone, until a lockdown seals it again") {
+    ns::world::Level level;
+    level.doors = {{"d", {0, 1.1f, 0}, {1.4f, 2.2f, 0.15f}, true}};
+    World world(level, 0.5f);
+    CHECK(world.useDoor(0, true) == DoorUse::Locked); // a locked door stops guards too
+    world.unlockDoor(0);
+    CHECK_FALSE(world.locked(0));
+    CHECK(world.useDoor(0) == DoorUse::Opening);
+
+    world.lockDown();
+    CHECK(world.locked(0));
+    CHECK(world.sealed(0));
+    CHECK_FALSE(world.keyLocked(0));
+    world.unlockDoor(0);
+    CHECK_FALSE(world.locked(0));
+    CHECK(world.useDoor(0) == DoorUse::Opening);
+}
+
+TEST_CASE("a broken lamp stays dark whatever the switch says") {
+    ns::world::Level level;
+    ns::world::Light lamp;
+    lamp.id = "lamp";
+    lamp.position = {0, 2.8f, 0};
+    lamp.range = 6.0f;
+    level.lights = {lamp};
+    level.switches = {{"s", {1, 1, 0}, {0}}};
+    World world(level, 0.5f);
+    CHECK(world.lampLight(0, {0, 1, 0}).amount > 0.0f);
+
+    world.breakLight(0);
+    CHECK_FALSE(world.lightOn(0));
+    CHECK(world.lampLight(0, {0, 1, 0}).amount == 0.0f);
+    world.useSwitch(0);
+    world.useSwitch(0);
+    world.update(1.0f / 60.0f, std::span<const ns::world::Capsule>{});
+    CHECK(world.lightLevels()[0] == 0.0f);
+}

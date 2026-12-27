@@ -21,12 +21,17 @@ namespace {
 // --level <file>        load this level instead of the one in data/app.json
 // --no-capture          leave the mouse free at startup
 // --no-vsync            draw as fast as possible, to measure performance
+// --no-audio            play no sound
 ns::RunOptions parseArguments(int argc, char** argv) {
     ns::RunOptions options;
     for (int i = 1; i < argc; ++i) {
         const std::string_view name = argv[i];
         if (name == "--no-vsync") {
             options.vsync = false;
+            continue;
+        }
+        if (name == "--no-audio") {
+            options.audio = false;
             continue;
         }
         if (name == "--no-capture") {
@@ -100,6 +105,10 @@ int main(int argc, char** argv) {
         settings.hud = ns::ui::parseHudConfig(load("hud.json"), "data/hud.json", warnings);
         settings.guards =
             ns::ai::parseGuardSettings(load("guards.json"), "data/guards.json", warnings);
+        settings.gadgets = ns::game::parseGadgetSettings(load("gadgets.json"),
+                                                         "data/gadgets.json", warnings);
+        settings.audio =
+            ns::game::parseAudioSettings(load("audio.json"), "data/audio.json", warnings);
         for (const std::string& warning : warnings) {
             log.warn("{}", warning);
         }

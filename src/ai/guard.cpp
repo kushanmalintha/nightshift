@@ -39,6 +39,8 @@ const char* activityName(GuardActivity activity) {
     case GuardActivity::Searching: return "searching";
     case GuardActivity::Chasing: return "chasing";
     case GuardActivity::Attacking: return "attacking";
+    case GuardActivity::Held: return "held";
+    case GuardActivity::Unconscious: return "unconscious";
     }
     return "";
 }
@@ -86,7 +88,8 @@ GuardPose Guard::pose(float alpha) const {
     return {previous_.feet + (body_.feet - previous_.feet) * alpha,
             previous_.yawDegrees + core::yawDifference(previous_.yawDegrees, yaw_) * alpha,
             previous_.walkPhase + (walkPhase_ - previous_.walkPhase) * alpha,
-            previous_.walkAmount + (walkAmount_ - previous_.walkAmount) * alpha};
+            previous_.walkAmount + (walkAmount_ - previous_.walkAmount) * alpha,
+            strikeShown_ > 0.0f ? 1.0f - strikeShown_ / type_.animation.strikeSeconds : 0.0f};
 }
 
 world::Aabb Guard::bounds() const {
@@ -100,7 +103,47 @@ world::Aabb Guard::shadowBox() const {
             body_.feet + glm::vec3(half, type_.height, half)};
 }
 
+void Guard::sedate(float seconds) {
+    if (!out() && !drugged()) {
+        drowsyLeft_ = seconds;
+    }
+}
+
+void Guard::knockOut() {
+    condition_ = GuardCondition::Down;
+    brain_ = AlertBrain(type_.timers);
+    dropPath();
+    drowsyLeft_ = 0.0f;
+    awareness_ = 0.0f;
+    noticed_ = false;
+    seesPlayer_ = false;
+    attacking_ = false;
+    goThere_ = false;
+    point_.reset();
+    call_.reset();
+    callOut_.reset();
+    strikeDamage_ = 0.0f;
+    strikeShown_ = 0.0f;
+    walkAmount_ = 0.0f;
+    openedDoors_.clear(); // left as they are
+    activity_ = GuardActivity::Walking;
+    previous_ = {body_.feet, yaw_, walkPhase_, 0.0f};
+}
+
+void Guard::lay(const glm::vec3& position, float yawDegrees) {
+    condition_ = GuardCondition::Down;
+    body_.feet = position;
+    yaw_ = yawDegrees;
+    previous_ = {position, yawDegrees, walkPhase_, 0.0f};
+}
+
 GuardActivity Guard::activity() const {
+    if (condition_ == GuardCondition::Held) {
+        return GuardActivity::Held;
+    }
+    if (out()) {
+        return GuardActivity::Unconscious;
+    }
     switch (brain_.state()) {
     case AlertState::Suspicious:
         return goThere_ && !noticed_ ? GuardActivity::Investigating : GuardActivity::Looking;
@@ -196,7 +239,7 @@ std::size_t Guard::nearestRoutePoint() const {
 
 bool Guard::pathTo(const world::World& world, const world::NavGrid& grid,
                    const glm::vec3& goal) {
-    const auto unlocked = [&world](std::size_t door) { return !world.door(door).locked; };
+    const auto unlocked = [&world](std::size_t door) { return !world.keyLocked(door); };
     auto path = findPath(grid, body_.feet, goal, unlocked);
     next_ = 0;
     stuckSeconds_ = 0.0f;
@@ -224,6 +267,22 @@ void Guard::perceive(const world::World& world, const Stimuli& stimuli, float st
     AlertSignals signals;
     std::optional<glm::vec3> point;
     bool coin = false;
+    std::optional<glm::vec3> found; // somebody made out lying there, just now
+    for (const BodyTarget& body : stimuli.bodies) {
+        float& made = bodies_[body.guard];
+        if (made >= 1.0f) {
+            continue; // found already
+        }
+        const float rate = bodySightRate(world, type_.vision, body_.feet, yaw_, body);
+        made = rate > 0.0f
+                   ? std::min(1.0f, made + rate * stepSeconds)
+                   : std::max(0.0f, made - stepSeconds / type_.vision.forgetSeconds);
+        if (made >= 1.0f) {
+            signals.foundBody = true;
+            found = body.position;
+        }
+    }
+
     for (const world::NoiseEvent& noise : stimuli.noises) {
         if (!hears(world, stimuli.sound, noise, body_.feet, type_.vision.eyeHeight,
                    type_.hearingSensitivity)) {
@@ -262,6 +321,11 @@ void Guard::perceive(const world::World& world, const Stimuli& stimuli, float st
     signals.noticed = signals.seen && awareness_ >= type_.vision.noticeAt;
     signals.detected = signals.seen && awareness_ >= 1.0f;
     noticed_ = signals.noticed;
+    // A body is worth more than any noise.
+    if (found) {
+        point = found;
+        coin = false;
+    }
     // What is seen outweighs what was heard. An alerted guard needs only a glimpse.
     if (signals.noticed || (signals.seen && brain_.state() == AlertState::Alert)) {
         point = stimuli.player->feet;
@@ -593,7 +657,7 @@ bool Guard::handleDoorAhead(world::World& world, float stepSeconds) {
                     !world::overlaps(there, world.doorway(door))) {
                     continue;
                 }
-                if (world.door(door).locked) {
+                if (world.keyLocked(door)) {
                     path_.clear(); // find another way
                     return true;
                 }
@@ -638,6 +702,20 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
     callOut_.reset();
     strikeDamage_ = 0.0f;
     speed_ = 0.0f;
+    stepped_ = false;
+    strikeShown_ = std::max(0.0f, strikeShown_ - stepSeconds);
+    if (condition_ != GuardCondition::Awake) {
+        seesPlayer_ = false;
+        walkAmount_ = std::max(0.0f, walkAmount_ - stepSeconds / type_.animation.blendSeconds);
+        return;
+    }
+    if (drowsyLeft_ > 0.0f) {
+        drowsyLeft_ -= stepSeconds;
+        if (drowsyLeft_ <= 0.0f) {
+            knockOut();
+            return;
+        }
+    }
     perceive(world, stimuli, stepSeconds);
 
     if (seesPlayer_) {
@@ -688,7 +766,14 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
     }
     closeDoorsBehind(world);
 
+    if (strikeDamage_ > 0.0f) {
+        strikeShown_ = type_.animation.strikeSeconds;
+    }
+
+    const float phase = walkPhase_;
     walkPhase_ += travelled / type_.animation.strideMetres * glm::two_pi<float>();
+    // Two steps to a cycle.
+    stepped_ = std::floor(walkPhase_ / glm::pi<float>()) > std::floor(phase / glm::pi<float>());
     if (walkPhase_ > glm::two_pi<float>()) { // wrapped together, so drawing stays smooth
         walkPhase_ -= glm::two_pi<float>();
         previous_.walkPhase -= glm::two_pi<float>();

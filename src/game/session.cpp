@@ -9,6 +9,7 @@ namespace ns::game {
 namespace {
 
 constexpr float checkpointLevel = 1.0f; // feet this close to its height are on its floor
+constexpr float lyingThickness = 0.4f;  // of an unconscious body, where its light is measured
 
 } // namespace
 
@@ -34,6 +35,8 @@ Session::Session(const world::Level& level, const SessionSettings& settings, cor
     : log_(log),
       settings_(settings),
       checkpoints_(level.checkpoints),
+      terminals_(level.terminals),
+      lockers_(level.lockers),
       world_(level, settings.player.doorOpenSeconds, settings.flicker, settings.lighting),
       guards_(level, settings.guards, world_, log),
       player_(settings.player, level.entryPoints.front().position,
@@ -41,7 +44,10 @@ Session::Session(const world::Level& level, const SessionSettings& settings, cor
       health_({settings.player.health, settings.player.healthStep,
                settings.player.healthRegenPerSecond}),
       alarm_(settings.guards.alarm.lockdownAfterSeconds),
+      kit_{Inventory(settings.player.carryLimits)},
       hud_(settings.hud) {
+    kit_.usedTerminals.assign(terminals_.size(), false);
+    kit_.fullLockers.assign(lockers_.size(), false);
     lightGuards();
     sense(); // the meter is right from the first frame
     hud_.update(0.0f, {visibility_, noiseMetres_});
@@ -58,37 +64,64 @@ void Session::tick(const TickInput& input, float stepSeconds) {
         return;
     }
     frozen_ = !input.move;
+    noises_.clear();
+    cues_.clear();
+    gadgetNoise_ = 0.0f;
+    kit_.cooldown = std::max(0.0f, kit_.cooldown - stepSeconds);
+    if (input.select && *input.select < Gadget::Count) {
+        kit_.selected = *input.select;
+    }
     if (input.move) {
+        PlayerInput move = *input.move;
+        move.carrying = kit_.carried.has_value();
+        if (kit_.busy) {
+            if (kit_.busy->what.action == Action::TakeDown) {
+                move = {}; // both hands are full of guard
+            } else if (move.forward != 0.0f || move.right != 0.0f || move.jump) {
+                kit_.busy.reset(); // walking away from the lock or the screen
+            }
+        }
         // Guards are solid to the player. One already overlapping is left out, so that the
-        // player can always walk away.
+        // player can always walk away. Bodies on the floor are stepped over.
         std::vector<world::Aabb> solids(world_.solids().begin(), world_.solids().end());
         for (const ai::Guard& guard : guards_.guards()) {
-            if (!world::overlaps(player_.capsule(), guard.bounds())) {
+            if (!guard.out() && !world::overlaps(player_.capsule(), guard.bounds())) {
                 solids.push_back(guard.bounds());
             }
         }
-        player_.update(*input.move, solids, stepSeconds);
-        if (input.use) {
-            interact();
+        player_.update(move, solids, stepSeconds);
+        act(input);
+    }
+    updateBusy(input, stepSeconds);
+    updateCoins(stepSeconds);
+
+    std::vector<world::Capsule> blockers{player_.capsule()};
+    for (const ai::Guard& guard : guards_.guards()) {
+        if (!guard.out()) {
+            blockers.push_back(guard.capsule());
+        } else if (guard.condition() == ai::GuardCondition::Down) {
+            const world::Capsule standing = guard.capsule();
+            blockers.push_back({standing.feet, standing.radius, standing.radius * 2.0f});
         }
     }
-
-    std::vector<world::Capsule> bodies{player_.capsule()};
-    for (const ai::Guard& guard : guards_.guards()) {
-        bodies.push_back(guard.capsule());
-    }
-    world_.update(stepSeconds, bodies);
+    world_.update(stepSeconds, blockers);
     sense();
 
     const world::Pose here = pose();
     const ai::SightTarget target{here.feet, here.height, here.moving, visibility_,
                                  settings_.player.visibility.sampleHeights};
-    float damage = guards_
-                       .update(world_, player_.capsule(), settings_.player.gravity, stepSeconds,
-                               {&target, noises_, settings_.noise.sound})
-                       .damage;
+    const std::vector<ai::BodyTarget> lying = bodies();
+    const float struck =
+        guards_
+            .update(world_, player_.capsule(), settings_.player.gravity, stepSeconds,
+                    {&target, noises_, settings_.noise.sound, lying})
+            .damage;
+    if (struck > 0.0f) {
+        cue(audio::Sound::Blow, player_.eyePosition(1.0f));
+    }
     lightGuards();
 
+    float damage = struck;
     if (!frozen_) {
         damage += fallDamage(player_.fallHeight(), settings_.player.fallDamageStartsAt,
                              settings_.player.fallLethalAt, settings_.player.health);
@@ -103,7 +136,23 @@ void Session::tick(const TickInput& input, float stepSeconds) {
                           : !frozen_ && player_.running() ? Stance::Running
                                                           : Stance::Standing;
     hud_.update(stepSeconds, {visibility_, noiseMetres_, !frozen_ && player_.landed(), stance,
-                              damage, checkpointReached});
+                              damage, checkpointReached, gadgetNoise_ > 0.0f});
+}
+
+std::vector<ai::BodyTarget> Session::bodies() const {
+    std::vector<ai::BodyTarget> found;
+    const auto guards = guards_.guards();
+    for (std::size_t i = 0; i < guards.size(); ++i) {
+        if (guards[i].condition() != ai::GuardCondition::Down) {
+            continue;
+        }
+        const glm::vec3 at = guards[i].capsule().feet;
+        const float lit = world::visibility(world_, {at, lyingThickness, false, false},
+                                            settings_.player.visibility);
+        found.push_back(
+            {i, at, guards[i].pose().yawDegrees, guards[i].type().height, lit});
+    }
+    return found;
 }
 
 void Session::sense() {
@@ -113,10 +162,10 @@ void Session::sense() {
     const Movement movement{here.moving, here.crouched, !frozen_ && player_.running(),
                             player_.onGround(), !frozen_ && player_.landed()};
     noiseMetres_ = movementNoise(settings_.noise, movement, world_.surfaceUnder(here.feet));
-    noises_.clear();
     if (const auto noise = movementEvent(movement, noiseMetres_, here.feet)) {
         noises_.push_back(*noise);
     }
+    noiseMetres_ = std::max(noiseMetres_, gadgetNoise_);
 }
 
 void Session::lightGuards() {
@@ -181,28 +230,15 @@ void Session::restart() {
     player_ = saved_->player;
     health_ = saved_->health;
     alarm_ = saved_->alarm;
+    kit_ = saved_->kit;
     failure_ = Failure::None;
     frozen_ = false;
-    sense();
     noises_.clear();
+    cues_.clear();
+    gadgetNoise_ = 0.0f;
+    sense();
     hud_ = HudTracker(settings_.hud);
     hud_.update(0.0f, {visibility_, noiseMetres_});
-}
-
-void Session::interact() {
-    const glm::vec3 eye = player_.eyePosition(1.0f);
-    const glm::vec3 direction = player_.look().direction();
-
-    const float reach = settings_.player.interactReach;
-    if (const auto wall = world_.switchInView(eye, direction, reach)) {
-        world_.useSwitch(*wall);
-        return;
-    }
-    if (const auto door = world_.doorInView(eye, direction, reach)) {
-        if (world_.useDoor(*door) == world::DoorUse::Locked) {
-            log_.info("Door {} is locked", world_.door(*door).id);
-        }
-    }
 }
 
 HudState Session::hud() const {
@@ -218,6 +254,19 @@ HudState Session::hud() const {
     state.lockdownSeconds =
         alarm_.ringing() && !alarm_.lockedDown() ? alarm_.secondsToLockdown() : -1.0f;
     state.failure = failure_;
+
+    for (std::size_t i = 0; i < gadgetCount; ++i) {
+        const auto gadget = static_cast<Gadget>(i);
+        state.gadgets[i] = Inventory::counted(gadget) ? kit_.inventory.count(gadget) : -1;
+    }
+    state.selected = kit_.selected;
+    state.cooldown = kit_.cooldownFull > 0.0f ? kit_.cooldown / kit_.cooldownFull : 0.0f;
+    if (kit_.busy) {
+        state.prompt = kit_.busy->what.action;
+        state.progress = std::min(1.0f, kit_.busy->seconds / kit_.busy->duration);
+    } else if (!frozen_ && failure_ == Failure::None) {
+        state.prompt = interaction().action;
+    }
     return state;
 }
 

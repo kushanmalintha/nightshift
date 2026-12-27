@@ -6,6 +6,7 @@
     { "name": "glad", "features": ["gl-api-45"] },
     "glfw3",
     "glm",
+    "miniaudio",
     { "name": "imgui", "features": ["glfw-binding", "opengl3-binding"] },
     "nlohmann-json"
   ],

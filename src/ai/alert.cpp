@@ -41,7 +41,7 @@ bool AlertBrain::update(const AlertSignals& signals, float stepSeconds) {
     switch (state_) {
     case AlertState::Calm:
     case AlertState::Returning:
-        if (signals.called) {
+        if (signals.called || signals.foundBody) {
             return enter(AlertState::Searching);
         }
         if (something) {
@@ -64,7 +64,7 @@ bool AlertBrain::update(const AlertSignals& signals, float stepSeconds) {
         return false;
 
     case AlertState::Suspicious:
-        if (signals.called) {
+        if (signals.called || signals.foundBody) {
             return enter(AlertState::Searching);
         }
         peak_ = std::max(peak_, signals.awareness);
@@ -86,7 +86,7 @@ bool AlertBrain::update(const AlertSignals& signals, float stepSeconds) {
         return false;
 
     case AlertState::Searching:
-        if (something || signals.called) {
+        if (something || signals.called || signals.foundBody) {
             secondsLeft_ = timers_.searchSeconds; // something new: the search starts over
         } else if (!signals.travelling) {
             secondsLeft_ -= stepSeconds;

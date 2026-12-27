@@ -288,6 +288,137 @@ void drawDamage(render::Canvas& canvas, float flash, const HudConfig& config, in
     canvas.quad({glm::vec2{0, h}, {0, 0}, {deep, deep}, {deep, h - deep}}, colours);
 }
 
+// The gadget slots' pictures.
+using GadgetIcon = std::array<std::string_view, 11>;
+constexpr GadgetIcon batonIcon{".........##", "........###", ".......###.", "......###..",
+                               ".....###...", "....###....", "...###.....", "..###......",
+                               ".##........", "##.........", "#.........."};
+constexpr GadgetIcon pistolIcon{"...........", "...........", "###########", "#.........#",
+                                "###########", "...##.#....", "..##..#....", "..##.......",
+                                ".##........", ".##........", "..........."};
+constexpr GadgetIcon coinIcon{"...#####...", "..#.....#..", ".#..###..#.", "#..#...#..#",
+                              "#.#..#..#.#", "#.#.###.#.#", "#.#..#..#.#", "#..#...#..#",
+                              ".#..###..#.", "..#.....#..", "...#####..."};
+constexpr GadgetIcon pickIcon{"...........", "........##.", ".......#...", "......#....",
+                              ".....#.....", "....#......", "...#.......", "..#........",
+                              ".###.......", ".#.#.......", ".###......."};
+
+// The four gadget slots, bottom right (section 3.6).
+void drawGadgets(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
+                 int width, int height) {
+    const float scale = scaleFor(height);
+    const auto at = [scale](float reference) { return std::round(reference * scale); };
+    const float size = at(76);
+    const float gap = at(10);
+    const float right = static_cast<float>(width) - at(32);
+    const float top = static_cast<float>(height) - at(32) - size;
+    constexpr auto count = static_cast<int>(game::gadgetCount);
+    const std::array<const GadgetIcon*, game::gadgetCount> icons{&batonIcon, &pistolIcon,
+                                                                 &coinIcon, &pickIcon};
+    const int small = pixelFor(1.6f, scale);
+    const int iconPixel = pixelFor(3.0f, scale);
+
+    for (int i = 0; i < count; ++i) {
+        const float left = right - static_cast<float>(count - i) * size -
+                           static_cast<float>(count - 1 - i) * gap;
+        const bool selected = static_cast<int>(state.selected) == i;
+        const int held = state.gadgets[static_cast<std::size_t>(i)];
+        glm::vec4 fill = panelFill;
+        if (selected) {
+            fill = {config.accent.r * 0.25f, config.accent.g * 0.25f, config.accent.b * 0.25f,
+                    panelFill.a};
+        }
+        canvas.panel(left, top, size, size, at(4), std::max(1.0f, at(selected ? 2.0f : 1.0f)), fill,
+                     selected ? config.accent : panelBorder);
+
+        glm::vec4 ink = selected ? config.accent : textPrimary;
+        ink.a = held == 0 ? 0.3f : 1.0f; // none left
+        canvas.text(left + at(8), top + at(8), std::to_string(i + 1), small, 0,
+                    selected ? config.accent : textMuted);
+
+        const GadgetIcon& icon = *icons[static_cast<std::size_t>(i)];
+        const auto pixel = static_cast<float>(iconPixel);
+        const float iconLeft = std::round(left + (size - 11 * pixel) / 2);
+        const float iconTop = std::round(top + (size - 11 * pixel) / 2);
+        for (std::size_t row = 0; row < icon.size(); ++row) {
+            for (std::size_t column = 0; column < icon[row].size(); ++column) {
+                if (icon[row][column] == '#') {
+                    canvas.rect(iconLeft + static_cast<float>(column) * pixel,
+                                iconTop + static_cast<float>(row) * pixel, pixel, pixel, ink);
+                }
+            }
+        }
+
+        if (held >= 0) {
+            const std::string text = std::format("X{}", held);
+            const auto wide = static_cast<float>(render::textWidth(text, 1) * small);
+            canvas.text(left + size - at(7) - wide,
+                        top + size - at(7) - static_cast<float>(render::glyphHeight * small), text,
+                        small, 1, ink);
+        }
+        // Draining while the gadget is not ready.
+        if (selected && state.cooldown > 0.0f) {
+            const float covered = std::round(size * std::min(1.0f, state.cooldown));
+            canvas.rect(left, top + size - covered, size, covered, {0.0f, 0.0f, 0.0f, 0.55f});
+        }
+    }
+
+    const std::string_view hint = gadgetHint(state.selected);
+    const auto wide = static_cast<float>(render::textWidth(hint, labelSpacing) * small);
+    canvas.text(right - wide, top - at(22), hint, small, labelSpacing, textMuted);
+}
+
+// The dot at the centre, a ring over something to act on (section 3.10), and what the
+// interaction key would do (section 3.9).
+void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
+                int width, int height) {
+    using game::Action;
+    const float scale = scaleFor(height);
+    const auto at = [scale](float reference) { return std::round(reference * scale); };
+    const glm::vec2 centre{std::round(static_cast<float>(width) / 2.0f),
+                           std::round(static_cast<float>(height) / 2.0f)};
+
+    const bool object = state.prompt != Action::None && state.prompt != Action::DropBody;
+    if (object) {
+        canvas.ring(centre, at(5), at(8), 1.0f, textPrimary);
+    } else {
+        canvas.ring(centre, 0.0f, std::max(1.0f, at(4)), 1.0f, textPrimary);
+    }
+    if (state.prompt == Action::None) {
+        return;
+    }
+
+    const std::string_view label = actionName(state.prompt);
+    const int pixel = pixelFor(2, scale);
+    const bool usable = state.prompt != Action::LockedDoor;
+    const bool working = state.progress >= 0.0f;
+    const float cap = at(36);
+    const float gap = at(12);
+    const float textWide = static_cast<float>(render::textWidth(label, 1) * pixel);
+    const float labelWide = textWide + at(28);
+    const float whole = labelWide + (usable ? cap + gap : 0.0f);
+    const float top = centre.y + at(110);
+    float left = std::round(centre.x - whole / 2.0f);
+
+    if (usable) {
+        canvas.panel(left, top, cap, cap, at(4), 0.0f, textPrimary, textPrimary);
+        const int key = pixelFor(2.6f, scale);
+        canvas.text(std::round(left + (cap - static_cast<float>(render::glyphWidth * key)) / 2),
+                    std::round(top + (cap - static_cast<float>(render::glyphHeight * key)) / 2),
+                    "E", key, 0, {0.0f, 0.0f, 0.0f, 1.0f});
+        left += cap + gap;
+    }
+    canvas.panel(left, top, labelWide, cap, at(4), std::max(1.0f, at(1)), panelFill, panelBorder);
+    canvas.text(left + at(14),
+                std::round(top + (cap - static_cast<float>(render::glyphHeight * pixel)) / 2),
+                label, pixel, 1, textPrimary);
+    if (working) {
+        canvas.rect(left, top + cap + at(6), labelWide, at(6), emptyCell);
+        canvas.rect(left, top + cap + at(6), std::round(labelWide * std::min(1.0f, state.progress)),
+                    at(6), config.accent);
+    }
+}
+
 // Over everything once the mission is lost (section 3.12).
 void drawFailure(render::Canvas& canvas, game::Failure failure, const HudConfig& config,
                  int width, int height) {
@@ -322,6 +453,10 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
         drawMarker(canvas, marker, config, width, height);
     }
     MeterPanel(canvas, height).draw(state, config);
+    drawGadgets(canvas, state, config, width, height);
+    if (state.failure == game::Failure::None) {
+        drawPrompt(canvas, state, config, width, height);
+    }
     if (state.guardCount > 0) {
         drawStatus(canvas, state, config, width, height);
     }

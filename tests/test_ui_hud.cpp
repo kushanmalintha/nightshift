@@ -66,14 +66,50 @@ TEST_CASE("the meter panel stays in the bottom left corner at any size") {
         drawHud(canvas, {100.0f, 18.0f, ns::game::Stance::Crouching}, config, width, height);
         REQUIRE_FALSE(canvas.vertices().empty());
 
+        // With nothing going on there is the meter, the gadget row and the dot in the middle,
+        // and each stays in its own place.
         const float scale = static_cast<float>(height) / 900.0f;
+        const float w = static_cast<float>(width);
+        const float h = static_cast<float>(height);
+        int meter = 0;
         for (const auto& vertex : canvas.vertices()) {
-            CHECK(vertex.position.x >= 31.0f * scale);
-            CHECK(vertex.position.x <= 453.0f * scale);
-            CHECK(vertex.position.y >= static_cast<float>(height) - 217.0f * scale);
-            CHECK(vertex.position.y <= static_cast<float>(height) - 31.0f * scale);
+            const glm::vec2 at = vertex.position;
+            const bool inMeter = at.x >= 31.0f * scale && at.x <= 453.0f * scale &&
+                                 at.y >= h - 217.0f * scale && at.y <= h - 31.0f * scale;
+            const bool inSlots = at.x >= w - 520.0f * scale && at.x <= w - 31.0f * scale &&
+                                 at.y >= h - 132.0f * scale && at.y <= h - 31.0f * scale;
+            const bool inMiddle = std::abs(at.x - w / 2.0f) <= 9.0f * scale &&
+                                  std::abs(at.y - h / 2.0f) <= 9.0f * scale;
+            const bool placed = inMeter || inSlots || inMiddle;
+            CHECK(placed);
+            meter += inMeter ? 1 : 0;
         }
+        CHECK(meter > 0);
     }
+}
+
+TEST_CASE("every gadget and action has its words") {
+    for (int i = 0; i < static_cast<int>(ns::game::gadgetCount); ++i) {
+        CHECK_FALSE(gadgetHint(static_cast<ns::game::Gadget>(i)).empty());
+    }
+    for (int i = 1; i <= static_cast<int>(ns::game::Action::DropBody); ++i) {
+        CHECK_FALSE(actionName(static_cast<ns::game::Action>(i)).empty());
+    }
+}
+
+TEST_CASE("the interaction prompt sits below the crosshair, with a bar while working") {
+    const HudConfig config = shippedHud();
+    ns::game::HudState state;
+    ns::render::Canvas idle;
+    drawHud(idle, state, config, 1600, 900);
+    state.prompt = ns::game::Action::HackTerminal;
+    ns::render::Canvas prompted;
+    drawHud(prompted, state, config, 1600, 900);
+    state.progress = 0.5f;
+    ns::render::Canvas working;
+    drawHud(working, state, config, 1600, 900);
+    CHECK(prompted.vertices().size() > idle.vertices().size());
+    CHECK(working.vertices().size() > prompted.vertices().size());
 }
 
 TEST_CASE("the banner names each state, and failure says why") {

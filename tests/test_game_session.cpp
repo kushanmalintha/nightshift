@@ -22,6 +22,7 @@ game::SessionSettings shippedSession() {
     settings.player = shippedPlayer();
     settings.noise = shippedNoise();
     settings.guards = shippedGuards();
+    settings.gadgets = shippedGadgets();
     return settings;
 }
 
@@ -33,7 +34,7 @@ struct Mission {
     explicit Mission(const world::Level& level) : session(level, shippedSession(), log) {}
 
     void tick(const game::PlayerInput& input = {}, bool use = false) {
-        session.tick({input, use}, test::tick);
+        session.tick({input, use, use, false, std::nullopt}, test::tick);
     }
     void run(float seconds, const game::PlayerInput& input = {}) {
         for (int i = 0; i < static_cast<int>(std::lround(seconds / test::tick)); ++i) {

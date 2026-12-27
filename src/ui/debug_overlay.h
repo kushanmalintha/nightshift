@@ -21,7 +21,6 @@ struct FrameStats {
     float pitchDegrees = 0.0f;
     const char* mode = "";   // standing, crouched, in the air, free camera
     float health = 0.0f;
-    std::string prompt;      // what E would do
     std::vector<std::string> visibility; // F2: the value and what makes it
     std::vector<std::string> guards;     // F3: what each guard is doing
     std::vector<std::string> noise;      // F4: each sound and who hears it

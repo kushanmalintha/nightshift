@@ -19,6 +19,8 @@ struct NoiseSettings {
     float run = 0.0f;
     float land = 0.0f;
     float coin = 0.0f;
+    float dart = 0.0f;     // a shot
+    float lockpick = 0.0f; // while picking
     world::SoundSettings sound; // how walls and doors muffle
     std::array<float, world::materialCount> surfaceMultiplier{}; // indexed by world::Material
 };

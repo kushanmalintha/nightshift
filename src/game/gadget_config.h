@@ -1,0 +1,51 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <string>
+#include <vector>
+
+namespace ns::game {
+
+struct BatonSettings {
+    float takedownSeconds = 1.0f;
+    float reach = 0.0f;         // between the middles of the two bodies
+    float behindDegrees = 0.0f; // how wide behind the guard counts, full angle
+    float aimDegrees = 0.0f;    // the guard this near the middle of the view, to either side
+    float swingSeconds = 0.1f;  // before the next swing at nothing
+};
+
+struct DartSettings {
+    float sleepSeconds = 0.0f; // from the hit until the guard drops
+    float range = 0.0f;
+    float cooldownSeconds = 0.0f;
+    float lampHitRadius = 0.0f; // how near a lamp a dart must pass to break it
+};
+
+struct LockpickSettings {
+    std::vector<float> pickSecondsByTier; // one for each lock tier, 1 first
+    float sealedMultiplier = 1.0f;        // for a door a lockdown has sealed (D-039)
+};
+
+struct CoinSettings {
+    float throwSpeed = 0.0f;
+    float cooldownSeconds = 0.0f;
+    float lifetimeSeconds = 0.0f; // a coin that never lands is forgotten
+};
+
+// The parts of data/gadgets.json used so far.
+struct GadgetSettings {
+    BatonSettings baton;
+    DartSettings dart;
+    LockpickSettings lockpick;
+    CoinSettings coin;
+};
+
+// Throws core::ConfigError for missing or unusable fields.
+GadgetSettings parseGadgetSettings(const nlohmann::json& json, const std::string& fileName,
+                                   std::vector<std::string>& warnings);
+
+// How long a lock takes to pick. tier is 1 for the easiest.
+float pickSeconds(const LockpickSettings& settings, int tier, bool sealed);
+
+} // namespace ns::game

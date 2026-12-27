@@ -51,4 +51,8 @@ std::string_view stanceName(game::Stance stance);
 std::string_view statusName(game::SecurityStatus status);
 std::string_view failureReason(game::Failure failure);
 
+// The label of the interaction prompt, and the line above the gadget slots.
+std::string_view actionName(game::Action action);
+std::string_view gadgetHint(game::Gadget gadget);
+
 } // namespace ns::ui

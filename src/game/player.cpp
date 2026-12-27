@@ -14,9 +14,9 @@ namespace ns::game {
 PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fileName,
                                std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 3) {
+    if (const int version = root.integer("version", 0, 1000000); version != 4) {
         throw core::ConfigError(
-            std::format("{}: version: expected 3, found {}", fileName, version));
+            std::format("{}: version: expected 4, found {}", fileName, version));
     }
 
     const auto read = [&root](const char* key, double min, double max) {
@@ -26,6 +26,7 @@ PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fi
     config.walkSpeed = read("walkSpeed", 0.1, 20.0);
     config.runSpeed = read("runSpeed", 0.1, 20.0);
     config.crouchSpeed = read("crouchSpeed", 0.1, 20.0);
+    config.carrySpeedMultiplier = read("carrySpeedMultiplier", 0.05, 1.0);
     config.capsuleRadius = read("capsuleRadius", 0.1, 1.0);
     config.heightStanding = read("heightStanding", 0.5, 3.0);
     config.heightCrouched = read("heightCrouched", 0.3, 3.0);
@@ -57,8 +58,12 @@ PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fi
     config.fallLethalAt = read("fallLethalAt", 1.0, 1000.0);
     config.checkpointReach = read("checkpointReach", 0.1, 20.0);
 
-    // Part of the format, used by later milestones.
-    root.ignore({"carryLimits"});
+    auto carry = root.object("carryLimits");
+    config.carryLimits.coins = carry.integer("coins", 0, 999);
+    config.carryLimits.lockpicks = carry.integer("lockpicks", 0, 999);
+    config.carryLimits.darts = carry.integer("darts", 0, 999);
+    carry.ignore({"smokeBombs", "jammers"}); // later gadgets
+    carry.finish();
     root.finish();
 
     if (config.heightCrouched < config.capsuleRadius * 2.0f ||
@@ -107,14 +112,16 @@ void Player::update(const PlayerInput& input, std::span<const world::Aabb> solid
         crouched_ = false; // stands up only when there is room
     }
 
-    if (input.jump && body_.onGround && !crouched_) {
+    if (input.jump && !input.carrying && body_.onGround && !crouched_) {
         body_.velocityY = config_.jumpSpeed;
         body_.onGround = false;
     }
 
-    const float speed = crouched_   ? config_.crouchSpeed
-                        : input.run ? config_.runSpeed
-                                    : config_.walkSpeed;
+    const bool run = input.run && !input.carrying;
+    const float speed = (crouched_ ? config_.crouchSpeed
+                         : run     ? config_.runSpeed
+                                   : config_.walkSpeed) *
+                        (input.carrying ? config_.carrySpeedMultiplier : 1.0f);
     const glm::vec3 forward = heading(look_.yawDegrees());
     const glm::vec3 right = heading(look_.yawDegrees() + 90.0f);
     glm::vec2 move = glm::vec2(forward.x, forward.z) * input.forward +
@@ -130,7 +137,7 @@ void Player::update(const PlayerInput& input, std::span<const world::Aabb> solid
     const float travelled =
         glm::length(glm::vec2(body_.feet.x - before.x, body_.feet.z - before.z));
     moving_ = travelled > 1e-4f || !body_.onGround;
-    running_ = input.run && !crouched_ && body_.onGround && travelled > 1e-4f;
+    running_ = run && !crouched_ && body_.onGround && travelled > 1e-4f;
     landed_ = !wasOnGround && body_.onGround;
     peakY_ = std::max(peakY_, body_.feet.y);
     fallHeight_ = landed_ ? peakY_ - body_.feet.y : 0.0f;

@@ -25,6 +25,7 @@ struct AlertSignals {
     bool heard = false;       // footsteps or a landing
     bool distraction = false; // a coin
     bool called = false;      // another guard called it
+    bool foundBody = false;   // has just made out somebody lying there
     float awareness = 0.0f;   // 0 to 1
     bool travelling = false;  // still on the way to what it is attending to
     bool backOnRoute = false; // reached the route point it was returning to

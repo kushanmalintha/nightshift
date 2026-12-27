@@ -33,9 +33,11 @@ platform::WindowDesc windowDesc(const game::WindowConfig& config) {
 }
 
 game::SessionSettings sessionSettings(const Settings& settings) {
-    return {settings.player,        settings.noise,        settings.guards,
-            settings.app.flicker,   settings.app.lighting, settings.hud.timings};
+    return {settings.player,      settings.noise,        settings.guards, settings.gadgets,
+            settings.app.flicker, settings.app.lighting, settings.hud.timings};
 }
+
+constexpr int sampleRate = 48000;
 
 } // namespace
 
@@ -49,6 +51,10 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
       root_(root),
       window_(windowDesc(settings.app.window)),
       session_(level, sessionSettings(settings), log) {
+    mixer_.emplace(sampleRate, settings.audio.mix, level.seed);
+    soundscape_.emplace(*mixer_, settings.audio.soundscape, settings.noise.sound,
+                        settings.player.eyeHeightStanding);
+    soundscape_->reset(session_);
     render::loadGl(&platform::Window::getGlProcAddress);
     log_.info("Graphics: {}", render::describeGl());
 
@@ -76,6 +82,9 @@ int App::run(const RunOptions& options) {
     ui::FrameStats stats;
     int shadowMapsDrawn = 0;
     window_.setCursorCaptured(options.captureMouse && !options.maxFrames);
+    if (options.audio) {
+        audioDevice_.emplace(*mixer_, log_);
+    }
 
     const double start = window_.time();
     double previousTime = start;
@@ -117,9 +126,12 @@ int App::run(const RunOptions& options) {
         const std::vector<world::Box> boxes = movingBoxes(alpha);
         const std::vector<render::Figure> figures = guardFigures(alpha);
         const std::vector<world::Light> torches = session_.guards().flashlights(alpha);
-        const auto counts =
-            renderer_->draw(view, {boxes, session_.world().lightLevels(), figures, torches},
-                            size.width, size.height);
+        const std::vector<render::GlowBox> glows = glowBoxes(alpha);
+        soundscape_->listen(view.position, freeCamera_ ? freeCamera_->look().yawDegrees()
+                                                       : session_.player().look().yawDegrees());
+        const auto counts = renderer_->draw(
+            view, {boxes, session_.world().lightLevels(), figures, torches, glows}, size.width,
+            size.height);
         stats.lightCount = renderer_->lightCount();
         stats.shadowedLights = renderer_->shadowedLightCount();
         stats.drawCalls = counts.drawCalls;
@@ -152,7 +164,6 @@ int App::run(const RunOptions& options) {
                      : player.crouched()  ? "crouched"
                                           : "standing";
         stats.health = session_.health().value();
-        stats.prompt = prompt();
         stats.visibility = showVisibility_ ? visibilityLines() : std::vector<std::string>{};
         stats.guards = showGuards_ ? guardLines() : std::vector<std::string>{};
         stats.noise = showNoise_ ? noiseLines() : std::vector<std::string>{};
@@ -198,6 +209,10 @@ int App::run(const RunOptions& options) {
                   totalFrames / seconds);
     }
     log_.info("Shadow maps drawn: {}", shadowMapsDrawn);
+    if (audioDevice_ && audioDevice_->playing()) {
+        log_.info("Audio: {} sounds playing, loudest sample {:.2f}", mixer_->voiceCount(),
+                  mixer_->peak());
+    }
     log_.info("Visibility {:.0f}, noise {:.1f} m", session_.visibility(), session_.noiseMetres());
     const glm::vec3 feet = session_.player().feet();
     log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}, health {:.0f}", feet.x, feet.y,
@@ -225,6 +240,8 @@ void App::handleInput() {
         }
     }
     const bool overPanel = overlay_ && showOverlay_ && overlay_->wantsMouse();
+    // The click that captures the mouse does nothing else.
+    const bool clickedInGame = window_.wasClicked() && window_.cursorCaptured();
     if (window_.wasClicked() && !window_.cursorCaptured() && !overPanel) {
         window_.setCursorCaptured(true);
     }
@@ -235,6 +252,13 @@ void App::handleInput() {
         session_.turn(config_.camera, mouse.x, mouse.y);
         jumpRequested_ = jumpRequested_ || window_.wasPressed(Key::Space);
         useRequested_ = useRequested_ || window_.wasPressed(Key::E);
+        fireRequested_ = fireRequested_ || clickedInGame || window_.wasPressed(Key::F);
+        const Key slots[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4};
+        for (std::size_t i = 0; i < game::gadgetCount; ++i) {
+            if (window_.wasPressed(slots[i])) {
+                selectRequested_ = static_cast<game::Gadget>(i);
+            }
+        }
     }
     if (session_.failure() != game::Failure::None && window_.wasPressed(Key::Enter)) {
         restart();
@@ -292,7 +316,10 @@ void App::restart() {
     session_.restart();
     jumpRequested_ = false;
     useRequested_ = false;
+    fireRequested_ = false;
+    selectRequested_.reset();
     noiseRings_.clear();
+    soundscape_->reset(session_);
 }
 
 void App::tick(float stepSeconds) {
@@ -305,10 +332,17 @@ void App::tick(float stepSeconds) {
     } else {
         input.move = readPlayerInput();
         input.use = useRequested_;
+        // A press and release between two ticks still counts as held for this one.
+        input.useHeld = useRequested_ || window_.isDown(platform::Key::E);
+        input.fire = fireRequested_;
+        input.select = selectRequested_;
         jumpRequested_ = false;
         useRequested_ = false;
+        fireRequested_ = false;
+        selectRequested_.reset();
     }
     session_.tick(input, stepSeconds);
+    soundscape_->tick(session_, stepSeconds);
 
     std::erase_if(noiseRings_, [stepSeconds](NoiseRing& ring) {
         ring.secondsLeft -= stepSeconds;
@@ -316,7 +350,8 @@ void App::tick(float stepSeconds) {
     });
     for (const world::NoiseEvent& noise : session_.noises()) {
         const bool single = noise.source == world::NoiseSource::Landing ||
-                            noise.source == world::NoiseSource::Coin;
+                            noise.source == world::NoiseSource::Coin ||
+                            noise.source == world::NoiseSource::Dart;
         noiseRings_.push_back({noise, single ? hudConfig_.timings.noiseHoldSeconds : 0.0f});
     }
 }
@@ -455,6 +490,9 @@ std::vector<render::LineVertex> App::gridLines() const {
 std::vector<render::LineVertex> App::guardDebugLines() const {
     std::vector<render::LineVertex> lines;
     for (const ai::Guard& guard : session_.guards().guards()) {
+        if (guard.out()) {
+            continue;
+        }
         const auto& route = guard.spawn().route;
         for (std::size_t i = 0; i < route.size(); ++i) {
             const glm::vec3 color = i == guard.routeIndex() ? glm::vec3(1.0f, 0.9f, 0.2f)
@@ -541,10 +579,18 @@ std::vector<render::Figure> App::guardFigures(float alpha) const {
         const ai::GuardPose pose = guard.pose(alpha);
         const ai::GuardType& type = guard.type();
         const float swing = std::sin(pose.walkPhase) * pose.walkAmount;
+        // A blow swings the free arm up and out, and back again.
+        const float strike = std::sin(pose.strike * glm::pi<float>());
+        const float arm = swing * type.animation.armSwingDegrees * (1.0f - strike) -
+                          strike * type.animation.strikeArmDegrees;
+        const ai::GuardCondition condition = guard.condition();
         figures.push_back({pose.feet, pose.yawDegrees, type.height,
-                           swing * type.animation.legSwingDegrees,
-                           swing * type.animation.armSwingDegrees,
-                           {type.flashlight.up, type.flashlight.forward, type.flashlight.right}});
+                           swing * type.animation.legSwingDegrees, arm,
+                           {type.flashlight.up, type.flashlight.forward, type.flashlight.right},
+                           condition == ai::GuardCondition::Down,
+                           condition == ai::GuardCondition::Carried ||
+                               condition == ai::GuardCondition::Hidden,
+                           !guard.out()});
     }
     return figures;
 }
@@ -559,27 +605,27 @@ void App::drawInterface(platform::Size size, const render::CameraView& view, flo
     canvasRenderer_->draw(canvas_, size.width, size.height);
 }
 
-std::string App::prompt() const {
-    if (freeCamera_) {
-        return {};
-    }
+std::vector<render::GlowBox> App::glowBoxes(float alpha) const {
+    // Fixtures sit just above their lamps.
+    const glm::vec3 fixtureSize(0.24f, 0.06f, 0.24f);
+    const glm::vec3 above(0.0f, 0.05f, 0.0f);
+    constexpr float coinSize = 0.05f;
     const world::World& world = session_.world();
-    const glm::vec3 eye = session_.player().eyePosition(1.0f);
-    const glm::vec3 direction = session_.player().look().direction();
 
-    if (const auto wall = world.switchInView(eye, direction, playerConfig_.interactReach)) {
-        return world.switchOn(*wall) ? "E: lights off" : "E: lights on";
+    std::vector<render::GlowBox> glows;
+    for (std::size_t i = 0; i < world.lampCount(); ++i) {
+        const bool lit = i < world.lightLevels().size() && world.lightLevels()[i] > 0.05f;
+        glows.push_back({world.light(i).position + above, fixtureSize, lit});
     }
-    const auto door = world.doorInView(eye, direction, playerConfig_.interactReach);
-    if (!door) {
-        return {};
+    for (std::size_t i = 0; i < session_.terminals().size(); ++i) {
+        glows.push_back({session_.terminals()[i].position, glm::vec3(game::terminalSize),
+                         !session_.kit().usedTerminals[i]});
     }
-    if (world.locked(*door)) {
-        return "Door is locked";
+    for (const game::Coin& coin : session_.kit().coins) {
+        glows.push_back({coin.previous + (coin.position - coin.previous) * alpha,
+                         glm::vec3(coinSize), true});
     }
-    const world::DoorState state = world.doorState(*door);
-    const bool open = state == world::DoorState::Open || state == world::DoorState::Opening;
-    return open ? "E: close door" : "E: open door";
+    return glows;
 }
 
 std::string App::shadowViewName() const {

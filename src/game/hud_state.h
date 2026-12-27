@@ -1,7 +1,11 @@
 #pragma once
 
+#include "game/interaction.h"
+#include "game/inventory.h"
+
 #include <glm/vec2.hpp>
 
+#include <array>
 #include <vector>
 
 namespace ns::game {
@@ -44,6 +48,14 @@ struct HudState {
     bool checkpointMessage = false;
     Failure failure = Failure::None;
     float seconds = 0.0f; // since the start, for pulsing
+
+    // The gadget slots, in order. A count of -1 is not counted (the baton).
+    std::array<int, gadgetCount> gadgets{-1, 0, 0, 0};
+    Gadget selected = Gadget::Baton;
+    float cooldown = 0.0f; // of the selected gadget, 1 just used to 0 ready
+
+    Action prompt = Action::None; // what the interaction key would do, or is doing
+    float progress = -1.0f;       // of an action that takes time, 0 to 1, else negative
 };
 
 struct HudTimings {
@@ -62,6 +74,7 @@ struct HudInput {
     Stance stance = Stance::Standing;
     float damage = 0.0f;
     bool checkpoint = false; // one was just reached
+    bool shot = false;       // a gadget made a single sound, to hold on the noise meter
 };
 
 // Turns the raw values of each tick into what the HUD shows.

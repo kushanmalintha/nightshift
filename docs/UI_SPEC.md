@@ -76,6 +76,8 @@ Label "NOISE" with LOW (1 or 2 bars), MEDIUM (3), HIGH (4 or 5). The radius incl
 ### 3.6 Gadget slots (bottom right)
 Four 76 x 76 slots with 10 px gaps, numbered 1 to 4, with an icon and the count at the bottom right. The selected slot has a 2 px accent border and a tinted fill. A one-line hint above the row describes the selected gadget. A slot with zero items is dimmed. Cooldowns show as a fill sweep.
 
+As built in M9: keys 1 to 4 select the stun baton, dart pistol, coins and lockpick. Left click or F uses the selected gadget; the lockpick is used with E at a locked door.
+
 ### 3.7 Guard awareness indicator (in the world)
 A ring above a guard's head that fills as detection builds, with an icon:
 
@@ -95,11 +97,13 @@ A small panel with an arrow and the distance (for example "GUARD 14 M"), shown f
 ### 3.9 Interaction prompt (centre, below the crosshair)
 Key cap on the left (white square, black letter) and a label ("Hack terminal"). For held actions, a thin progress bar fills under the label. The prompt appears within 2.5 m of an interactable object in view.
 
+As built in M9: the prompt sits 110 px below the centre at reference scale. A locked door the player cannot act on shows "Locked" with no key cap. "Take down" appears when behind a guard, "Drop body" whenever a body is carried and nothing else is in view.
+
 ### 3.10 Crosshair
 A 8 px dot at the screen centre. It becomes a small ring when over an interactable object.
 
 ### 3.11 Damage feedback
-A red vignette that scales with recent damage (fades over 1.5 s). Heartbeat audio at health below 25. The vignette is built (M8); the heartbeat comes with audio (M9).
+A red vignette that scales with recent damage (fades over 1.5 s). Heartbeat audio at health 25 or less (D-044). Both are built.
 
 ### 3.12 Mission failed
 The view freezes and dims. A centred panel 600 x 260 shows "MISSION FAILED" in red, the reason ("YOU WERE TAKEN DOWN" or "TOO MANY GUARDS SAW YOU"), "ENTER: RETRY FROM CHECKPOINT" and "ESC: QUIT".

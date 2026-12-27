@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/inventory.h"
 #include "game/look.h"
 #include "world/collision.h"
 #include "world/visibility.h"
@@ -17,6 +18,8 @@ struct PlayerConfig {
     float walkSpeed = 0.0f;
     float runSpeed = 0.0f;
     float crouchSpeed = 0.0f;
+    float carrySpeedMultiplier = 1.0f; // while carrying a body
+    CarryLimits carryLimits;
     float heightStanding = 0.0f;
     float heightCrouched = 0.0f;
     float eyeHeightStanding = 0.0f;
@@ -48,6 +51,7 @@ struct PlayerInput {
     bool run = false;
     bool crouch = false;  // held
     bool jump = false;    // pressed since the last tick
+    bool carrying = false; // a body: no running or jumping
 };
 
 class Player {

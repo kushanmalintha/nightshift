@@ -64,7 +64,14 @@
     {"id": "d_store", "pos": [-7.5, 1.1, -1.5], "size": [1.4, 2.2, 0.15], "locked": false},
     {"id": "d_server", "pos": [4.5, 1.1, -1.5], "size": [1.4, 2.2, 0.15], "locked": false},
     {"id": "d_office", "pos": [1.0, 1.1, 1.5], "size": [1.4, 2.2, 0.15], "locked": false},
-    {"id": "d_exit", "pos": [12, 1.1, 0.0], "size": [0.15, 2.2, 1.4], "locked": true}
+    {"id": "d_exit", "pos": [12, 1.1, 0.0], "size": [0.15, 2.2, 1.4], "locked": true, "lockTier": 2}
+  ],
+  "props": [
+    {"id": "locker_store", "type": "locker", "pos": [-11.55, 0, -2.6], "rotationDegrees": 90, "canHideBody": true},
+    {"id": "locker_office", "type": "locker", "pos": [-5.55, 0, 2.6], "rotationDegrees": 90, "canHideBody": true}
+  ],
+  "terminals": [
+    {"id": "term_server", "pos": [9.0, 1.14, -3.6], "action": "openDoor", "target": "d_exit", "hackSeconds": 6}
   ],
   "switches": [
     {"id": "sw_corridor", "pos": [-9.6, 1.25, -1.35], "controls": ["l_corridor_west", "l_corridor_mid", "l_corridor_east"]},

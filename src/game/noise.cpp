@@ -25,7 +25,8 @@ NoiseSettings parseNoiseSettings(const nlohmann::json& json, const std::string& 
     settings.run = read(radius, "run", 0.0, 100.0);
     settings.land = read(radius, "land", 0.0, 100.0);
     settings.coin = read(radius, "coin", 0.0, 100.0);
-    radius.ignore({"dart", "lockpick"}); // gadgets, M9
+    settings.dart = read(radius, "dart", 0.0, 100.0);
+    settings.lockpick = read(radius, "lockpick", 0.0, 100.0);
     radius.finish();
 
     auto surfaces = root.object("surfaceMultiplier");

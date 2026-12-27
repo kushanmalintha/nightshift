@@ -13,6 +13,16 @@ namespace {
 // The distance that detectSecondsAtFullLight5m is about.
 constexpr float referenceMetres = 5.0f;
 constexpr float nearestMetres = 1.0f; // closer than this is no quicker
+constexpr float lyingHeight = 0.25f;  // the top of somebody lying down
+constexpr float endShare = 0.4f;      // of the length: how far from the middle to look
+
+// Awareness per second for something this lit, this far off and this much in sight.
+float rateOf(const VisionSettings& vision, float visibility, float distance, float shown) {
+    const float light = std::clamp((visibility - vision.unseenBelow) / (100.0f - vision.unseenBelow),
+                                   0.0f, 1.0f);
+    const float nearness = referenceMetres / std::max(distance, nearestMetres);
+    return light * nearness * shown / vision.detectSecondsAtFullLight5m;
+}
 
 } // namespace
 
@@ -43,15 +53,32 @@ Sight sightOf(const world::World& world, const VisionSettings& vision, const glm
     }
     sight.shown = static_cast<float>(clear) / static_cast<float>(target.sampleHeights.size());
 
-    const float light =
-        sight.close ? 1.0f
-                    : std::clamp((target.visibility - vision.unseenBelow) /
-                                     (100.0f - vision.unseenBelow),
-                                 0.0f, 1.0f);
-    const float nearness = referenceMetres / std::max(distance, nearestMetres);
     const float motion = target.moving ? vision.movingFactor : 1.0f;
-    sight.rate = light * nearness * motion * sight.shown / vision.detectSecondsAtFullLight5m;
+    // Close up it is as if fully lit.
+    sight.rate = rateOf(vision, sight.close ? 100.0f : target.visibility, distance, sight.shown) *
+                 motion;
     return sight;
+}
+
+float bodySightRate(const world::World& world, const VisionSettings& vision,
+                    const glm::vec3& feet, float yawDegrees, const BodyTarget& body) {
+    const glm::vec3 to = body.position - feet;
+    const float distance = glm::length(to);
+    const float flat = std::hypot(to.x, to.z);
+    const float angle =
+        flat > 1e-3f ? std::abs(core::yawDifference(yawDegrees, core::yawOf(to.x, to.z))) : 0.0f;
+    if (distance > vision.range || angle > vision.fovDegrees * 0.5f) {
+        return 0.0f;
+    }
+
+    const glm::vec3 eye = feet + glm::vec3(0.0f, vision.eyeHeight, 0.0f);
+    const glm::vec3 along = core::heading(body.yawDegrees) * (body.length * endShare);
+    int clear = 0;
+    for (const glm::vec3& offset : {-along, glm::vec3(0.0f), along}) {
+        const glm::vec3 point = body.position + offset + glm::vec3(0.0f, lyingHeight, 0.0f);
+        clear += world::blockedBetween(world.solids(), eye, point) ? 0 : 1;
+    }
+    return rateOf(vision, body.visibility, distance, static_cast<float>(clear) / 3.0f);
 }
 
 float soundShare(const world::World& world, const world::SoundSettings& sound,

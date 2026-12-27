@@ -3,6 +3,7 @@
 #include "render/mesh.h"
 #include "render/procedural_texture.h"
 
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
@@ -149,6 +150,13 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     }
 
     // Everything that can cast a changing shadow.
+    MeshData glows;
+    for (const GlowBox& box : scene.glows) {
+        appendOrientedBox(glows, glm::translate(glm::mat4(1.0f), box.center), box.size,
+                          paletteUv(box.on ? FigureColor::Lens : FigureColor::Gear));
+    }
+    upload(glowBatch_, glows);
+
     std::vector<world::Box> casters(scene.movingBoxes.begin(), scene.movingBoxes.end());
     updateFigures(scene.figures, casters);
     torchCount_ = std::min(scene.flashlights.size(), lights_.size() - lampCount_);
@@ -206,8 +214,16 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     }
     glBindTextureUnit(0, palette_.get());
     for (const Batch& batch : figureBatches_) {
+        if (batch.indexCount == 0) {
+            continue;
+        }
         glBindVertexArray(batch.vertexArray.get());
         glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
+        ++counts.drawCalls;
+    }
+    if (glowBatch_.indexCount != 0) {
+        glBindVertexArray(glowBatch_.vertexArray.get());
+        glDrawElements(GL_TRIANGLES, glowBatch_.indexCount, GL_UNSIGNED_INT, nullptr);
         ++counts.drawCalls;
     }
     return counts;
@@ -229,7 +245,7 @@ void Renderer::drawGeometry(std::size_t skipFigure) const {
         }
     }
     for (std::size_t i = 0; i < figureBatches_.size(); ++i) {
-        if (i != skipFigure) {
+        if (i != skipFigure && figureBatches_[i].indexCount != 0) {
             glBindVertexArray(figureBatches_[i].vertexArray.get());
             glDrawElements(GL_TRIANGLES, figureBatches_[i].indexCount, GL_UNSIGNED_INT, nullptr);
         }

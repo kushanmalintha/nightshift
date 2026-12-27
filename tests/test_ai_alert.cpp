@@ -166,3 +166,25 @@ TEST_CASE("a returning guard is calm once back, or once it gives up on the way")
     CHECK(secondsUntilChange(stuck, {.noWayBack = true}) == doctest::Approx(5.0f).epsilon(0.01));
     CHECK(stuck.state() == AlertState::Calm);
 }
+
+TEST_CASE("finding a body sends a guard to search, unless it is already after the player") {
+    for (const AlertState from : {AlertState::Calm, AlertState::Suspicious, AlertState::Returning}) {
+        AlertBrain brain = in(from);
+        REQUIRE(brain.state() == from);
+        CHECK(brain.update({.foundBody = true}, tick));
+        CHECK(brain.state() == AlertState::Searching);
+    }
+    AlertBrain alerted = in(AlertState::Alert);
+    alerted.update({.foundBody = true}, tick);
+    CHECK(alerted.state() == AlertState::Alert);
+}
+
+TEST_CASE("a body found during a search starts the search over") {
+    AlertBrain brain = in(AlertState::Searching);
+    for (int i = 0; i < 600; ++i) {
+        brain.update({}, tick);
+    }
+    brain.update({.foundBody = true}, tick);
+    CHECK(secondsUntilChange(brain, {}) == doctest::Approx(timers.searchSeconds).epsilon(0.02));
+    CHECK(brain.state() == AlertState::Returning);
+}

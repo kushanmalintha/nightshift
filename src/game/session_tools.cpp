@@ -1,0 +1,274 @@
+// Interactions and gadgets: the part of Session that acts on what the player asks for.
+#include "game/session.h"
+
+#include "core/angles.h"
+
+#include <glm/geometric.hpp>
+
+#include <algorithm>
+
+namespace ns::game {
+namespace {
+
+constexpr float slack = 1e-3f;      // ticks of 1/60 s do not add up exactly
+constexpr float dropAhead = 0.8f;   // a body is put down this far in front
+constexpr float dropCheck = 0.2f;   // and needs a clear line at this height
+constexpr float handAhead = 0.3f;   // a coin leaves the hand this far from the eye
+
+} // namespace
+
+Interaction Session::interaction() const {
+    const InteractionScene scene{world_,
+                                 guards_.guards(),
+                                 terminals_,
+                                 kit_.usedTerminals,
+                                 lockers_,
+                                 kit_.fullLockers,
+                                 player_.eyePosition(1.0f),
+                                 player_.look().direction(),
+                                 player_.feet(),
+                                 player_.look().yawDegrees(),
+                                 settings_.player.interactReach,
+                                 kit_.carried.has_value(),
+                                 kit_.inventory.has(Gadget::Lockpick),
+                                 settings_.gadgets.baton};
+    return findInteraction(scene);
+}
+
+void Session::act(const TickInput& input) {
+    if (kit_.busy) {
+        return;
+    }
+    if (input.use) {
+        perform(interaction());
+    }
+    if (input.fire && !kit_.busy && !kit_.carried) {
+        useGadget();
+    }
+}
+
+void Session::perform(const Interaction& what) {
+    const std::size_t i = what.target;
+    switch (what.action) {
+    case Action::None: break;
+    case Action::SwitchOn:
+    case Action::SwitchOff:
+        world_.useSwitch(i);
+        cue(audio::Sound::SwitchClick, world_.switchBox(i).center);
+        break;
+    case Action::OpenDoor:
+    case Action::CloseDoor: world_.useDoor(i); break;
+    case Action::LockedDoor: log_.info("Door {} is locked", world_.door(i).id); break;
+    case Action::PickLock:
+    case Action::PickSealedLock:
+        kit_.busy = Busy{what, 0.0f,
+                         pickSeconds(settings_.gadgets.lockpick, world_.door(i).lockTier,
+                                     what.action == Action::PickSealedLock)};
+        break;
+    case Action::HackTerminal:
+        kit_.busy = Busy{what, 0.0f, terminals_[i].hackSeconds};
+        break;
+    case Action::TakeDown:
+        guards_.guard(i).hold();
+        kit_.busy = Busy{what, 0.0f, settings_.gadgets.baton.takedownSeconds};
+        cue(audio::Sound::BatonSwing, guards_.guards()[i].capsule().feet);
+        break;
+    case Action::CarryBody:
+        guards_.guard(i).carry();
+        guards_.forgetBody(i); // wherever it is left, it can be found again
+        kit_.carried = i;
+        cue(audio::Sound::BodyDrop, player_.feet());
+        break;
+    case Action::HideBody:
+        if (kit_.carried) {
+            guards_.guard(*kit_.carried).hide();
+            kit_.carried.reset();
+            kit_.fullLockers[i] = true;
+            cue(audio::Sound::Locker, lockers_[i].position);
+        }
+        break;
+    case Action::DropBody:
+        if (kit_.carried) {
+            const float yaw = player_.look().yawDegrees();
+            const glm::vec3 up(0.0f, dropCheck, 0.0f);
+            glm::vec3 at = player_.feet() + core::heading(yaw) * dropAhead;
+            // Not through a wall or off a ledge.
+            if (world::blockedBetween(world_.solids(), player_.feet() + up, at + up) ||
+                !world_.surfaceUnder(at)) {
+                at = player_.feet();
+            }
+            guards_.guard(*kit_.carried).lay(at, yaw + 90.0f); // across the view
+            kit_.carried.reset();
+            cue(audio::Sound::BodyDrop, at);
+        }
+        break;
+    }
+}
+
+void Session::useGadget() {
+    if (kit_.cooldown > 0.0f) {
+        return;
+    }
+    const GadgetSettings& gadgets = settings_.gadgets;
+    const auto cool = [this](float seconds) { kit_.cooldown = kit_.cooldownFull = seconds; };
+
+    switch (kit_.selected) {
+    case Gadget::Baton:
+        if (const auto guard = takedownTarget(world_, guards_.guards(), player_.feet(),
+                                              player_.look().yawDegrees(), gadgets.baton)) {
+            perform({Action::TakeDown, *guard});
+        } else {
+            cue(audio::Sound::BatonSwing, player_.eyePosition(1.0f));
+            cool(gadgets.baton.swingSeconds);
+        }
+        break;
+    case Gadget::DartPistol:
+        if (kit_.inventory.take(Gadget::DartPistol)) {
+            shootDart();
+            cool(gadgets.dart.cooldownSeconds);
+        }
+        break;
+    case Gadget::Coin:
+        if (kit_.inventory.take(Gadget::Coin)) {
+            throwCoin();
+            cool(gadgets.coin.cooldownSeconds);
+        }
+        break;
+    case Gadget::Lockpick: // used with the interaction key, at a locked door
+    case Gadget::Count: break;
+    }
+}
+
+void Session::shootDart() {
+    const DartSettings& dart = settings_.gadgets.dart;
+    const glm::vec3 eye = player_.eyePosition(1.0f);
+    const glm::vec3 direction = player_.look().direction();
+
+    // The dart stops at the first of: something solid, a guard, a lamp.
+    float reach = dart.range;
+    bool wall = false;
+    for (const world::Aabb& solid : world_.solids()) {
+        if (const auto hit = world::raycast(solid, eye, direction); hit && *hit < reach) {
+            reach = *hit;
+            wall = true;
+        }
+    }
+    std::optional<std::size_t> guard;
+    for (std::size_t i = 0; i < guards_.guards().size(); ++i) {
+        const ai::Guard& each = guards_.guards()[i];
+        if (each.condition() != ai::GuardCondition::Awake) {
+            continue;
+        }
+        if (const auto hit = world::raycast(each.bounds(), eye, direction); hit && *hit < reach) {
+            reach = *hit;
+            guard = i;
+        }
+    }
+    std::optional<std::size_t> lamp;
+    for (std::size_t i = 0; i < world_.lampCount(); ++i) {
+        if (world_.lightBroken(i)) {
+            continue;
+        }
+        const glm::vec3 position = world_.light(i).position;
+        const float along = glm::dot(position - eye, direction);
+        if (along > 0.0f && along < reach &&
+            glm::distance(eye + direction * along, position) <= dart.lampHitRadius &&
+            !world::blockedBetween(world_.solids(), eye, position)) {
+            reach = along;
+            lamp = i;
+        }
+    }
+
+    makeNoise(player_.feet(), settings_.noise.dart, world::NoiseSource::Dart);
+    cue(audio::Sound::DartShot, eye);
+    const glm::vec3 end = eye + direction * reach;
+    if (lamp) {
+        world_.breakLight(*lamp);
+        cue(audio::Sound::LampBreak, end);
+    } else if (guard) {
+        guards_.guard(*guard).sedate(dart.sleepSeconds);
+        cue(audio::Sound::DartHit, end);
+    } else if (wall) {
+        cue(audio::Sound::DartHit, end);
+    }
+}
+
+void Session::throwCoin() {
+    const glm::vec3 eye = player_.eyePosition(1.0f);
+    const glm::vec3 direction = player_.look().direction();
+    glm::vec3 from = eye + direction * handAhead;
+    if (world::blockedBetween(world_.solids(), eye, from)) {
+        from = eye; // the hand is against a wall
+    }
+    kit_.coins.push_back({from, from, direction * settings_.gadgets.coin.throwSpeed,
+                          settings_.gadgets.coin.lifetimeSeconds});
+    cue(audio::Sound::ThrowCoin, eye);
+}
+
+void Session::updateCoins(float stepSeconds) {
+    for (const glm::vec3& at :
+         flyCoins(kit_.coins, world_.solids(), settings_.player.gravity, stepSeconds)) {
+        // It rings on metal and is dulled by carpet, like a footstep.
+        float radius = settings_.noise.coin;
+        if (const auto surface = world_.surfaceUnder(at)) {
+            radius *= settings_.noise.surfaceMultiplier[static_cast<std::size_t>(*surface)];
+        }
+        noises_.push_back({at, radius, world::NoiseSource::Coin});
+        cue(audio::Sound::Coin, at);
+    }
+}
+
+void Session::makeNoise(const glm::vec3& at, float radius, world::NoiseSource source) {
+    noises_.push_back({at, radius, source});
+    gadgetNoise_ = std::max(gadgetNoise_, radius);
+}
+
+void Session::updateBusy(const TickInput& input, float stepSeconds) {
+    if (!kit_.busy) {
+        return;
+    }
+    Busy& busy = *kit_.busy;
+    if (isHeld(busy.what.action)) {
+        // Let go of, or looked away from.
+        if (frozen_ || !input.useHeld || !(interaction() == busy.what)) {
+            kit_.busy.reset();
+            return;
+        }
+        if (busy.what.action != Action::HackTerminal) {
+            makeNoise(player_.feet(), settings_.noise.lockpick, world::NoiseSource::Lockpick);
+        }
+    }
+    busy.seconds += stepSeconds;
+    if (busy.seconds >= busy.duration - slack) {
+        const Interaction what = busy.what;
+        kit_.busy.reset();
+        finish(what);
+    }
+}
+
+void Session::finish(const Interaction& what) {
+    const std::size_t i = what.target;
+    // Unlocked and on its way open.
+    const auto open = [this](std::size_t door) {
+        world_.unlockDoor(door);
+        const world::DoorState state = world_.doorState(door);
+        if (state == world::DoorState::Closed || state == world::DoorState::Closing) {
+            world_.useDoor(door);
+        }
+    };
+
+    if (what.action == Action::TakeDown) {
+        guards_.guard(i).knockOut();
+        cue(audio::Sound::Takedown, guards_.guards()[i].capsule().feet);
+    } else if (what.action == Action::HackTerminal) {
+        kit_.usedTerminals[i] = true;
+        open(terminals_[i].door);
+        cue(audio::Sound::TerminalDone, terminals_[i].position);
+    } else {
+        open(i);
+        const world::Aabb doorway = world_.doorway(i);
+        cue(audio::Sound::Unlock, (doorway.min + doorway.max) * 0.5f);
+    }
+}
+
+} // namespace ns::game

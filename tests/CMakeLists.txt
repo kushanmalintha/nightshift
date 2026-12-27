@@ -8,6 +8,7 @@ add_executable(nightshift_tests
     test_ai_path.cpp
     test_ai_senses.cpp
     test_ai_states.cpp
+    test_audio_mix.cpp
     test_core_assert.cpp
     test_core_fixed_timestep.cpp
     test_core_json.cpp
@@ -19,9 +20,12 @@ add_executable(nightshift_tests
     test_game_free_camera.cpp
     test_game_health.cpp
     test_game_hud_state.cpp
+    test_game_interaction.cpp
+    test_game_inventory.cpp
     test_game_noise.cpp
     test_game_player.cpp
     test_game_session.cpp
+    test_game_tools.cpp
     test_platform_files.cpp
     test_render_canvas.cpp
     test_render_humanoid.cpp
@@ -43,6 +47,7 @@ target_link_libraries(nightshift_tests PRIVATE
     nightshift_world
     nightshift_render
     nightshift_ai
+    nightshift_audio
     nightshift_game
     nightshift_ui
     doctest::doctest

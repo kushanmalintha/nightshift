@@ -51,7 +51,8 @@ void DebugOverlay::draw(const FrameStats& stats) {
         ImGui::Text("Yaw, pitch  %.0f, %.0f", stats.yawDegrees, stats.pitchDegrees);
         ImGui::Separator();
         ImGui::TextUnformatted("WASD move, Shift run, Space jump\n"
-                               "C or Ctrl crouch, E use door or switch\n"
+                               "C or Ctrl crouch, E interact (hold to pick or hack)\n"
+                               "1 to 4 pick a gadget, left click or F uses it\n"
                                "Enter retries after a failure\n"
                                "Click to look around\n"
                                "F2 visibility, F3 guards, F4 noise\n"
@@ -80,10 +81,6 @@ void DebugOverlay::draw(const FrameStats& stats) {
         if (!stats.shadowView.empty()) {
             ImGui::Separator();
             ImGui::TextUnformatted(stats.shadowView.c_str());
-        }
-        if (!stats.prompt.empty()) {
-            ImGui::Separator();
-            ImGui::TextUnformatted(stats.prompt.c_str());
         }
     }
     ImGui::End();

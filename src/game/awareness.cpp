@@ -12,6 +12,9 @@ std::vector<AwarenessMarker> awarenessMarkers(const world::World& world,
                                               const MarkerSettings& settings, float alpha) {
     std::vector<AwarenessMarker> markers;
     for (const ai::Guard& guard : guards) {
+        if (guard.condition() != ai::GuardCondition::Awake) {
+            continue; // being taken down, or out of it
+        }
         const ai::AlertState state = guard.state();
         const bool detected = state == ai::AlertState::Alert;
         const bool searching = state == ai::AlertState::Searching;

@@ -28,6 +28,8 @@ struct WalkAnimation {
     float legSwingDegrees = 0.0f;
     float armSwingDegrees = 0.0f;
     float blendSeconds = 0.1f; // from standing to a full swing
+    float strikeSeconds = 0.1f;  // the arm goes out and back after a blow
+    float strikeArmDegrees = 0.0f;
 };
 
 struct VisionSettings {

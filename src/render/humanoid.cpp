@@ -16,11 +16,19 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
     // In the figure's own space Z is forward and its right is -X. Heights are shares of the
     // body height.
     const float h = figure.height;
-    const glm::mat4 body =
+    glm::mat4 body =
         glm::rotate(glm::translate(glm::mat4(1.0f), figure.feet),
                     glm::radians(-figure.yawDegrees), glm::vec3(0.0f, 1.0f, 0.0f));
-
     std::vector<FigurePart> parts;
+    if (figure.hidden) {
+        return parts;
+    }
+    if (figure.lying) {
+        // Tipped onto its front: up becomes forward, and the chest faces the floor.
+        constexpr float rest = 0.16f; // the thickness that keeps it on top of the floor
+        body = glm::rotate(glm::translate(body, {0.0f, rest, -h * 0.5f}), glm::radians(90.0f),
+                           glm::vec3(1.0f, 0.0f, 0.0f));
+    }
     const auto add = [&parts](const glm::mat4& frame, const glm::vec3& centre,
                               const glm::vec3& size, FigureColor color) {
         parts.push_back({glm::translate(frame, centre), size, color});
@@ -69,7 +77,7 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
     add(body, {torchX, torchHeight, torchForward + 0.13f}, {0.07f, 0.07f, 0.14f},
         FigureColor::Gear);
     add(body, {torchX, torchHeight, torchForward + 0.205f}, {0.06f, 0.06f, 0.012f},
-        FigureColor::Lens);
+        figure.torchOn ? FigureColor::Lens : FigureColor::Gear);
     return parts;
 }
 

@@ -4,11 +4,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M9: Interactions, gadgets and audio**
-- State: not started (M8 complete)
+- Current milestone: **M10: Mission 1 playable**
+- State: not started (M9 complete)
 - Last updated: 2026-12-27
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 188 of 188 pass in debug and release
+- Tests: 233 of 233 pass in debug and release
 
 ## Milestone checklist
 
@@ -21,7 +21,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M6 Patrolling guard
 - [x] M7 Senses
 - [x] M8 Alert state machine
-- [ ] M9 Interactions, gadgets and audio
+- [x] M9 Interactions, gadgets and audio
 - [ ] M10 Mission 1 playable
 - [ ] M11 Missions 2 and 3
 - [ ] M12 Missions 4 to 6
@@ -34,7 +34,7 @@ Nothing yet.
 
 ## Next step
 
-Start M9: interaction prompts, lockpicking, terminal hacking, takedown and body hiding, gadgets and HUD slots, synthesized audio. Lockpicks also open doors sealed by a lockdown, more slowly (D-039). A body found by a guard raises its alert: add it to `ai::AlertSignals`. Anything new in the mission state goes in `game::Session::Snapshot` (D-036).
+Play the greybox by hand with sound on, then start M10. It needs stairs and ramps (K-006), floors for guards (K-013), guards that do not walk through each other (K-012) and the off-screen guard marker (K-017).
 
 ## Known issues
 
@@ -44,28 +44,41 @@ Start M9: interaction prompts, lockpicking, terminal hacking, takedown and body 
 | K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Open |
 | K-003 | The picture freezes while the window edge is being dragged (Windows blocks the event loop). | Drag the window border | low | Open |
 | K-006 | `stairs` and `ramp` level geometry are not loaded. Steps are built from boxes. | Use `type: stairs` | medium | Needed by M10 |
-| K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fix with interactions (M9) |
+| K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fixed in M9 |
 | K-008 | No fall damage yet. | Fall from a height | low | Fixed in M8 |
 | K-009 | Only the first 16 lights of a level are used (a warning is logged). | Load a level with 17 lights | medium | Check in M10 |
-| K-010 | Lamps have no visible fixture, so light and reflections have no visible source. | Look up in any room | low | Open |
+| K-010 | Lamps have no visible fixture, so light and reflections have no visible source. | Look up in any room | low | Fixed in M9 |
 | K-011 | A guard's body casts a shadow on screen that the visibility value does not count. | Stand with a guard between you and a lamp | medium | Fixed in M7 (one box per guard, so not exact at the edges) |
 | K-012 | Guards walk through each other. Seen clearly when several chase at once. | Give two guards crossing routes, or wait for a lockdown | medium | Needed by M10 |
 | K-013 | Guards cannot change floor: a navigation grid covers one floor height. | Route a guard between floors | medium | Needed by M10 (with K-006) |
 | K-014 | Sound goes in a straight line, so it is muffled by a wall even when it could come round through an open door. | Walk in a room, guard in the corridor beside its open door | low | Open (D-033) |
 | K-015 | A guard that has detected the player only stares. | Stand in the guard's view | medium | Fixed in M8 |
-| K-016 | A guard's blow has no animation: only the red edges show it. | Let a guard reach you | low | With takedown animation (M9) |
+| K-016 | A guard's blow has no animation: only the red edges show it. | Let a guard reach you | low | Fixed in M9 |
 | K-017 | No marker for an aware guard that is off screen (UI_SPEC 3.8). | Turn your back on a chasing guard | medium | With the HUD of M10 |
 | K-018 | The ring over a guard very close by can sit behind the status banner. | Let a guard reach you | low | Open |
 | K-019 | In the greybox, a player who stays at the start point is caught in about 16 s. | Start and do not move | low | Test level; Mission 1 needs a safe start |
+| K-020 | The player cannot hide in a locker (GDD section 4); only bodies can. | Look at an empty-handed locker | medium | Not in the M9 list; decide in M10 |
 
 ## Open questions
 
 1. Mission 1, entry point 2 (window ledge) needs the grappling hook, which unlocks in Mission 3. Options: give the hook in Mission 1, or replace entry 2 with a service lift. Decide and record in `DECISIONS.md`.
 2. The HUD pixel font and panel sizes (D-026) await the user's opinion against `docs/ui/hud.png`.
-3. Crouch-walking is heard at 3 m on concrete, so creeping up for a takedown only works on carpet (1.5 m). Check before M9.
+3. Creeping up for a takedown: crouch-walking is heard at 3 m on concrete and 1.5 m on carpet, the baton reaches 1.4 m, and crouching (1.8 m/s) is slower than a patrol (2.5 m/s). So in practice it works on a guard standing still on carpet. Try it by hand, then tune `noise.json` or `gadgets.json`.
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-27: M9 Interactions, gadgets and audio
+- Interaction prompts, lockpicking (sealed doors too), terminal hacking, takedown from behind, carrying and hiding bodies.
+- Inventory and four gadgets: stun baton, dart pistol, coins, lockpick. Darts also break lamps. HUD gadget slots, crosshair and prompt.
+- Synthesized sound through miniaudio: footsteps by surface, doors, tools, guard voices, alarm, hum, heartbeat; positional, muffled by walls.
+- New `data/gadgets.json` and `data/audio.json`; `player.json` and `guards.json` are version 4. The greybox gains two lockers and a terminal, and its exit door is lock tier 2.
+- Changed on purpose: the guards unknown-version test uses version 5, and the HUD meter layout test now allows for the gadget row and centre dot.
+- Checked in the running game by screenshots and key messages: takedown, carry, hide, dart, coin, lockpick and hack, 0 OpenGL errors, audio device opens and the mixer produces output. Carry and hide were done in a copy of the data with a low eye height, because the script cannot look down.
+- Speed without vsync on an RTX 2050 at 1280x720, release: 906 fps.
+- Not checked by anyone yet: how any of it sounds (nobody has listened), and whether it feels fair and usable to a person playing. Shooting out a lamp and putting a body down are only tested.
+- Decisions D-040 to D-045.
+- Next: begin M10.
 
 ### 2026-12-27: M8 Alert state machine
 - `ai/alert`: the five states and every exit. Guards search, chase, strike, call each other and return to their route.

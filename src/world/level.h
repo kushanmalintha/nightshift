@@ -35,6 +35,23 @@ struct Door {
     glm::vec3 center{}; // when closed
     glm::vec3 size{};
     bool locked = false;
+    int lockTier = 1; // 1 to 3, how long the lock takes to pick
+};
+
+// A tall cupboard. It is solid (one of the level's boxes) and may hide a body.
+struct Locker {
+    std::string id;
+    glm::vec3 position{}; // on the floor
+    glm::vec3 size{};
+    bool canHideBody = true;
+};
+
+// A screen that can be hacked to open a door.
+struct Terminal {
+    std::string id;
+    glm::vec3 position{}; // its middle
+    std::size_t door = 0; // index into Level::doors
+    float hackSeconds = 1.0f;
 };
 
 // A wall switch for one or more lamps.
@@ -103,6 +120,8 @@ struct Level {
     std::vector<Door> doors;
     std::vector<Light> lights;
     std::vector<Switch> switches;
+    std::vector<Locker> lockers;
+    std::vector<Terminal> terminals;
     std::vector<GuardSpawn> guards;
     std::vector<GuardSpawn> reinforcements; // arrive during a lockdown
     std::vector<Checkpoint> checkpoints;

@@ -308,8 +308,55 @@ Consequences: The full menu version of the failure screen (with "Abandon") comes
 
 ## D-039: Lockpicks open sealed doors, more slowly
 Date: 2026-12-27
-Status: Accepted (to be built in M9)
+Status: Accepted (built in M9)
 Context: A lockdown seals every door against the player (D-035), so a player inside a room had no way out.
 Decision: The lockpick opens a door sealed by a lockdown, taking longer than on an ordinary lock. How much longer is a value in `data/`.
 Alternatives: The same pick time as usual; sealed doors that cannot be picked, ending the mission instead.
 Consequences: A lockdown stays dangerous but is not a dead end.
+
+## D-040: Lockpicks are never used up
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD lets the player carry 3 lockpicks but does not say what uses one up.
+Decision: Picks are kept for the whole mission (the user's choice). The count stays on the HUD.
+Alternatives: A pick breaks when a lock is abandoned halfway, or with every lock opened.
+Consequences: A locked door costs time and noise, never a supply. The lockpick carry limit has no effect yet.
+
+## D-041: Takedowns and bodies
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD asks for a silent takedown from behind, and for bodies that can be found and hidden.
+Decision: A takedown is offered as a prompt (E), and the baton also does it with left click or F. It needs the guard within reach, looked at, and approached from behind; the guard is held for its 1.5 s and makes no noise. A body can be carried (slower, no running or jumping), put down, or shut in a locker, one to a locker. A guard finds a body only if light falls on it, with no close awareness, and then searches. Each guard finds a body once, until it is moved.
+Alternatives: Takedown only with the baton selected; bodies noticed by touch in the dark.
+Consequences: Shadow hides bodies as well as the player.
+
+## D-042: Darts and coins
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD gives numbers for both but not what happens in between.
+Decision: One dart puts a patrol guard to sleep for the rest of the mission; the guard carries on for the 1 s before it drops. The shot is heard at the shooter (5 m). A dart also breaks a lamp it passes within `lampHitRadius` of. A coin flies in an arc and rings where it first hits, louder on metal and duller on carpet, like a footstep.
+Alternatives: Guards wake up again; coins that bounce.
+Consequences: Guard health and `dartsToSleep` come with the heavy guard (M12).
+
+## D-043: Picking and hacking are held
+Date: 2026-12-27
+Status: Accepted
+Context: Both take seconds, during which the player should be exposed.
+Decision: E is held. Letting go or looking away loses the progress. Picking is heard while it goes on (2 m); hacking is silent to guards. The interaction reach is 2.5 m, as UI_SPEC 3.9 says.
+Alternatives: Progress that is kept; a minigame.
+Consequences: A patrol passing means letting go and starting again.
+
+## D-044: How the game makes sound
+Date: 2026-12-27
+Status: Accepted
+Context: Game logic has to run headless in tests, and `audio` may depend only on `core`.
+Decision: `audio` synthesizes and mixes and knows nothing of the game. A tick of `Session` produces sound cues, and `game::Soundscape` turns them, footsteps, doors and guard voices into mixer calls. Walls muffle what the player hears by the same share as what guards hear (`soundShare`). What the player hears (`data/audio.json`) is separate from what guards hear (`data/noise.json`). The heartbeat plays at health 25 or less, not below 25 as UI_SPEC first said: health moves in steps of 25, so "below" would almost never play. If no audio device opens, the game runs silent.
+Alternatives: Play sounds directly from gameplay code.
+Consequences: Tests check cues and mixing without a device.
+
+## D-045: Small things that glow
+Date: 2026-12-27
+Status: Accepted
+Context: Lamps had no visible source (K-010), and terminals and coins need to be found in the dark.
+Decision: Lamp fixtures, terminals and coins are small unlit boxes drawn in the main pass only, so they cast no shadow and do not count in the visibility value. A broken or switched-off fixture goes dark.
+

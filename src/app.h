@@ -1,13 +1,17 @@
 #pragma once
 
 #include "ai/guard_config.h"
+#include "audio/device.h"
+#include "audio/mixer.h"
 #include "core/log.h"
 #include "game/app_config.h"
 #include "game/awareness.h"
 #include "game/free_camera.h"
+#include "game/gadget_config.h"
 #include "game/noise.h"
 #include "game/player.h"
 #include "game/session.h"
+#include "game/soundscape.h"
 #include "platform/window.h"
 #include "render/canvas_renderer.h"
 #include "render/gl_context.h"
@@ -32,6 +36,7 @@ struct RunOptions {
     std::optional<std::filesystem::path> level;       // replaces the level named in app.json
     bool captureMouse = true;                         // capture the cursor at startup
     bool vsync = true;                                // false to measure performance
+    bool audio = true;                                // false to stay silent
 };
 
 // The settings files of data/, apart from the level.
@@ -41,6 +46,8 @@ struct Settings {
     game::NoiseSettings noise;
     ui::HudConfig hud;
     ai::GuardSettings guards;
+    game::GadgetSettings gadgets;
+    game::AudioSettings audio;
 };
 
 // Owns the window and the systems, and runs the main loop.
@@ -64,10 +71,10 @@ private:
     std::vector<render::LineVertex> guardDebugLines() const; // F3
     std::vector<render::LineVertex> noiseDebugLines() const; // F4
     std::vector<render::Figure> guardFigures(float alpha) const;
+    std::vector<render::GlowBox> glowBoxes(float alpha) const; // lamps, screens, coins
     void drawInterface(platform::Size size, const render::CameraView& view, float alpha);
     game::PlayerInput readPlayerInput() const;
     game::MoveInput readFlyInput() const;
-    std::string prompt() const;
     std::string shadowViewName() const;
     std::vector<world::Box> movingBoxes(float alpha) const;
     render::CameraView buildView(float alpha, float aspect) const;
@@ -89,6 +96,11 @@ private:
     render::Canvas canvas_;
     std::optional<ui::DebugOverlay> overlay_;
 
+    // The device plays what the mixer renders, so it goes first when they are destroyed.
+    std::optional<audio::Mixer> mixer_;
+    std::optional<audio::Device> audioDevice_;
+    std::optional<game::Soundscape> soundscape_;
+
     game::Session session_;
     std::optional<game::FreeCamera> freeCamera_; // while set, the player is frozen
     // For the F4 view: a movement's ring lasts its tick, a single sound stays a moment.
@@ -104,6 +116,8 @@ private:
     // Key presses wait here until a tick uses them: some frames run no tick.
     bool jumpRequested_ = false;
     bool useRequested_ = false;
+    bool fireRequested_ = false;
+    std::optional<game::Gadget> selectRequested_;
     std::optional<std::size_t> shadowView_; // light whose shadow map is on screen
     bool showOverlay_ = true;
     bool screenshotRequested_ = false;
