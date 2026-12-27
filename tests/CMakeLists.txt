@@ -3,6 +3,8 @@ include(${doctest_DIR}/doctest.cmake)
 
 add_executable(nightshift_tests
     test_main.cpp
+    test_ai_guard.cpp
+    test_ai_path.cpp
     test_core_assert.cpp
     test_core_fixed_timestep.cpp
     test_core_json.cpp
@@ -16,6 +18,7 @@ add_executable(nightshift_tests
     test_game_player.cpp
     test_platform_files.cpp
     test_render_canvas.cpp
+    test_render_humanoid.cpp
     test_render_mesh.cpp
     test_render_shadow.cpp
     test_render_texture.cpp
@@ -24,6 +27,7 @@ add_executable(nightshift_tests
     test_world_doors.cpp
     test_world_level.cpp
     test_world_lights.cpp
+    test_world_navgrid.cpp
     test_world_visibility.cpp
 )
 target_link_libraries(nightshift_tests PRIVATE
@@ -32,6 +36,7 @@ target_link_libraries(nightshift_tests PRIVATE
     nightshift_platform
     nightshift_world
     nightshift_render
+    nightshift_ai
     nightshift_game
     nightshift_ui
     doctest::doctest

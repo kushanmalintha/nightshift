@@ -1,0 +1,105 @@
+#include "render/humanoid.h"
+
+#include "core/angles.h"
+
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/trigonometric.hpp>
+
+#include <array>
+#include <cmath>
+
+namespace ns::render {
+
+std::vector<FigurePart> figureParts(const Figure& figure) {
+    // In the figure's own space Z is forward and its right is -X. Heights are shares of the
+    // body height.
+    const float h = figure.height;
+    const glm::mat4 body =
+        glm::rotate(glm::translate(glm::mat4(1.0f), figure.feet),
+                    glm::radians(-figure.yawDegrees), glm::vec3(0.0f, 1.0f, 0.0f));
+
+    std::vector<FigurePart> parts;
+    const auto add = [&parts](const glm::mat4& frame, const glm::vec3& centre,
+                              const glm::vec3& size, FigureColor color) {
+        parts.push_back({glm::translate(frame, centre), size, color});
+    };
+    // A limb hangs from its pivot and swings forward by degrees.
+    const auto limb = [&body](const glm::vec3& pivot, float degrees) {
+        return glm::rotate(glm::translate(body, pivot), glm::radians(-degrees),
+                           glm::vec3(1.0f, 0.0f, 0.0f));
+    };
+
+    const float hip = 0.47f * h;
+    const float shoulder = 0.78f * h;
+    for (const float side : {1.0f, -1.0f}) { // left, then right
+        const glm::mat4 leg = limb({side * 0.11f, hip, 0.0f}, side * figure.legDegrees);
+        add(leg, {0.0f, -hip * 0.47f, 0.0f}, {0.17f, hip * 0.94f, 0.19f}, FigureColor::Trousers);
+        add(leg, {0.0f, -hip + 0.04f, 0.04f}, {0.18f, 0.08f, 0.28f}, FigureColor::Gear);
+    }
+
+    add(body, {0.0f, 0.635f * h, 0.0f}, {0.44f, 0.33f * h, 0.25f}, FigureColor::Uniform);
+    add(body, {0.0f, 0.49f * h, 0.0f}, {0.46f, 0.07f, 0.27f}, FigureColor::Gear); // belt
+    add(body, {0.0f, 0.875f * h, 0.0f}, {0.23f, 0.13f * h, 0.23f}, FigureColor::Skin);
+    add(body, {0.0f, 0.96f * h, 0.02f}, {0.26f, 0.07f * h, 0.29f}, FigureColor::Gear); // cap
+
+    // The left arm swings freely, against the left leg.
+    const glm::mat4 free = limb({0.285f, shoulder, 0.0f}, -figure.armDegrees);
+    add(free, {0.0f, -0.16f * h, 0.0f}, {0.12f, 0.32f * h, 0.14f}, FigureColor::Uniform);
+    add(free, {0.0f, -0.35f * h, 0.0f}, {0.09f, 0.1f, 0.1f}, FigureColor::Skin);
+
+    // The right arm holds the flashlight: upper arm down, forearm reaching to it.
+    const float torchHeight = figure.torch.x;
+    const float torchForward = figure.torch.y;
+    const float torchX = -figure.torch.z;
+    const glm::vec3 shoulderAt{-0.285f, shoulder, 0.0f};
+    const glm::vec3 elbow{-0.285f, torchHeight, -0.04f};
+    add(body, (shoulderAt + elbow) * 0.5f, {0.12f, shoulder - torchHeight + 0.08f, 0.14f},
+        FigureColor::Uniform);
+
+    const glm::vec3 hand{torchX, torchHeight, torchForward + 0.04f};
+    const glm::vec3 forearm = hand - elbow;
+    const float length = glm::length(forearm);
+    const glm::mat4 reach =
+        glm::rotate(glm::translate(body, elbow + forearm * 0.5f),
+                    std::atan2(forearm.x, forearm.z), glm::vec3(0.0f, 1.0f, 0.0f));
+    add(reach, {0.0f, 0.0f, 0.0f}, {0.1f, 0.1f, length}, FigureColor::Uniform);
+    add(body, hand, {0.09f, 0.09f, 0.09f}, FigureColor::Skin);
+    add(body, {torchX, torchHeight, torchForward + 0.13f}, {0.07f, 0.07f, 0.14f},
+        FigureColor::Gear);
+    add(body, {torchX, torchHeight, torchForward + 0.205f}, {0.06f, 0.06f, 0.012f},
+        FigureColor::Lens);
+    return parts;
+}
+
+world::Box partBounds(const FigurePart& part) {
+    const glm::vec3 half = part.size * 0.5f;
+    const glm::vec3 extent = glm::abs(glm::vec3(part.transform[0])) * half.x +
+                             glm::abs(glm::vec3(part.transform[1])) * half.y +
+                             glm::abs(glm::vec3(part.transform[2])) * half.z;
+    return {"", glm::vec3(part.transform[3]), extent * 2.0f, world::Material::Concrete};
+}
+
+Image makeFigurePalette() {
+    constexpr auto count = static_cast<int>(FigureColor::Count);
+    constexpr std::array<std::array<std::uint8_t, 4>, count> colors{{
+        {58, 74, 112, 255},   // uniform
+        {44, 50, 68, 255},    // trousers
+        {176, 128, 100, 255}, // skin
+        {34, 36, 42, 255},    // boots, belt, cap, flashlight
+        {235, 244, 255, 0},   // lens, glowing
+    }};
+    Image image{count, 1, {}};
+    for (const auto& color : colors) {
+        image.rgba.insert(image.rgba.end(), color.begin(), color.end());
+    }
+    return image;
+}
+
+glm::vec2 paletteUv(FigureColor color) {
+    const auto count = static_cast<float>(FigureColor::Count);
+    return {(static_cast<float>(color) + 0.5f) / count, 0.5f};
+}
+
+} // namespace ns::render

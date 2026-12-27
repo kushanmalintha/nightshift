@@ -127,6 +127,7 @@ Loaded so far: `crouchWalk`, `walk`, `run`, `land` and `surfaceMultiplier` (all 
 ```json
 {
   "version": 1,
+  "navigation": { "cellSize": 0.5 },
   "types": {
     "patrol": {
       "health": 100,
@@ -134,7 +135,17 @@ Loaded so far: `crouchWalk`, `walk`, `run`, `land` and `surfaceMultiplier` (all 
       "vision": { "range": 18, "fovDegrees": 100, "closeAwareness": 3, "detectSecondsAtFullLight5m": 0.8 },
       "hearing": { "sensitivity": 1.0 },
       "timers": { "suspiciousSeconds": 4, "searchSeconds": 20, "alertLoseSightSeconds": 30, "returnToCalmSeconds": 5 },
-      "meleeDamage": 25
+      "meleeDamage": 25,
+      "body": { "radius": 0.3, "height": 1.8, "stepHeight": 0.3 },
+      "turnDegreesPerSecond": 240,
+      "walkWithinDegrees": 60,
+      "doorReach": 0.9,
+      "retrySeconds": 2.0,
+      "walkAnimation": { "strideMetres": 1.5, "legSwingDegrees": 32, "armSwingDegrees": 24, "blendSeconds": 0.2 },
+      "flashlight": {
+        "color": [0.85, 0.92, 1.0], "intensity": 3.5, "range": 11, "coneDegrees": 48, "pitchDownDegrees": 16,
+        "offset": { "up": 1.2, "forward": 0.18, "right": 0.22 }
+      }
     },
     "supervisor": { "inherits": "patrol", "vision": { "range": 20, "fovDegrees": 110 }, "walkSpeed": 3.0, "radioIntervalSeconds": 30 },
     "heavy": { "inherits": "patrol", "health": 200, "walkSpeed": 2.0, "vision": { "range": 15, "fovDegrees": 90 }, "hearing": { "sensitivity": 1.3 }, "dartsToSleep": 2 },
@@ -146,6 +157,10 @@ Loaded so far: `crouchWalk`, `walk`, `run`, `land` and `surfaceMultiplier` (all 
 ```
 
 `inherits` copies a base type, then overrides the listed fields.
+
+`cellSize` is the width of a navigation cell. `walkWithinDegrees`: a guard turns on the spot until it faces this close to the way it is going. `doorReach` is how far ahead a closed door is opened. `retrySeconds` is how long a blocked guard waits before trying again. `strideMetres` is the ground covered by one walk cycle (two steps), and `blendSeconds` the time from standing to a full swing. The flashlight `offset` is from the feet; `forward` and `right` together must stay within `body.radius`, so that the light cannot end up inside a wall.
+
+Loaded so far (M6): `navigation`, and per type `walkSpeed`, `body`, `turnDegreesPerSecond`, `walkWithinDegrees`, `doorReach`, `retrySeconds`, `walkAnimation` and `flashlight`, all required. The other type fields are read from M7 and M8. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
 
 ## 4. gadgets.json
 
@@ -279,7 +294,8 @@ Field notes
 - `doors`: `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` and `keycard` are not read yet. The whole `doors` list is optional.
 - `lights`: `range` is where the light fades to zero. `coneDegrees` (spot lights) is the full cone angle. `dir` may have any length.
 - `entryPoints.facingDegrees` (optional) is the direction faced on arrival, measured like `lookDegrees`. The first entry point is the start position for now (D-019).
-- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
+- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights`, `guards` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
+- `guards`: `type` names a type in `guards.json`. `spawn` is where the guard starts; its height picks the floor the guard walks on (D-027). `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional, and `loop` is `loop` if absent. `floor` is not read yet. The whole `guards` list is optional. At most 8 flashlights give light.
 - `lookDegrees`: the direction the guard faces while waiting. 0 degrees is +Z, increasing clockwise seen from above.
 - `entryPoints.requires`: gadgets or items needed. The briefing screen greys out an entry whose requirements are not met.
 - `objectives.type`: `reachArea`, `collect`, `neverDetected`, `noHarm`, `collectOnly`, `escape`.

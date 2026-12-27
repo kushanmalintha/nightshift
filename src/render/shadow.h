@@ -28,11 +28,15 @@ std::array<glm::mat4, 6> cubeShadowMatrices(const world::Light& light);
 bool lightReaches(const world::Light& light, const world::Box& box);
 
 // Keeps track of which shadow maps are out of date. Level geometry never moves, so a map
-// only needs drawing again when a moving box (a door) changes within the light's range.
+// only needs drawing again when a moving box (a door, a part of a guard) changes within the
+// light's range, or when the light itself moves (a flashlight).
 class ShadowCache {
 public:
     // Every shadow-casting light becomes out of date.
     void reset(std::span<const world::Light> lights);
+
+    // Puts a light somewhere new. Its map becomes out of date if anything changed.
+    void setLight(std::size_t index, const world::Light& light);
 
     // Takes the moving boxes as drawn this frame and returns the lights whose maps must be
     // drawn. Each is returned once per change.

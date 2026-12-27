@@ -25,6 +25,9 @@ struct Capsule {
     float height = 0.0f;
 };
 
+// Horizontal distance from a point to the box seen from above (0 when over it).
+float footprintDistance(const Aabb& box, float x, float z);
+
 // True if they intersect. Touching does not count.
 bool overlaps(const Capsule& capsule, const Aabb& box);
 bool overlapsAny(const Capsule& capsule, std::span<const Aabb> boxes);

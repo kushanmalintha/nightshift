@@ -55,7 +55,17 @@ glm::vec3 World::doorCentre(const Door& door, float open) {
     return centre;
 }
 
-void World::update(float stepSeconds, const Capsule& blocker) {
+Aabb World::doorway(std::size_t index) const {
+    const Door& door = doors_[index].definition;
+    return Aabb::fromCenter(door.center, door.size);
+}
+
+void World::setFlashlights(std::span<const Light> flashlights) {
+    const auto kept = flashlights.first(std::min(flashlights.size(), maxFlashlights));
+    flashlights_.assign(kept.begin(), kept.end());
+}
+
+void World::update(float stepSeconds, std::span<const Capsule> blockers) {
     for (std::size_t i = 0; i < lights_.size(); ++i) {
         LampRuntime& lamp = lights_[i];
         if (lamp.flicker > 0.0f) {
@@ -78,7 +88,8 @@ void World::update(float stepSeconds, const Capsule& blocker) {
             const float next = std::max(0.0f, door.open - change);
             const Aabb box = Aabb::fromCenter(doorCentre(door.definition, next),
                                               door.definition.size);
-            if (overlaps(blocker, box)) {
+            if (std::any_of(blockers.begin(), blockers.end(),
+                            [&box](const Capsule& blocker) { return overlaps(blocker, box); })) {
                 door.state = DoorState::Opening;
                 continue;
             }
@@ -163,8 +174,8 @@ bool World::useSwitch(std::size_t index) {
 }
 
 LampLight World::lampLight(std::size_t index, const glm::vec3& point) const {
-    const Light& lamp = lamps_[index];
-    const float level = levels_[index];
+    const Light& lamp = light(index);
+    const float level = index < levels_.size() ? levels_[index] : 1.0f; // flashlights are steady
     const glm::vec3 fromLamp = point - lamp.position;
     const float distance = glm::length(fromLamp);
     if (level <= 0.0f || distance >= lamp.range) {
@@ -223,7 +234,8 @@ DoorUse World::useDoor(std::size_t index) {
 
 Box World::doorBox(std::size_t index, float alpha) const {
     const DoorRuntime& door = doors_[index];
-    const float open = glm::mix(door.previousOpen, door.open, alpha);
+    // Exact when the door is still, so its shadow maps are not redrawn.
+    const float open = door.previousOpen + (door.open - door.previousOpen) * alpha;
     return {door.definition.id, doorCentre(door.definition, open), door.definition.size,
             Material::Metal};
 }

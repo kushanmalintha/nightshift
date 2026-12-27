@@ -140,3 +140,30 @@ TEST_CASE("switches and light settings load, and references must resolve") {
     badSwitch["lights"][0]["switch"] = "gone";
     CHECK(errorFor(badSwitch) == "test.json: a light names unknown switch \"gone\"");
 }
+
+TEST_CASE("guards load with their routes") {
+    auto json = smallLevel();
+    json["guards"] = nlohmann::json::parse(R"([{
+        "id": "g1", "type": "patrol", "floor": "f1", "spawn": [1, 0, 2],
+        "route": [{"pos": [1, 0, 2], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [3, 0, 2]}],
+        "loop": "pingpong"
+    }])");
+
+    std::vector<std::string> warnings;
+    const auto level = parseLevel(json, "test.json", warnings);
+    CHECK(warnings.empty());
+    REQUIRE(level.guards.size() == 1);
+    CHECK(level.guards[0].loop == ns::world::RouteLoop::PingPong);
+    REQUIRE(level.guards[0].route.size() == 2);
+    CHECK(level.guards[0].route[0].waitSeconds == 2.0f);
+    CHECK(level.guards[0].route[0].lookDegrees == 90.0f);
+    CHECK_FALSE(level.guards[0].route[1].lookDegrees.has_value());
+
+    auto empty = json;
+    empty["guards"][0]["route"] = nlohmann::json::array();
+    CHECK(errorFor(empty) == "test.json: g1: route needs at least one point");
+
+    auto wrong = json;
+    wrong["guards"][0]["loop"] = "figure8";
+    CHECK(errorFor(wrong) == "test.json: g1: unknown loop \"figure8\"");
+}

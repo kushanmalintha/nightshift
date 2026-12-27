@@ -68,8 +68,10 @@ The first configure downloads and builds the libraries, so it takes a few minute
 | Left click | Capture the mouse again |
 | F1 | Show or hide the debug panel (debug build) |
 | F2 | Show what makes up the visibility value (debug build) |
+| F3 | Show guard routes, paths and states (debug build) |
 | F5 | Free camera (debug build) |
 | F6 | Show the shadow maps (debug build) |
+| F8 | Show the navigation grid (debug build) |
 | Ctrl+R | Reload shaders (debug build) |
 | F9 | Save a screenshot to `screenshots/` |
 
@@ -83,7 +85,8 @@ The first configure downloads and builds the libraries, so it takes a few minute
 | Collision and player movement (M3) | Done |
 | Shadow-mapped lighting (M4) | Done |
 | Visibility meter (M5) | Done |
-| Patrolling guard (M6) | Next |
+| Patrolling guard (M6) | Done |
+| Guard senses (M7) | Next |
 | Mission 1 playable (M10) | Planned |
 | All six missions and release (M11 to M14) | Planned |
 

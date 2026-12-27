@@ -13,13 +13,6 @@ namespace {
 // Tolerance that lets surfaces touch without counting as an overlap.
 constexpr float skin = 1e-4f;
 
-// Horizontal distance from a point to the box seen from above (0 when over it).
-float footprintDistance(const Aabb& box, float x, float z) {
-    const float dx = x - std::clamp(x, box.min.x, box.max.x);
-    const float dz = z - std::clamp(z, box.min.z, box.max.z);
-    return std::sqrt(dx * dx + dz * dz);
-}
-
 // How far a rounded capsule end sits past an edge that is d away horizontally.
 float recess(float radius, float d) {
     return radius - std::sqrt(std::max(0.0f, radius * radius - d * d));
@@ -170,6 +163,12 @@ void fly(Body& body, const BodyShape& shape, const glm::vec2& move, float rise,
 }
 
 } // namespace
+
+float footprintDistance(const Aabb& box, float x, float z) {
+    const float dx = x - std::clamp(x, box.min.x, box.max.x);
+    const float dz = z - std::clamp(z, box.min.z, box.max.z);
+    return std::sqrt(dx * dx + dz * dz);
+}
 
 bool overlaps(const Capsule& capsule, const Aabb& box) {
     const float d = footprintDistance(box, capsule.feet.x, capsule.feet.z);

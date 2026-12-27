@@ -1,0 +1,44 @@
+#pragma once
+
+#include "render/procedural_texture.h"
+#include "world/level.h"
+
+#include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include <vector>
+
+// The blocky guard, built from boxes and animated by code. Needs no GPU.
+namespace ns::render {
+
+enum class FigureColor { Uniform, Trousers, Skin, Gear, Lens, Count };
+
+// One guard as it is this frame.
+struct Figure {
+    glm::vec3 feet{};
+    float yawDegrees = 0.0f; // as in core::heading
+    float height = 1.8f;
+    float legDegrees = 0.0f; // the left leg forward by this much, the right leg back
+    float armDegrees = 0.0f; // the free arm, against the leg on its side
+    glm::vec3 torch{};       // where the flashlight is held: up, forward, right of the feet
+};
+
+struct FigurePart {
+    glm::mat4 transform{1.0f}; // places a box centred on the origin
+    glm::vec3 size{};
+    FigureColor color = FigureColor::Uniform;
+};
+
+std::vector<FigurePart> figureParts(const Figure& figure);
+
+// The axis-aligned box around a part.
+world::Box partBounds(const FigurePart& part);
+
+// One texel per FigureColor, side by side. An alpha below 255 makes a colour glow.
+Image makeFigurePalette();
+
+// The texture coordinate of a colour in that palette.
+glm::vec2 paletteUv(FigureColor color);
+
+} // namespace ns::render

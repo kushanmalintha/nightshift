@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,9 @@ inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::
 
 // How many of a level's lights are used, by the renderer and the visibility value alike.
 inline constexpr std::size_t maxLights = 16;
+
+// How many guard flashlights are used on top of those.
+inline constexpr std::size_t maxFlashlights = 8;
 
 // An axis-aligned box; position is its centre.
 struct Box {
@@ -62,6 +66,27 @@ struct EntryPoint {
     float facingDegrees = 0.0f;
 };
 
+// One stop on a guard's patrol.
+struct Waypoint {
+    glm::vec3 position{}; // on the floor
+    float waitSeconds = 0.0f;
+    std::optional<float> lookDegrees; // where to face while waiting
+};
+
+enum class RouteLoop {
+    Loop,     // back to the first point
+    PingPong, // turn round at each end
+    Once,     // stop at the last point
+};
+
+struct GuardSpawn {
+    std::string id;
+    std::string type;     // a type of data/guards.json
+    glm::vec3 position{}; // on the floor
+    std::vector<Waypoint> route; // at least one
+    RouteLoop loop = RouteLoop::Loop;
+};
+
 // The parts of a mission file that are used so far (docs/DATA_FORMATS.md section 7).
 struct Level {
     std::string id;
@@ -72,6 +97,7 @@ struct Level {
     std::vector<Door> doors;
     std::vector<Light> lights;
     std::vector<Switch> switches;
+    std::vector<GuardSpawn> guards;
     std::vector<EntryPoint> entryPoints; // at least one
 };
 

@@ -23,9 +23,9 @@ Rules
 | Module | Tests |
 |---|---|
 | core | Math helpers, RNG repeatability, event bus delivery, JSON config loading and errors |
-| world | Raycasts against boxes, capsule sliding, step-up, crouch blocked by ceiling, door open and locked states, navigation grid generation, A* shortest path, path blocked by a locked door |
+| world | Raycasts against boxes, capsule sliding, step-up, crouch blocked by ceiling, door open and locked states, navigation grid generation |
 | render (logic only) | Shadow matrices, which shadow maps need redrawing, mesh generation counts, visibility function |
-| ai | Vision cone and range, close awareness at 3 m, detection speed versus visibility, noise radius with walls and doors, every alert state transition and timer |
+| ai | A* shortest path, path blocked by a locked door, route following, doors on a route, vision cone and range, close awareness at 3 m, detection speed versus visibility, noise radius with walls and doors, every alert state transition and timer |
 | game | Inventory limits, takedown rules (from behind only), dart effects, lockpick timing by tier, objective completion, checkpoint restore, difficulty multipliers |
 | ui | Meter band mapping, noise bar mapping (pure functions) |
 
@@ -66,7 +66,7 @@ Headless mode: `nightshift --headless --scenario <file> --seed <n>` runs a scena
 | Ctrl+R | Reload shaders from `shaders/` |
 | Esc | Free the mouse, then quit (until there is a pause menu) |
 
-Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F2, F5, F6, F9, Ctrl+R and Esc exist. F2 adds the raw visibility value, the noise radius and each lamp's share to the debug panel. F6 shows the shadow map of one lamp at a time, then turns off.
+Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F2, F3, F5, F6, F8, F9, Ctrl+R and Esc exist. F3 shows each guard's route, current path, flashlight direction and state (senses arrive in M7). F8 outlines the walkable cells, amber in doorways and red in locked ones. F2 adds the raw visibility value, the noise radius and each lamp's share to the debug panel. F6 shows the shadow map of one lamp at a time, then turns off.
 
 Player controls: mouse to look, W A S D to move, left Shift to run, Space to jump, C or left Ctrl (held) to crouch, E to use a door or a light switch. Click to capture the mouse again. In the F5 free camera, Space and C fly up and down and Shift is faster.
 

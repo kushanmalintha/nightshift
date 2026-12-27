@@ -211,3 +211,27 @@ Decision: A 5 x 7 pixel font written as data in `render/bitmap_font.cpp`, with c
 Alternatives: ImGui for the HUD (excluded by ARCHITECTURE); a generated font texture.
 Consequences: Text is crisp at whole pixel sizes and no texture is needed. Small letters show as capitals until the objectives and briefing screens need them (M10).
 
+
+## D-027: One navigation grid per floor height, searched in `ai`
+Date: 2026-12-27
+Status: Accepted
+Context: D-007 chose a 0.5 m grid. The folder layout puts the grid in `world` and pathfinding in `ai`.
+Decision: `world::NavGrid` holds the walkable cells of one floor height for one body size, built from the static boxes. A cell needs a surface within a step of the floor and room for the body. Doors do not block the grid; their cells are marked. `ai::findPath` runs A* over it, refuses locked doors, and then removes corners the body can walk straight past. Guards are given a grid for the height they spawn at.
+Alternatives: A layered grid covering all floors at once; putting A* in `world`.
+Consequences: Guards cannot change floor. Stairs need links between grids, to be designed with the stairs geometry in M10. A platform more than a step above the floor is not reachable even if there are steps up to it.
+
+## D-028: Moving guards redraw the shadow maps near them
+Date: 2026-12-27
+Status: Accepted
+Context: D-022 left open how things that move every frame are shadowed, and D-024 requires flashlights in the visibility value.
+Decision: The parts of a guard count as moving boxes, like doors: any lamp with a part within range redraws its whole map when the part moves. A standing guard redraws nothing. Each flashlight is a spot light after the level's lamps (at most 8), with its own map, redrawn when the flashlight or anything near it changes. A guard is left out of the map of its own flashlight. `World` holds the flashlights so that `world::visibility` counts them.
+Alternatives: Keep a static map per lamp and draw only the guards over a copy of it (faster, more code and video memory); no guard shadows.
+Consequences: With one walking guard the greybox runs at 621 fps in release, 204 with eight (RTX 2050, 1280x720, no vsync). Revisit with a measurement in Mission 1, where there is more geometry. Guards' bodies cast drawn shadows that the visibility value does not yet count (K-011).
+
+## D-029: How guards, doors and the player get along
+Date: 2026-12-27
+Status: Accepted
+Context: Guards walk through doors the player also uses, and share floor space with the player.
+Decision: A guard opens a closed door on its way, waits until it is open, and closes it once past. A door it found open is left open. A locked door is never passed. Guards and the player are solid to each other, except while already overlapping. Guards pass through one another.
+Alternatives: Guards leave doors open; guards collide with each other (two meeting in a corridor would block for good without avoidance).
+Consequences: A blocked guard waits and tries again. Guard-to-guard avoidance is needed before a level has crossing routes (K-012).

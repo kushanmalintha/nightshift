@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/angles.h"
+
 #include <glm/vec3.hpp>
 
 namespace ns::game {
@@ -13,9 +15,7 @@ struct CameraSettings {
     float flyFastMultiplier = 1.0f;
 };
 
-// Level direction for a yaw. Yaw 0 faces +Z and increases clockwise seen from above
-// (turning right), as in docs/DATA_FORMATS.md.
-glm::vec3 heading(float yawDegrees);
+using core::heading;
 
 // Where a player or camera is looking.
 class Look {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ai/guard_config.h"
+#include "ai/guard_system.h"
 #include "core/log.h"
 #include "game/app_config.h"
 #include "game/free_camera.h"
@@ -37,6 +39,7 @@ struct Settings {
     game::PlayerConfig player;
     game::NoiseSettings noise;
     ui::HudConfig hud;
+    ai::GuardSettings guards;
 };
 
 // Owns the window and the systems, and runs the main loop.
@@ -56,6 +59,9 @@ private:
     void sense(float stepSeconds); // visibility and noise of the player, once per tick
     world::Pose playerPose() const;
     std::vector<std::string> visibilityLines() const;
+    std::vector<std::string> guardLines() const;               // F3, on the debug panel
+    std::vector<render::LineVertex> debugLines(bool grid) const; // F8 the grid, F3 the routes
+    std::vector<render::Figure> guardFigures(float alpha) const;
     void drawInterface(platform::Size size);
     game::PlayerInput readPlayerInput() const;
     game::MoveInput readFlyInput() const;
@@ -82,12 +88,15 @@ private:
     std::optional<ui::DebugOverlay> overlay_;
 
     world::World world_;
+    ai::GuardSystem guards_; // needs world_
     game::Player player_;
     std::optional<game::FreeCamera> freeCamera_; // while set, the player is frozen
     game::HudTracker hud_;
     float visibility_ = 0.0f;  // this tick, 0 to 100; guards read this from M7
     float noiseMetres_ = 0.0f; // this tick
     bool showVisibility_ = false;
+    bool showGuards_ = false;  // F3
+    bool showNavGrid_ = false; // F8
     // Key presses wait here until a tick uses them: some frames run no tick.
     bool jumpRequested_ = false;
     bool useRequested_ = false;

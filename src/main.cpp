@@ -98,6 +98,8 @@ int main(int argc, char** argv) {
         settings.noise =
             ns::game::parseNoiseSettings(load("noise.json"), "data/noise.json", warnings);
         settings.hud = ns::ui::parseHudConfig(load("hud.json"), "data/hud.json", warnings);
+        settings.guards =
+            ns::ai::parseGuardSettings(load("guards.json"), "data/guards.json", warnings);
         for (const std::string& warning : warnings) {
             log.warn("{}", warning);
         }

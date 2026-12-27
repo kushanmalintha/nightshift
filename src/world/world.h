@@ -36,9 +36,19 @@ public:
     // Every solid box right now, doors included.
     std::span<const Aabb> solids() const { return solids_; }
 
-    // Moves the doors and flickers the lamps. A closing door that would hit blocker opens
+    // The boxes that never move: the level without its doors.
+    std::span<const Aabb> staticSolids() const { return {solids_.data(), staticCount_}; }
+
+    // Where a door is when closed.
+    Aabb doorway(std::size_t index) const;
+
+    // Moves the doors and flickers the lamps. A closing door that would hit a blocker opens
     // again.
-    void update(float stepSeconds, const Capsule& blocker);
+    void update(float stepSeconds, std::span<const Capsule> blockers);
+    void update(float stepSeconds, const Capsule& blocker) { update(stepSeconds, {&blocker, 1}); }
+
+    // The guards' flashlights as they are now. At most maxFlashlights are kept.
+    void setFlashlights(std::span<const Light> flashlights);
 
     // The door looked at within reach, unless something solid is in front of it. An open
     // door is found by looking into its doorway.
@@ -66,8 +76,11 @@ public:
 
     bool lightOn(std::size_t index) const { return lights_[index].on; }
 
-    std::size_t lightCount() const { return lamps_.size(); }
-    const Light& light(std::size_t index) const { return lamps_[index]; }
+    // Every light there is: the level's lamps first, then the flashlights.
+    std::size_t lightCount() const { return lamps_.size() + flashlights_.size(); }
+    const Light& light(std::size_t index) const {
+        return index < lamps_.size() ? lamps_[index] : flashlights_[index - lamps_.size()];
+    }
     float ambientLight() const { return ambient_; }
     LampLight lampLight(std::size_t index, const glm::vec3& point) const;
 
@@ -101,6 +114,7 @@ private:
     std::vector<Material> materials_; // of the static boxes
     std::vector<DoorRuntime> doors_;
     std::vector<Light> lamps_; // as loaded; lights_ holds what changes
+    std::vector<Light> flashlights_;
     float ambient_ = 0.0f;
     LightingSettings lighting_;
     std::vector<Switch> switches_;

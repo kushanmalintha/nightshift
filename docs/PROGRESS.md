@@ -4,11 +4,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M6: Patrolling guard**
-- State: not started (M5 complete)
+- Current milestone: **M7: Senses**
+- State: not started (M6 complete)
 - Last updated: 2026-12-27
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 98 of 98 pass in debug and release
+- Tests: 130 of 130 pass in debug and release
 
 ## Milestone checklist
 
@@ -18,7 +18,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M3 Collision and player movement
 - [x] M4 Shadow-mapped lighting
 - [x] M5 Visibility meter
-- [ ] M6 Patrolling guard
+- [x] M6 Patrolling guard
 - [ ] M7 Senses
 - [ ] M8 Alert state machine
 - [ ] M9 Interactions, gadgets and audio
@@ -34,7 +34,7 @@ Nothing yet.
 
 ## Next step
 
-Start M6. Navigation grid from the level geometry, A* with smoothing, a blocky guard with walk animation and flashlight, routes and waits from the level JSON. Decide how a moving guard and flashlight affect the cached shadow maps (D-022), and add the flashlight to the visibility function (D-024).
+Start M7. Vision (cone, raycast, detection build-up from the visibility value and distance, close awareness at 3 m), hearing of the noise events with walls and doors attenuating, debug overlays on F3 and F4, and the awareness ring over the guard. `ai::Guard` has the pose and facing to start from; `vision` and `hearing` in `data/guards.json` are not read yet.
 
 ## Known issues
 
@@ -48,6 +48,9 @@ Start M6. Navigation grid from the level geometry, A* with smoothing, a blocky g
 | K-008 | No fall damage yet. | Fall from a height | low | With health (M8) |
 | K-009 | Only the first 16 lights of a level are used (a warning is logged). | Load a level with 17 lights | medium | Check in M10 |
 | K-010 | Lamps have no visible fixture, so light and reflections have no visible source. | Look up in any room | low | Open |
+| K-011 | A guard's body casts a shadow on screen that the visibility value does not count. | Stand with a guard between you and a lamp | medium | Fix with senses (M7) |
+| K-012 | Guards walk through each other. | Give two guards crossing routes | medium | Needed by M10 |
+| K-013 | Guards cannot change floor: a navigation grid covers one floor height. | Route a guard between floors | medium | Needed by M10 (with K-006) |
 
 ## Open questions
 
@@ -57,6 +60,18 @@ Start M6. Navigation grid from the level geometry, A* with smoothing, a blocky g
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-27: M6 Patrolling guard
+- `world::NavGrid` from the level geometry and `ai::findPath` (A* with smoothing).
+- Guards walk routes from the level JSON with waits and look directions, open unlocked doors and close them behind. New `data/guards.json`. The greybox has one guard.
+- Blocky guard with a code-driven walk and a flashlight that casts shadows and counts in the visibility value. F3 guard view, F8 grid view.
+- Guard and player are solid to each other.
+- Tests found that a guard spawned on its first route point never counted as arrived; fixed. A run also showed shadow maps redrawn for a standing guard (rounding in interpolation, also true of an open door); fixed.
+- Checked in the running game by screenshots and key messages: guard standing, walking and coming through a door, both debug views, walking into the guard, 40 s of patrol with 0 OpenGL errors.
+- Speed without vsync on an RTX 2050 at 1280x720: 621 fps release and 323 debug with the guard, 204 and 102 with eight.
+- Not checked by anyone yet: how the guard looks and moves to a person playing.
+- Decisions D-027 to D-029.
+- Next: begin M7.
 
 ### 2026-12-27: M5 Visibility meter
 - `world::visibility`: light at three body heights with the renderer's falloff, cones, lamp levels and shadow blocking.

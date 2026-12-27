@@ -87,8 +87,15 @@ void ShadowMaps::setLights(std::span<const world::Light> lights) {
                                std::max(cube, 1) * 6);
 }
 
+void ShadowMaps::moveLight(std::size_t index, const world::Light& light) {
+    lights_[index] = light;
+    if (slots_[index].kind == ShadowKind::Flat) {
+        slots_[index].matrix = spotShadowMatrix(light);
+    }
+}
+
 void ShadowMaps::render(std::span<const std::size_t> lights,
-                        const std::function<void()>& drawGeometry) {
+                        const std::function<void(std::size_t light)>& drawGeometry) {
     const GLuint program = depthShader_.id();
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_.get());
     glUseProgram(program);
@@ -96,17 +103,19 @@ void ShadowMaps::render(std::span<const std::size_t> lights,
     // Both sides are drawn: the nearest surface is stored, and nothing leaks at joints.
     glDisable(GL_CULL_FACE);
 
+    std::size_t current = 0;
     const auto drawInto = [&](GLuint texture, int layer, const glm::mat4& matrix) {
         glNamedFramebufferTextureLayer(framebuffer_.get(), GL_DEPTH_ATTACHMENT, texture, 0, layer);
         glClear(GL_DEPTH_BUFFER_BIT);
         glUniformMatrix4fv(glGetUniformLocation(program, "uLightViewProjection"), 1, GL_FALSE,
                            glm::value_ptr(matrix));
-        drawGeometry();
+        drawGeometry(current);
     };
 
     for (const std::size_t index : lights) {
         const world::Light& light = lights_[index];
         const ShadowSlot& slot = slots_[index];
+        current = index;
         glUniform3fv(glGetUniformLocation(program, "uLightPosition"), 1,
                      glm::value_ptr(light.position));
         glUniform1f(glGetUniformLocation(program, "uRange"), light.range);

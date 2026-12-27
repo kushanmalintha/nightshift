@@ -27,6 +27,14 @@ JsonObject::JsonObject(const nlohmann::json& value, std::string file, std::strin
     }
 }
 
+std::vector<std::string> JsonObject::keys() const {
+    std::vector<std::string> names;
+    for (const auto& item : value_.items()) {
+        names.push_back(item.key());
+    }
+    return names;
+}
+
 void JsonObject::ignore(std::initializer_list<std::string_view> keys) {
     for (const std::string_view key : keys) {
         used_.emplace(key);

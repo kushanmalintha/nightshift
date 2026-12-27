@@ -111,3 +111,21 @@ TEST_CASE("shadow maps are drawn once, then again only when a door in range move
     cache.reset(lights);
     CHECK(cache.update(boxes) == std::vector<std::size_t>{0, 1});
 }
+
+TEST_CASE("a light's map is drawn again when the light itself moves") {
+    std::vector<Light> lights{point({0, 1, 0}), spot(45.0f)};
+    ShadowCache cache;
+    cache.reset(lights);
+    CHECK(cache.update({}) == std::vector<std::size_t>{0, 1});
+
+    cache.setLight(1, lights[1]);
+    CHECK(cache.update({}).empty());
+
+    lights[1].position.x += 0.1f;
+    cache.setLight(1, lights[1]);
+    CHECK(cache.update({}) == std::vector<std::size_t>{1});
+
+    lights[1].direction = glm::normalize(glm::vec3(0.2f, -1, 0));
+    cache.setLight(1, lights[1]);
+    CHECK(cache.update({}) == std::vector<std::size_t>{1});
+}

@@ -43,9 +43,13 @@ public:
     // Allocates one map per shadow-casting light.
     void setLights(std::span<const world::Light> lights);
 
+    // Puts a light somewhere new. It keeps its map, so its kind must not change.
+    void moveLight(std::size_t index, const world::Light& light);
+
     // Draws the maps of the given lights. drawGeometry issues the draw calls of everything
-    // that casts shadows.
-    void render(std::span<const std::size_t> lights, const std::function<void()>& drawGeometry);
+    // that casts shadows for that light.
+    void render(std::span<const std::size_t> lights,
+                const std::function<void(std::size_t light)>& drawGeometry);
 
     // Binds the flat array to the first texture unit and the cube array to the second.
     void bind(GLuint flatUnit, GLuint cubeUnit) const;

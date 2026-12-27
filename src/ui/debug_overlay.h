@@ -22,6 +22,7 @@ struct FrameStats {
     const char* mode = "";   // standing, crouched, in the air, free camera
     std::string prompt;      // what E would do
     std::vector<std::string> visibility; // F2: the value and what makes it
+    std::vector<std::string> guards;     // F3: what each guard is doing
 };
 
 // The Dear ImGui debug panel. The window and its OpenGL context must outlive this object.

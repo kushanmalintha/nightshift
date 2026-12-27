@@ -35,4 +35,16 @@ void appendBox(MeshData& mesh, const glm::vec3& center, const glm::vec3& size,
     }
 }
 
+void appendOrientedBox(MeshData& mesh, const glm::mat4& transform, const glm::vec3& size,
+                       const glm::vec2& uv) {
+    const std::size_t first = mesh.vertices.size();
+    appendBox(mesh, glm::vec3(0.0f), size, 1.0f);
+    for (std::size_t i = first; i < mesh.vertices.size(); ++i) {
+        Vertex& vertex = mesh.vertices[i];
+        vertex.position = glm::vec3(transform * glm::vec4(vertex.position, 1.0f));
+        vertex.normal = glm::vec3(transform * glm::vec4(vertex.normal, 0.0f));
+        vertex.uv = uv;
+    }
+}
+
 } // namespace ns::render

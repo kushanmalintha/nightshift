@@ -6,8 +6,11 @@
 #include "ui/hud.h"
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/trigonometric.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <format>
 #include <string>
@@ -42,6 +45,7 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
       root_(root),
       window_(windowDesc(settings.app.window)),
       world_(level, settings.player.doorOpenSeconds, settings.app.flicker, settings.app.lighting),
+      guards_(level, settings.guards, world_, log),
       player_(playerAtEntry(settings.player, level.entryPoints.front())),
       hud_(settings.hud.timings) {
     render::loadGl(&platform::Window::getGlProcAddress);
@@ -51,12 +55,16 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
         glDebug_.emplace(log_);
     }
     renderer_.emplace(root_ / "shaders", config_.render, config_.lighting);
-    renderer_->setLevel(level);
+    world_.setFlashlights(guards_.flashlights());
+    renderer_->setLevel(level, guards_.flashlights());
     canvasRenderer_.emplace(root_ / "shaders");
-    log_.info("Level \"{}\": {} boxes, {} doors, {} lights", level.name, level.boxes.size(),
-              level.doors.size(), level.lights.size());
-    if (level.lights.size() > render::maxLights) {
-        log_.warn("Only the first {} lights are used", render::maxLights);
+    log_.info("Level \"{}\": {} boxes, {} doors, {} lights, {} guards", level.name,
+              level.boxes.size(), level.doors.size(), level.lights.size(), level.guards.size());
+    if (level.lights.size() > world::maxLights) {
+        log_.warn("Only the first {} lights are used", world::maxLights);
+    }
+    if (level.guards.size() > world::maxFlashlights) {
+        log_.warn("Only the first {} flashlights give light", world::maxFlashlights);
     }
     if (debugBuild) {
         overlay_.emplace(window_.handle());
@@ -106,7 +114,10 @@ int App::run(const RunOptions& options) {
         const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
         const auto alpha = static_cast<float>(timestep.alpha());
         const render::CameraView view = buildView(alpha, aspect);
-        const auto counts = renderer_->draw(view, movingBoxes(alpha), world_.lightLevels(),
+        const std::vector<world::Box> boxes = movingBoxes(alpha);
+        const std::vector<render::Figure> figures = guardFigures(alpha);
+        const std::vector<world::Light> torches = guards_.flashlights(alpha);
+        const auto counts = renderer_->draw(view, {boxes, world_.lightLevels(), figures, torches},
                                             size.width, size.height);
         stats.drawCalls = counts.drawCalls;
         stats.shadowMapsDrawn = counts.shadowMapsDrawn;
@@ -115,6 +126,12 @@ int App::run(const RunOptions& options) {
             renderer_->drawShadowDebug(*shadowView_, size.width, size.height);
         }
         stats.shadowView = shadowViewName();
+        if (showNavGrid_) {
+            renderer_->drawLines(view, debugLines(true), true);
+        }
+        if (showGuards_) {
+            renderer_->drawLines(view, debugLines(false), false); // seen through walls
+        }
 
         const game::Look& look = freeCamera_ ? freeCamera_->look() : player_.look();
         const glm::vec3 position = freeCamera_ ? view.position : player_.feet();
@@ -129,6 +146,7 @@ int App::run(const RunOptions& options) {
                                            : "standing";
         stats.prompt = prompt();
         stats.visibility = showVisibility_ ? visibilityLines() : std::vector<std::string>{};
+        stats.guards = showGuards_ ? guardLines() : std::vector<std::string>{};
         drawInterface(size);
         if (overlay_ && showOverlay_) {
             overlay_->draw(stats);
@@ -175,6 +193,9 @@ int App::run(const RunOptions& options) {
     const glm::vec3 feet = player_.feet();
     log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}", feet.x, feet.y, feet.z,
               player_.look().yawDegrees(), player_.crouched() ? "crouched" : "standing");
+    for (const std::string& line : guardLines()) {
+        log_.info("Guard {}", line);
+    }
     const int glErrors = glDebug_ ? glDebug_->errorCount() : 0;
     if (glDebug_) {
         log_.info("OpenGL errors: {}", glErrors);
@@ -225,6 +246,12 @@ void App::handleInput() {
     if (window_.wasPressed(Key::F2)) {
         showVisibility_ = !showVisibility_;
     }
+    if (window_.wasPressed(Key::F3)) {
+        showGuards_ = !showGuards_;
+    }
+    if (window_.wasPressed(Key::F8)) {
+        showNavGrid_ = !showNavGrid_;
+    }
     if (window_.wasPressed(Key::F6)) { // off, then each light in turn
         const std::size_t next = shadowView_ ? *shadowView_ + 1 : 0;
         if (next < static_cast<std::size_t>(renderer_->lightCount())) {
@@ -249,15 +276,29 @@ void App::tick(float stepSeconds) {
     if (freeCamera_) {
         freeCamera_->update(readFlyInput(), stepSeconds);
     } else {
-        player_.update(readPlayerInput(), world_.solids(), stepSeconds);
+        // Guards are solid to the player. One already overlapping is left out, so that the
+        // player can always walk away.
+        std::vector<world::Aabb> solids(world_.solids().begin(), world_.solids().end());
+        for (const ai::Guard& guard : guards_.guards()) {
+            if (!world::overlaps(player_.capsule(), guard.bounds())) {
+                solids.push_back(guard.bounds());
+            }
+        }
+        player_.update(readPlayerInput(), solids, stepSeconds);
         jumpRequested_ = false;
         if (useRequested_) {
             interact();
             useRequested_ = false;
         }
     }
-    world_.update(stepSeconds, player_.capsule());
+    std::vector<world::Capsule> bodies{player_.capsule()};
+    for (const ai::Guard& guard : guards_.guards()) {
+        bodies.push_back(guard.capsule());
+    }
+    world_.update(stepSeconds, bodies);
     sense(stepSeconds);
+    guards_.update(world_, player_.capsule(), playerConfig_.gravity, stepSeconds);
+    world_.setFlashlights(guards_.flashlights());
 }
 
 world::Pose App::playerPose() const {
@@ -295,6 +336,90 @@ std::vector<std::string> App::visibilityLines() const {
                                         : std::string()));
     }
     return lines;
+}
+
+std::vector<std::string> App::guardLines() const {
+    std::vector<std::string> lines;
+    for (const ai::Guard& guard : guards_.guards()) {
+        const glm::vec3 feet = guard.capsule().feet;
+        lines.push_back(std::format("{}: {}, point {} of {}, at ({:.1f}, {:.1f}, {:.1f})",
+                                    guard.id(), ai::activityName(guard.activity()),
+                                    guard.routeIndex() + 1, guard.spawn().route.size(), feet.x,
+                                    feet.y, feet.z));
+    }
+    return lines;
+}
+
+std::vector<render::LineVertex> App::debugLines(bool grid) const {
+    std::vector<render::LineVertex> lines;
+    const auto line = [&lines](const glm::vec3& from, const glm::vec3& to,
+                               const glm::vec3& color) {
+        lines.push_back({from, color});
+        lines.push_back({to, color});
+    };
+    const auto lift = [](const glm::vec3& point) { return point + glm::vec3(0, 0.03f, 0); };
+
+    if (grid) {
+        std::vector<const world::NavGrid*> drawn;
+        for (std::size_t i = 0; i < guards_.guards().size(); ++i) {
+            const world::NavGrid& nav = guards_.grid(i);
+            if (std::find(drawn.begin(), drawn.end(), &nav) != drawn.end()) {
+                continue;
+            }
+            drawn.push_back(&nav);
+            const float half = nav.settings().cellSize * 0.4f;
+            for (std::size_t cell = 0; cell < nav.cellCount(); ++cell) {
+                if (!nav.walkable(cell)) {
+                    continue;
+                }
+                glm::vec3 color{0.2f, 0.8f, 0.3f};
+                if (const auto door = nav.door(cell)) {
+                    color = world_.door(*door).locked ? glm::vec3(1.0f, 0.29f, 0.24f)
+                                                      : glm::vec3(1.0f, 0.71f, 0.33f);
+                }
+                const glm::vec3 middle = lift(nav.center(cell));
+                const glm::vec3 corners[4] = {middle + glm::vec3(-half, 0, -half),
+                                              middle + glm::vec3(half, 0, -half),
+                                              middle + glm::vec3(half, 0, half),
+                                              middle + glm::vec3(-half, 0, half)};
+                for (int side = 0; side < 4; ++side) {
+                    line(corners[side], corners[(side + 1) % 4], color);
+                }
+            }
+        }
+        return lines;
+    }
+
+    for (const ai::Guard& guard : guards_.guards()) {
+        const auto& route = guard.spawn().route;
+        for (std::size_t i = 0; i < route.size(); ++i) {
+            const glm::vec3 color = i == guard.routeIndex() ? glm::vec3(1.0f, 0.9f, 0.2f)
+                                                            : glm::vec3(0.8f);
+            line(route[i].position, route[i].position + glm::vec3(0, 0.6f, 0), color);
+        }
+        glm::vec3 from = lift(guard.capsule().feet);
+        for (const glm::vec3& point : guard.path()) {
+            line(from, lift(point), {0.56f, 0.83f, 1.0f});
+            from = lift(point);
+        }
+        const world::Light torch = guard.flashlight();
+        line(torch.position, torch.position + torch.direction * 2.0f, {1.0f, 0.71f, 0.33f});
+    }
+    return lines;
+}
+
+std::vector<render::Figure> App::guardFigures(float alpha) const {
+    std::vector<render::Figure> figures;
+    for (const ai::Guard& guard : guards_.guards()) {
+        const ai::GuardPose pose = guard.pose(alpha);
+        const ai::GuardType& type = guard.type();
+        const float swing = std::sin(pose.walkPhase) * pose.walkAmount;
+        figures.push_back({pose.feet, pose.yawDegrees, type.height,
+                           swing * type.animation.legSwingDegrees,
+                           swing * type.animation.armSwingDegrees,
+                           {type.flashlight.up, type.flashlight.forward, type.flashlight.right}});
+    }
+    return figures;
 }
 
 void App::drawInterface(platform::Size size) {

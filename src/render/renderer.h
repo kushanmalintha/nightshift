@@ -1,6 +1,8 @@
 #pragma once
 
+#include "render/debug_lines.h"
 #include "render/gl_handle.h"
+#include "render/humanoid.h"
 #include "render/mesh.h"
 #include "render/shader.h"
 #include "render/shadow.h"
@@ -20,8 +22,9 @@
 
 namespace ns::render {
 
-// How many lights the shader can use at once. Each one that casts shadows gets a map.
-inline constexpr std::size_t maxLights = world::maxLights;
+// How many lights the shader can use at once: the level's lamps and the guards' flashlights.
+// Each one that casts shadows gets a map.
+inline constexpr std::size_t maxLights = world::maxLights + world::maxFlashlights;
 
 struct RenderSettings {
     ShadowSettings shadows;
@@ -45,17 +48,28 @@ public:
              const world::LightingSettings& lighting);
 
     // Builds the static meshes, one per material, and the shadow maps of the lights.
-    void setLevel(const world::Level& level);
+    // flashlights are the guards' lights as they start; their number stays the same.
+    void setLevel(const world::Level& level, std::span<const world::Light> flashlights = {});
 
     struct FrameCounts {
         int drawCalls = 0; // of the main pass
         int shadowMapsDrawn = 0;
     };
 
-    // Draws the level and the boxes that move (doors) into the back buffer. Shadow maps that
-    // a moving box has changed are drawn first. lightLevels scales each light, 0 is off.
-    FrameCounts draw(const CameraView& camera, std::span<const world::Box> movingBoxes,
-                     std::span<const float> lightLevels, int width, int height);
+    // Everything that can be different from one frame to the next.
+    struct FrameScene {
+        std::span<const world::Box> movingBoxes; // doors and switches
+        std::span<const float> lightLevels;      // of the lamps, 0 is off
+        std::span<const Figure> figures;         // the guards
+        std::span<const world::Light> flashlights; // one per figure, in the same order
+    };
+
+    // Draws the level and what moves into the back buffer. Shadow maps that anything has
+    // changed are drawn first.
+    FrameCounts draw(const CameraView& camera, const FrameScene& scene, int width, int height);
+
+    // Lines over the last frame drawn, for the debug views.
+    void drawLines(const CameraView& camera, std::span<const LineVertex> lines, bool depthTest);
 
     // Debug view of one light's shadow map, over the last frame drawn.
     void drawShadowDebug(std::size_t light, int width, int height) const;
@@ -80,7 +94,9 @@ private:
     static void upload(Batch& batch, const MeshData& mesh);
 
     void uploadLights(std::span<const float> lightLevels) const;
-    void drawGeometry() const;
+    void updateFigures(std::span<const Figure> figures, std::vector<world::Box>& bounds);
+    // skipFigure leaves one guard out, so its own flashlight is not blocked by its holder.
+    void drawGeometry(std::size_t skipFigure) const;
 
     RenderSettings settings_;
     world::LightingSettings lighting_;
@@ -90,7 +106,11 @@ private:
     std::array<Texture, world::materialCount> textures_;
     std::array<Batch, world::materialCount> staticBatches_;
     std::array<Batch, world::materialCount> movingBatches_; // rebuilt every frame
-    std::vector<world::Light> lights_;
+    Texture palette_;                   // the colours of the guards
+    std::vector<Batch> figureBatches_;  // one per figure, rebuilt every frame
+    DebugLines debugLines_;
+    std::vector<world::Light> lights_; // the lamps, then the flashlights
+    std::size_t lampCount_ = 0;
     float ambient_ = 0.0f;
 };
 

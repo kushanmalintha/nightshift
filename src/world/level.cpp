@@ -135,6 +135,41 @@ public:
         }
     }
 
+    GuardSpawn readGuard(core::JsonObject& item) {
+        GuardSpawn guard;
+        guard.id = readId(item);
+        guard.type = item.string("type");
+        guard.position = readVec3(item, "spawn", -maxCoordinate, maxCoordinate);
+        for (core::JsonObject& point : item.objects("route")) {
+            Waypoint waypoint;
+            waypoint.position = readPosition(point);
+            if (point.has("waitSeconds")) {
+                waypoint.waitSeconds = readFloat(point, "waitSeconds", 0.0, 3600.0);
+            }
+            if (point.has("lookDegrees")) {
+                waypoint.lookDegrees = readFloat(point, "lookDegrees", -360.0, 360.0);
+            }
+            point.finish();
+            guard.route.push_back(waypoint);
+        }
+        if (guard.route.empty()) {
+            fail(std::format("{}: route needs at least one point", guard.id));
+        }
+        if (item.has("loop")) {
+            const std::string loop = item.string("loop");
+            if (loop == "pingpong") {
+                guard.loop = RouteLoop::PingPong;
+            } else if (loop == "once") {
+                guard.loop = RouteLoop::Once;
+            } else if (loop != "loop") {
+                fail(std::format("{}: unknown loop \"{}\"", guard.id, loop));
+            }
+        }
+        item.ignore({"floor"});
+        item.finish();
+        return guard;
+    }
+
     EntryPoint readEntryPoint(core::JsonObject& item) {
         EntryPoint entry;
         entry.id = readId(item);
@@ -201,6 +236,11 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     if (root.has("seed")) {
         level.seed = static_cast<std::uint64_t>(root.integer("seed", 0, 1000000000));
     }
+    if (root.has("guards")) {
+        for (core::JsonObject& item : root.objects("guards")) {
+            level.guards.push_back(loader.readGuard(item));
+        }
+    }
     for (core::JsonObject& item : root.objects("entryPoints")) {
         level.entryPoints.push_back(loader.readEntryPoint(item));
     }
@@ -209,8 +249,8 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     }
 
     // Parts of the format that later milestones read.
-    root.ignore({"description", "floors", "props", "terminals",
-                 "guards", "cameras", "objectives", "checkpoints", "zones"});
+    root.ignore({"description", "floors", "props", "terminals", "cameras", "objectives",
+                 "checkpoints", "zones"});
     root.finish();
     return level;
 }

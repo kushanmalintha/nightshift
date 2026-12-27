@@ -32,6 +32,7 @@ public:
                std::vector<std::string>& warnings);
 
     bool has(std::string_view key) const { return value_.contains(key); }
+    std::vector<std::string> keys() const; // of this object, in name order
     // Accepts fields that are part of the format but not read yet, so finish() stays quiet.
     void ignore(std::initializer_list<std::string_view> keys);
 

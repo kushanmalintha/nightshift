@@ -70,7 +70,7 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 
 ### render
 - Forward renderer: shadow maps are drawn first, then one main pass over up to 16 lights.
-- Shadow maps: spot lights use a 2D depth map. Point lights use a cube map. Every shadow-casting light keeps its map, redrawn only when something within its range moves (D-022). Percentage-closer filtering.
+- Shadow maps: spot lights use a 2D depth map. Point lights use a cube map. Every shadow-casting light keeps its map, redrawn only when something within its range moves (D-022, D-028). Guard flashlights are lights that move. Percentage-closer filtering.
 - Meshes are built in code (box, plane, cylinder, capsule, blocky humanoid). Batching by material.
 - Procedural textures are generated at startup (noise, stripes, panels) and uploaded once.
 - 2D batch renderer and bitmap font for the HUD.
@@ -81,11 +81,12 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 - Level loading from JSON into a scene: static boxes, doors, lights, props, guards' routes, entry points, triggers.
 - Collision geometry: axis-aligned boxes (ramps, stairs geometry and the spatial grid for broadphase are still to come).
 - Raycasts and capsule sweeps used by the player, guards, and the visibility system.
-- Navigation grid (0.5 m cells) generated from the geometry at load time. A* with path smoothing. Doors are nodes that can be opened or locked.
+- Navigation grid (0.5 m cells) generated from the geometry at load time, one per floor height (D-027). Cells in doorways are marked with their door.
 - Light data (position, colour, intensity, range, cone, shadow flag, on/off state).
 
 ### ai
-- Guard brain: perception (vision and hearing), memory (last known position, alert level), state machine (see GDD section 8), steering along paths.
+- A* with path smoothing over the navigation grid. Locked doors are not passed.
+- Guard brain: perception (vision and hearing), memory (last known position, alert level), state machine (see GDD section 8), steering along paths. So far guards walk their routes and work doors (M6); senses are M7 and states M8.
 - Vision: view cone test, then a raycast through the world, then detection builds up by `visibility x distanceFactor x motionFactor`.
 - Hearing: receives noise events, reduces the radius by walls and doors using a path-based or raycast-based attenuation.
 - Guard communication: alerts spread to nearby guards by event.

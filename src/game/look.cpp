@@ -7,11 +7,6 @@
 
 namespace ns::game {
 
-glm::vec3 heading(float yawDegrees) {
-    const float yaw = glm::radians(yawDegrees);
-    return {-glm::sin(yaw), 0.0f, glm::cos(yaw)};
-}
-
 void Look::turn(const CameraSettings& settings, float dx, float dy) {
     yaw_ = std::fmod(yaw_ + dx * settings.mouseDegreesPerCount, 360.0f);
     const float sign = settings.invertY ? 1.0f : -1.0f;

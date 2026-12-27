@@ -9,12 +9,27 @@
 #include <bit>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <stdexcept>
 
 namespace ns::render {
 namespace {
 
 constexpr int textureSize = 256;
+constexpr std::size_t noFigure = std::numeric_limits<std::size_t>::max();
+
+// One texel per FigureColor, sampled without blending between them.
+Texture uploadPalette(const Image& image) {
+    GLuint id = 0;
+    glCreateTextures(GL_TEXTURE_2D, 1, &id);
+    Texture texture(id);
+    glTextureStorage2D(id, 1, GL_SRGB8_ALPHA8, image.width, image.height);
+    glTextureSubImage2D(id, 0, 0, 0, image.width, image.height, GL_RGBA, GL_UNSIGNED_BYTE,
+                        image.rgba.data());
+    glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    return texture;
+}
 
 Texture uploadTexture(const Image& image) {
     GLuint id = 0;
@@ -45,7 +60,8 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
     : settings_(settings),
       lighting_(lighting),
       litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag"),
-      shadowMaps_(shaderDirectory, settings.shadows) {
+      shadowMaps_(shaderDirectory, settings.shadows),
+      debugLines_(shaderDirectory) {
     std::string error;
     if (!litShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
@@ -54,6 +70,7 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
         textures_[i] = uploadTexture(makeMaterialTexture(static_cast<world::Material>(i),
                                                          textureSize, settings_.textureSeed));
     }
+    palette_ = uploadPalette(makeFigurePalette());
 }
 
 void Renderer::upload(Batch& batch, const MeshData& mesh) {
@@ -84,7 +101,7 @@ void Renderer::upload(Batch& batch, const MeshData& mesh) {
                       mesh.indices.data(), GL_DYNAMIC_DRAW);
 }
 
-void Renderer::setLevel(const world::Level& level) {
+void Renderer::setLevel(const world::Level& level, std::span<const world::Light> flashlights) {
     std::array<MeshData, world::materialCount> meshes;
     for (const world::Box& box : level.boxes) {
         const auto material = static_cast<std::size_t>(box.material);
@@ -95,19 +112,33 @@ void Renderer::setLevel(const world::Level& level) {
     }
 
     lights_ = level.lights;
-    if (lights_.size() > maxLights) {
-        lights_.resize(maxLights);
+    if (lights_.size() > world::maxLights) {
+        lights_.resize(world::maxLights);
     }
+    lampCount_ = lights_.size();
+    const auto torches = flashlights.first(std::min(flashlights.size(), world::maxFlashlights));
+    lights_.insert(lights_.end(), torches.begin(), torches.end());
     ambient_ = level.ambientLight;
     shadowMaps_.setLights(lights_);
     shadowCache_.reset(lights_);
 }
 
-Renderer::FrameCounts Renderer::draw(const CameraView& camera,
-                                     std::span<const world::Box> movingBoxes,
-                                     std::span<const float> lightLevels, int width, int height) {
+void Renderer::updateFigures(std::span<const Figure> figures, std::vector<world::Box>& bounds) {
+    figureBatches_.resize(figures.size());
+    for (std::size_t i = 0; i < figures.size(); ++i) {
+        MeshData mesh;
+        for (const FigurePart& part : figureParts(figures[i])) {
+            appendOrientedBox(mesh, part.transform, part.size, paletteUv(part.color));
+            bounds.push_back(partBounds(part));
+        }
+        upload(figureBatches_[i], mesh);
+    }
+}
+
+Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene& scene, int width,
+                                     int height) {
     std::array<MeshData, world::materialCount> moving;
-    for (const world::Box& box : movingBoxes) {
+    for (const world::Box& box : scene.movingBoxes) {
         const auto material = static_cast<std::size_t>(box.material);
         appendBox(moving[material], box.center, box.size, settings_.metresPerTile[material],
                   box.center);
@@ -116,10 +147,22 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera,
         upload(movingBatches_[i], moving[i]);
     }
 
+    // Everything that can cast a changing shadow.
+    std::vector<world::Box> casters(scene.movingBoxes.begin(), scene.movingBoxes.end());
+    updateFigures(scene.figures, casters);
+    const std::size_t torches = std::min(scene.flashlights.size(), lights_.size() - lampCount_);
+    for (std::size_t i = 0; i < torches; ++i) {
+        lights_[lampCount_ + i] = scene.flashlights[i];
+        shadowCache_.setLight(lampCount_ + i, scene.flashlights[i]);
+        shadowMaps_.moveLight(lampCount_ + i, scene.flashlights[i]);
+    }
+
     FrameCounts counts;
-    const std::vector<std::size_t> stale = shadowCache_.update(movingBoxes);
+    const std::vector<std::size_t> stale = shadowCache_.update(casters);
     if (!stale.empty()) {
-        shadowMaps_.render(stale, [this] { drawGeometry(); });
+        shadowMaps_.render(stale, [this](std::size_t light) {
+            drawGeometry(light >= lampCount_ ? light - lampCount_ : noFigure);
+        });
         counts.shadowMapsDrawn = static_cast<int>(stale.size());
     }
 
@@ -145,7 +188,7 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera,
     glProgramUniform1f(program, location("uNormalOffsetTexels"),
                        settings_.shadows.normalOffsetTexels);
     glProgramUniform1f(program, location("uPcfRadiusTexels"), settings_.shadows.pcfRadiusTexels);
-    uploadLights(lightLevels);
+    uploadLights(scene.lightLevels);
 
     glUseProgram(program);
     shadowMaps_.bind(1, 2);
@@ -160,10 +203,21 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera,
             ++counts.drawCalls;
         }
     }
+    glBindTextureUnit(0, palette_.get());
+    for (const Batch& batch : figureBatches_) {
+        glBindVertexArray(batch.vertexArray.get());
+        glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
+        ++counts.drawCalls;
+    }
     return counts;
 }
 
-void Renderer::drawGeometry() const {
+void Renderer::drawLines(const CameraView& camera, std::span<const LineVertex> lines,
+                         bool depthTest) {
+    debugLines_.draw(camera.projection * camera.view, lines, depthTest);
+}
+
+void Renderer::drawGeometry(std::size_t skipFigure) const {
     for (const auto* batches : {&staticBatches_, &movingBatches_}) {
         for (const Batch& batch : *batches) {
             if (batch.indexCount == 0) {
@@ -171,6 +225,12 @@ void Renderer::drawGeometry() const {
             }
             glBindVertexArray(batch.vertexArray.get());
             glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
+        }
+    }
+    for (std::size_t i = 0; i < figureBatches_.size(); ++i) {
+        if (i != skipFigure) {
+            glBindVertexArray(figureBatches_[i].vertexArray.get());
+            glDrawElements(GL_TRIANGLES, figureBatches_[i].indexCount, GL_UNSIGNED_INT, nullptr);
         }
     }
 }
@@ -195,7 +255,7 @@ void Renderer::uploadLights(std::span<const float> lightLevels) const {
         };
 
         const world::ConeCosines cone = world::coneCosines(light, lighting_);
-        const float level = i < lightLevels.size() ? lightLevels[i] : 1.0f;
+        const float level = i < lampCount_ && i < lightLevels.size() ? lightLevels[i] : 1.0f;
         const glm::vec3 color = light.color * light.intensity * level;
         glProgramUniform3fv(program, location("position"), 1, glm::value_ptr(light.position));
         glProgramUniform3fv(program, location("direction"), 1, glm::value_ptr(light.direction));
@@ -214,7 +274,8 @@ void Renderer::uploadLights(std::span<const float> lightLevels) const {
 }
 
 bool Renderer::reloadShaders(std::string& error) {
-    if (!litShader_.reload(error) || !shadowMaps_.reloadShaders(error)) {
+    if (!litShader_.reload(error) || !shadowMaps_.reloadShaders(error) ||
+        !debugLines_.reloadShaders(error)) {
         return false;
     }
     shadowCache_.reset(lights_); // the depth shader may have changed

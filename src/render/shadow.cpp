@@ -59,6 +59,15 @@ void ShadowCache::reset(std::span<const world::Light> lights) {
     stale_.assign(lights_.size(), true);
 }
 
+void ShadowCache::setLight(std::size_t index, const world::Light& light) {
+    world::Light& old = lights_[index];
+    if (old.position != light.position || old.direction != light.direction ||
+        old.range != light.range || old.coneDegrees != light.coneDegrees) {
+        stale_[index] = true;
+    }
+    old = light;
+}
+
 std::vector<std::size_t> ShadowCache::update(std::span<const world::Box> movingBoxes) {
     const bool sameSet = movingBoxes.size() == previous_.size();
     for (std::size_t i = 0; i < movingBoxes.size(); ++i) {

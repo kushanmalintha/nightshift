@@ -2,7 +2,7 @@
 
 // Blinn-Phong lighting from point and spot lights with filtered shadow maps.
 
-const int maxLights = 16; // keep in step with render::maxLights
+const int maxLights = 24; // keep in step with render::maxLights (lamps and flashlights)
 
 struct Light {
     vec3 position;
@@ -83,7 +83,8 @@ float shadowFactor(int i, vec3 normal, float cosIncidence, float distanceToLight
 }
 
 void main() {
-    vec3 albedo = texture(uAlbedo, vUv).rgb; // already linear (sRGB texture)
+    vec4 texel = texture(uAlbedo, vUv); // colour already linear (sRGB texture)
+    vec3 albedo = texel.rgb;
     vec3 normal = normalize(vNormal);
     vec3 viewDir = normalize(uCameraPosition - vWorldPosition);
 
@@ -113,6 +114,9 @@ void main() {
         color += (albedo * diffuse + vec3(uSpecular * specular))
                * uLights[i].color * attenuation * 2.0;
     }
+
+    // Alpha below 1 marks a surface that glows by itself, such as a flashlight lens.
+    color += albedo * (1.0 - texel.a) * 1.5;
 
     fragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
 }

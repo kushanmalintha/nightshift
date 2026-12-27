@@ -55,6 +55,7 @@ nightshift_add_module(world
         src/world/collision.cpp
         src/world/level.cpp
         src/world/lighting.cpp
+        src/world/nav_grid.cpp
         src/world/visibility.cpp
         src/world/world.cpp
     DEPENDS nightshift_core glm::glm
@@ -65,7 +66,9 @@ nightshift_add_module(render
         src/render/bitmap_font.cpp
         src/render/canvas.cpp
         src/render/canvas_renderer.cpp
+        src/render/debug_lines.cpp
         src/render/gl_context.cpp
+        src/render/humanoid.cpp
         src/render/mesh.cpp
         src/render/procedural_texture.cpp
         src/render/renderer.cpp
@@ -75,7 +78,14 @@ nightshift_add_module(render
     DEPENDS nightshift_core nightshift_world glad::glad glm::glm
     PRIVATE_DEPENDS nightshift_platform
 )
-nightshift_add_module(ai SOURCES src/ai/module.cpp DEPENDS nightshift_core nightshift_world)
+nightshift_add_module(ai
+    SOURCES
+        src/ai/guard.cpp
+        src/ai/guard_config.cpp
+        src/ai/guard_system.cpp
+        src/ai/pathfinding.cpp
+    DEPENDS nightshift_core nightshift_world
+)
 
 nightshift_add_module(game
     SOURCES

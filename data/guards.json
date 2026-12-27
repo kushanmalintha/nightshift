@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "navigation": { "cellSize": 0.5 },
+  "types": {
+    "patrol": {
+      "health": 100,
+      "walkSpeed": 2.5,
+      "searchSpeed": 3.0,
+      "chaseSpeed": 4.5,
+      "vision": { "range": 18, "fovDegrees": 100, "closeAwareness": 3, "detectSecondsAtFullLight5m": 0.8 },
+      "hearing": { "sensitivity": 1.0 },
+      "timers": { "suspiciousSeconds": 4, "searchSeconds": 20, "alertLoseSightSeconds": 30, "returnToCalmSeconds": 5 },
+      "meleeDamage": 25,
+      "body": { "radius": 0.3, "height": 1.8, "stepHeight": 0.3 },
+      "turnDegreesPerSecond": 240,
+      "walkWithinDegrees": 60,
+      "doorReach": 0.9,
+      "retrySeconds": 2.0,
+      "walkAnimation": { "strideMetres": 1.5, "legSwingDegrees": 32, "armSwingDegrees": 24, "blendSeconds": 0.2 },
+      "flashlight": {
+        "color": [0.85, 0.92, 1.0],
+        "intensity": 3.5,
+        "range": 11,
+        "coneDegrees": 48,
+        "pitchDownDegrees": 16,
+        "offset": { "up": 1.2, "forward": 0.18, "right": 0.22 }
+      }
+    }
+  }
+}
