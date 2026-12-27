@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M11: Missions 2 and 3**
-- State: not started (M10 accepted)
+- State: part 1 of 2 built (gadgets, traps and Harbor Vault), waiting for the user's playtest (D-060)
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 269 of 269 pass in debug and release
+- Tests: 301 of 301 pass in debug and release
 
 ## Milestone checklist
 
@@ -30,11 +30,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-Nothing yet.
+M11. Built: smoke bomb, camera jammer, grappling hook, laser gates, alarm sensors, mission select and Harbor Vault. Not started: Glass Museum.
 
 ## Next step
 
-Start M11: the camera jammer, smoke bomb, working grappling hook, laser grids and alarm sensors, then the levels Harbor Vault and Glass Museum.
+The user plays Harbor Vault: CONTINUE, then job 2 (NEW GAME would lock it again). Then fix what they report and build Glass Museum (laser grids, lighting puzzles, alarm sensors, 10 guards).
 
 ## Known issues
 
@@ -64,6 +64,8 @@ Start M11: the camera jammer, smoke bomb, working grappling hook, laser grids an
 | K-024 | Leaning round corners (GDD section 4) is not built and is in no milestone. | n/a | low | Open |
 | K-025 | The stairwell leads to floor 14 without crossing the other floors, so Mission 1 is shorter than designed. | Take the stairs from any entry | low | Accepted (D-055) |
 
+| K-026 | Harbor Vault has not been played by a person: length, difficulty and fairness are unknown, as is how the new gadgets feel and sound. | Play Mission 2 | medium | Open |
+
 ## Open questions
 
 1. Creeping up for a takedown: crouch-walking is heard at 3 m on concrete and 1.5 m on carpet, the baton reaches 1.4 m, and crouching (1.8 m/s) is slower than a patrol (2.5 m/s). So in practice it works on a guard standing still on carpet. Try it by hand, then tune `noise.json` or `gadgets.json`.
@@ -71,6 +73,18 @@ Start M11: the camera jammer, smoke bomb, working grappling hook, laser grids an
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M11 part 1, gadgets and Harbor Vault
+- Smoke bomb, camera jammer, grappling hook on marked anchors, laser gates and alarm sensors.
+- Mission select, `data/campaign.json`, and Harbor Vault (`data/missions/mission_02.json`): three storeys, eight guards and two reinforcements, three cameras, three laser gates, three sensors, four anchors, four ways in.
+- `guards.json` version 6, `gadgets.json` version 2, `noise.json` version 4, `app.json` version 6.
+- Changed on purpose: the unknown-version tests use guards 7 and gadgets 3; the palette test lets the amber anchor glow; the app config test reads `campaign`; the Mission 1 test bot moved to `tests/mission_bot.h`.
+- Checked by tests: Harbor Vault loads cleanly, its starts are safe for 90 s, rounds can be walked, anchors can be reached, a scripted player completes it from all four entries (guards removed), and five long noisy runs with guards do not crash.
+- Checked by screenshots: the new screens, the level, laser gates, sensor outline, anchor ring and smoke. This found the sensor outline drawn under the floor and four layout faults; all fixed.
+- Release, no vsync, RTX 2050, 1920x1055: 159 to 570 fps across five views. 0 OpenGL errors in debug, with and without smoke.
+- Not checked by anyone: a playthrough, using the hook, smoke and jammer in the running game, and how any of it sounds.
+- Decisions D-056 to D-060.
+- Next: playtest of Mission 2.
 
 ### 2026-12-28: M10 playtest and acceptance
 - The user played the release build twice. The second run finished the mission in 8 min 44 s (save file): detected, a guard knocked out, loot taken, $6,500, the time medal only.

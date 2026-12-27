@@ -53,6 +53,8 @@ Minimap 220 x 220 at the top right, showing the current floor label, walls, the 
 
 As built in M10: the map shows the whole footprint of the building, north (+Z) up. Walls, lockers and doors of the current floor are drawn. A guard is shown once seen or heard and fades from the map a few seconds later (`hud.json`, `minimap`). Cameras on the floor are always shown, and go grey when switched off. The goal is marked only when it is on the player's floor.
 
+Added in M11: laser gates that are on show as red lines and working sensor areas as amber outlines. A jammed camera is marked without its view cone.
+
 ### 3.4 Visibility meter (bottom left)
 Panel 420 px wide at (32, bottom 32). Label "VISIBILITY" with the band name on the right (HIDDEN, IN SHADOW, DIM, LIT). Large number (0 to 100, percent). A segmented bar of 20 segments. Scale under the bar: HIDDEN, DIM, LIT at thirds.
 
@@ -81,6 +83,8 @@ Label "NOISE" with LOW (1 or 2 bars), MEDIUM (3), HIGH (4 or 5). The radius incl
 Four 76 x 76 slots with 10 px gaps, numbered 1 to 4, with an icon and the count at the bottom right. The selected slot has a 2 px accent border and a tinted fill. A one-line hint above the row describes the selected gadget. A slot with zero items is dimmed. Cooldowns show as a fill sweep.
 
 As built in M10: keys 1 to 4 select the four gadgets taken in the loadout, in the order they are listed there. Left click or F uses the selected gadget; the lockpick is used with E at a locked door.
+
+Added in M11: smoke bomb and jammer icons. While the jammer runs, "JAMMING n S" shows the time left. With the hook selected and ready, every usable anchor in range gets a ring, larger and in the accent colour when aimed at, and the prompt reads "LMB GRAPPLE". Inside smoke the view is greyed.
 
 ### 3.7 Guard awareness indicator (in the world)
 A ring above a guard's head that fills as detection builds, with an icon:
@@ -124,15 +128,16 @@ Buttons bottom right: BACK (outline) and CONTINUE TO LOADOUT (filled accent). Ke
 
 ## 5. Other screens
 
-### 5.1 As built in M10
+### 5.1 As built in M10 and M11
 
 All are keyboard (arrows or W A S D, Enter, Space or E, Esc) and mouse driven, with a light outline around the button that has the focus. Screens outside a mission have a plain dark grid behind them.
 
 | Screen | Contents | Picture |
 |---|---|---|
 | Main menu | Title, then CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), QUIT | `ui/menu.png` |
-| Briefing | Section 4. Esc or BACK returns to the menu | `ui/briefing_built.png` |
-| Loadout | A card for each of the five gadgets with what it does; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
+| Jobs | Shown after NEW GAME or CONTINUE: each mission with its number, name, description and DONE (with best time), READY or LOCKED | `ui/missions.png` |
+| Briefing | Section 4. Esc or BACK returns to the job list | `ui/briefing_built.png` |
+| Loadout | A card for each of the seven gadgets, those not yet handed out marked NOT YOURS YET; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
 | Pause | RESUME, RESTART FROM CHECKPOINT, ABANDON MISSION, QUIT GAME over the frozen view | `ui/pause.png` |
 | Mission failed | Section 3.12 | `ui/failed.png` |
 | Debrief | Pay: payout, each optional goal, loot, total and funds now. Time against the target time, three medals, CONTINUE | `ui/debrief.png` |

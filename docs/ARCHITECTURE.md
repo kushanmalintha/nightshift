@@ -96,7 +96,7 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 miniaudio device, a small mixer, a library of sounds synthesized at startup (footsteps per surface, doors, alarm, hum, radio tones), 3D positional playback with distance attenuation and a simple low-pass for occlusion. It knows nothing of the game: `game::Soundscape` decides what plays (D-044).
 
 ### game
-The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, which screen is up (`flow`), objectives (`mission`), pay and the save file (`progress`), the minimap (`minimap`), and later difficulty settings. `Session` is split in two files: `session.cpp` runs the tick and `session_tools.cpp` the interactions and gadgets. A tick leaves behind sound cues that `Soundscape` plays.
+The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, which screen is up (`flow`), objectives (`mission`), pay and the save file (`progress`), the minimap (`minimap`), laser gates and sensors (`security`), the hook's path (`grapple`), which missions are open (`campaign`), and later difficulty settings. Smoke and jamming live in `world`, so checkpoints keep them. `Session` is split in two files: `session.cpp` runs the tick and `session_tools.cpp` the interactions and gadgets. A tick leaves behind sound cues that `Soundscape` plays.
 
 ### ui
 HUD (see `docs/UI_SPEC.md`), menus, briefing screen. Dear ImGui is used for debug panels and the level editor only. The player-facing UI is drawn with the 2D batch and bitmap font.

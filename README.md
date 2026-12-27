@@ -96,7 +96,8 @@ The first configure downloads and builds the libraries, so it takes a few minute
 | Alert states, alarm and checkpoints (M8) | Done |
 | Tools, gadgets and sound (M9) | Done |
 | Mission 1 playable (M10) | Done |
-| All six missions and release (M11 to M14) | Planned |
+| Missions 2 and 3 (M11) | In progress: Harbor Vault is playable |
+| The other missions and release (M12 to M14) | Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for every milestone and [docs/PROGRESS.md](docs/PROGRESS.md) for the current state.
 

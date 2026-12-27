@@ -440,3 +440,43 @@ Context: M10 and GDD asked for a playthrough of about 15 to 25 minutes. The user
 Decision: The mission stays as it is and M10 is accepted. The user chose this over blocking the stairs to force a longer route.
 Alternatives: Block the stairs below the vault floor and on the way down from the roof.
 Consequences: The length target no longer applies to Mission 1. Its `targetSeconds` stays at 900, so the time medal is easy to earn. Look at the length of stairwell-style shortcuts when the levels of M11 are designed.
+
+## D-056: The grappling hook pulls only to marked anchors
+Date: 2026-12-28
+Status: Accepted
+Context: M11 makes the hook work. The GDD gives a 15 m range and a 6 s cooldown but not what it can catch on.
+Decision: The user chose marked anchors over any ledge. A level places each anchor with the spot the player lands on. The hook needs the anchor in range, near the middle of the view and a clear way there: up, across, then down.
+Alternatives: Hooking any ledge or rooftop.
+Consequences: Level designers decide every route the hook opens. Settings are `grapple` in `gadgets.json`.
+
+## D-057: Laser gates and alarm sensors raise the building alarm
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD names both but not what happens when one trips.
+Decision: The user chose the camera's rules: nearby guards are called, it counts as being detected, and 60 s of alarm starts a lockdown. A beam trips on any touch. A sensor trips on someone moving faster than `tripSpeed` (2.2 m/s) or landing inside it, so crouching (1.8) and carrying a body (2.1) pass and walking (3.5) does not.
+Alternatives: A local noise that only draws the nearest guard.
+Consequences: A careless step through a gate is expensive. Guards do not trip either trap.
+
+## D-058: What smoke and the jammer do
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD gives sizes and times: smoke 4 m for 8 s, jammer 10 m for 15 s, disabling cameras and sensors.
+Decision: A smoke bomb bursts where it lands. A line of sight through more than 0.8 m of smoke is blocked, for guards and cameras, and lamp light is blocked the same way, so smoke also darkens. The jammer works from where the player stands when using it and stays there. It stops cameras, sensors, and any laser gate with a part in reach.
+Alternatives: A jammer that follows the player; lasers that ignore it.
+Consequences: One jammer can open a laser gate without the security terminal.
+
+## D-059: Campaign file, unlocking and free gadgets
+Date: 2026-12-28
+Status: Accepted
+Context: There is more than one mission, and the shop is M13.
+Decision: `data/campaign.json` lists the missions in order and the gadgets each hands out. A mission opens once the one before is completed. Its gadgets are then free to pack. The loadout still takes four, and each gadget has its own cooldown.
+Alternatives: All missions open from the start; waiting for the shop.
+Consequences: New Game locks the later missions again. The hook stays available from Mission 1 (D-046), earlier than the GDD table says.
+
+## D-060: M11 is built in two parts, and up to 16 flashlights
+Date: 2026-12-28
+Status: Accepted
+Context: M11 is two levels, and Mission 1 was only judged once it was played.
+Decision: The user plays Harbor Vault, with all the new gadgets and traps, before Glass Museum is built. The flashlight limit rises from 8 to 16 (48 lights in the shader), for the 10 guards of Glass Museum and reinforcements.
+Alternatives: Building both levels before any playtest.
+Consequences: M11 is not accepted until both levels exist and pass.

@@ -12,8 +12,9 @@ Screenshots of the game as built in M10 (1280 x 720), for the screens that had n
 | File | Screen |
 |---|---|
 | `menu.png` | Main menu |
+| `missions.png` | Job list (M11) |
 | `briefing_built.png` | Mission briefing |
-| `loadout.png` | Loadout |
+| `loadout.png` | Loadout, with the seven gadgets of M11 |
 | `pause.png` | Pause |
 | `failed.png` | Mission failed |
 | `debrief.png` | Debrief (the times and totals are placeholders) |
