@@ -9,7 +9,11 @@ struct GLFWwindow;
 
 namespace ns::platform {
 
-enum class Key { Escape, F1, F9, R, LeftControl, RightControl, Count };
+enum class Key {
+    Escape, F1, F9, R, LeftControl, RightControl,
+    W, A, S, D, C, Space, LeftShift,
+    Count
+};
 
 struct WindowDesc {
     int width = 0;
@@ -17,6 +21,11 @@ struct WindowDesc {
     std::string title;
     bool vsync = true;
     bool debugContext = false;
+};
+
+struct MouseDelta {
+    float x = 0.0f; // to the right
+    float y = 0.0f; // downwards
 };
 
 struct Size {
@@ -47,6 +56,16 @@ public:
     bool wasPressed(Key key) const { return pressed_[static_cast<std::size_t>(key)]; }
     bool isDown(Key key) const { return down_[static_cast<std::size_t>(key)]; }
 
+    // Hides the cursor and keeps it in the window, for mouse look.
+    void setCursorCaptured(bool captured);
+    bool cursorCaptured() const { return captured_; }
+
+    // Mouse movement during the last pollEvents while the cursor was captured.
+    MouseDelta mouseDelta() const { return mouseDelta_; }
+
+    // True if the left button went down during the last pollEvents or waitEvents.
+    bool wasClicked() const { return clicked_; }
+
     Size framebufferSize() const;
     double time() const;
     GLFWwindow* handle() const { return window_.get(); }
@@ -68,11 +87,21 @@ private:
     };
 
     static void onKey(GLFWwindow* window, int key, int scancode, int action, int mods);
+    static void onMouseMove(GLFWwindow* window, double x, double y);
+    static void onMouseButton(GLFWwindow* window, int button, int action, int mods);
+
+    void clearFrameInput();
 
     Library library_; // declared first so it is destroyed after the window
     std::unique_ptr<GLFWwindow, WindowDeleter> window_;
     std::array<bool, keyCount> pressed_{};
     std::array<bool, keyCount> down_{};
+    MouseDelta mouseDelta_{};
+    double lastMouseX_ = 0.0;
+    double lastMouseY_ = 0.0;
+    bool hasLastMouse_ = false;
+    bool captured_ = false;
+    bool clicked_ = false;
 };
 
 } // namespace ns::platform

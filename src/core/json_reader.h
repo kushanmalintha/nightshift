@@ -4,6 +4,7 @@
 
 #include <array>
 #include <filesystem>
+#include <initializer_list>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -30,7 +31,12 @@ public:
     JsonObject(const nlohmann::json& value, std::string file, std::string path,
                std::vector<std::string>& warnings);
 
+    bool has(std::string_view key) const { return value_.contains(key); }
+    // Accepts fields that are part of the format but not read yet, so finish() stays quiet.
+    void ignore(std::initializer_list<std::string_view> keys);
+
     JsonObject object(std::string_view key);
+    std::vector<JsonObject> objects(std::string_view key); // an array of objects
     double number(std::string_view key, double min, double max);
     int integer(std::string_view key, int min, int max);
     bool boolean(std::string_view key);

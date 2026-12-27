@@ -2,25 +2,61 @@
 
 #include <doctest/doctest.h>
 
-using ns::render::makePanelTexture;
+#include <cmath>
+#include <initializer_list>
 
-TEST_CASE("panel texture is opaque, sized and repeatable for a seed") {
-    const auto a = makePanelTexture(64, 5);
+using ns::render::Image;
+using ns::render::makeMaterialTexture;
+using ns::world::Material;
 
-    CHECK(a.width == 64);
-    CHECK(a.height == 64);
-    REQUIRE(a.rgba.size() == 64 * 64 * 4);
-    for (std::size_t i = 3; i < a.rgba.size(); i += 4) {
-        REQUIRE(a.rgba[i] == 255);
+namespace {
+
+// Mean difference in the red channel between two columns, or between two rows.
+float edgeDifference(const Image& image, int first, int second, bool columns) {
+    float sum = 0.0f;
+    for (int i = 0; i < image.width; ++i) {
+        const int a = columns ? i * image.width + first : first * image.width + i;
+        const int b = columns ? i * image.width + second : second * image.width + i;
+        sum += std::abs(static_cast<float>(image.rgba[static_cast<std::size_t>(a) * 4]) -
+                        static_cast<float>(image.rgba[static_cast<std::size_t>(b) * 4]));
     }
-    CHECK(a.rgba == makePanelTexture(64, 5).rgba);
-    CHECK(a.rgba != makePanelTexture(64, 6).rgba);
+    return sum / static_cast<float>(image.width);
 }
 
-TEST_CASE("panel texture has a darker seam than its middle") {
-    const auto image = makePanelTexture(64, 5);
-    const auto red = [&](int x, int y) { return image.rgba[static_cast<std::size_t>(y * 64 + x) * 4]; };
+} // namespace
 
-    CHECK(red(0, 32) < red(32, 32));
-    CHECK(red(32, 63) < red(32, 32));
+TEST_CASE("material textures are opaque, sized and repeatable for a seed") {
+    for (const auto material : {Material::Concrete, Material::Carpet, Material::Metal,
+                                Material::Glass}) {
+        const Image image = makeMaterialTexture(material, 64, 5);
+
+        CHECK(image.width == 64);
+        CHECK(image.height == 64);
+        REQUIRE(image.rgba.size() == 64 * 64 * 4);
+        for (std::size_t i = 3; i < image.rgba.size(); i += 4) {
+            REQUIRE(image.rgba[i] == 255);
+        }
+        CHECK(image.rgba == makeMaterialTexture(material, 64, 5).rgba);
+        CHECK(image.rgba != makeMaterialTexture(material, 64, 6).rgba);
+    }
+}
+
+TEST_CASE("materials look different from each other") {
+    const auto concrete = makeMaterialTexture(Material::Concrete, 64, 5).rgba;
+    const auto carpet = makeMaterialTexture(Material::Carpet, 64, 5).rgba;
+    const auto metal = makeMaterialTexture(Material::Metal, 64, 5).rgba;
+
+    CHECK(concrete != carpet);
+    CHECK(carpet != metal);
+    CHECK(concrete != metal);
+}
+
+TEST_CASE("textures without seams tile: the wrap edge is no rougher than the inside") {
+    for (const auto material : {Material::Concrete, Material::Carpet}) {
+        const Image image = makeMaterialTexture(material, 256, 5);
+        for (const bool columns : {true, false}) {
+            const float inside = edgeDifference(image, 100, 101, columns);
+            CHECK(edgeDifference(image, 255, 0, columns) < inside * 1.6f + 1.0f);
+        }
+    }
 }

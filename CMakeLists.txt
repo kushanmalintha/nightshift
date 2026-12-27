@@ -50,7 +50,7 @@ nightshift_add_module(platform
         src/platform/window.cpp
     PRIVATE_DEPENDS glfw
 )
-nightshift_add_module(world SOURCES src/world/module.cpp DEPENDS nightshift_core)
+nightshift_add_module(world SOURCES src/world/level.cpp DEPENDS nightshift_core glm::glm)
 nightshift_add_module(audio SOURCES src/audio/module.cpp DEPENDS nightshift_core)
 nightshift_add_module(render
     SOURCES
@@ -67,7 +67,7 @@ nightshift_add_module(ai SOURCES src/ai/module.cpp DEPENDS nightshift_core night
 nightshift_add_module(game
     SOURCES
         src/game/app_config.cpp
-        src/game/spinner.cpp
+        src/game/free_camera.cpp
     DEPENDS
         nightshift_core
         nightshift_platform

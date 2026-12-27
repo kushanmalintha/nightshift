@@ -81,3 +81,21 @@ TEST_CASE("loading a missing or broken json file throws with the file name") {
     CHECK(contains(errorOf([&] { (void)ns::core::loadJsonFile(dir.path() / "bad.json"); }),
                    "bad.json: "));
 }
+
+TEST_CASE("json reads arrays of objects and names the element in errors") {
+    const auto json = nlohmann::json::parse(R"({"list": [{"n": 1}, {"n": "x"}], "later": []})");
+    std::vector<std::string> warnings;
+    JsonObject root(json, "test.json", "", warnings);
+
+    auto list = root.objects("list");
+    REQUIRE(list.size() == 2);
+    CHECK(list[0].number("n", 0, 10) == 1.0);
+    CHECK(errorOf([&] { list[1].number("n", 0, 10); }) ==
+          "test.json: list[1].n: expected a number");
+
+    CHECK(root.has("later"));
+    CHECK_FALSE(root.has("gone"));
+    root.ignore({"later"});
+    root.finish();
+    CHECK(warnings.empty());
+}

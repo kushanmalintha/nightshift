@@ -10,15 +10,17 @@ add_executable(nightshift_tests
     test_core_png.cpp
     test_core_rng.cpp
     test_game_app_config.cpp
-    test_game_spinner.cpp
+    test_game_free_camera.cpp
     test_platform_files.cpp
     test_render_mesh.cpp
     test_render_texture.cpp
+    test_world_level.cpp
 )
 target_link_libraries(nightshift_tests PRIVATE
     nightshift_options
     nightshift_core
     nightshift_platform
+    nightshift_world
     nightshift_render
     nightshift_game
     doctest::doctest

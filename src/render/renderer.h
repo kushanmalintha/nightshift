@@ -2,10 +2,12 @@
 
 #include "render/gl_handle.h"
 #include "render/shader.h"
+#include "world/level.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -13,45 +15,57 @@
 
 namespace ns::render {
 
-struct PointLight {
-    glm::vec3 position;
-    glm::vec3 color;
-    float intensity = 1.0f;
-};
+// How many lights the shader can use at once (no shadows yet, see docs/DECISIONS.md D-018).
+inline constexpr std::size_t maxLights = 16;
 
-// Everything needed to draw one frame of the M1 test scene. Colours are linear.
-struct SceneView {
-    glm::mat4 view;
-    glm::mat4 projection;
-    glm::vec3 cameraPosition;
-    glm::mat4 cubeModel;
-    PointLight light;
-    float ambient = 0.0f;
+struct RenderSettings {
+    glm::vec3 background{};
     float specular = 0.0f;
     float shininess = 1.0f;
-    glm::vec3 background;
+    std::uint64_t textureSeed = 0;
+    std::array<float, world::materialCount> metresPerTile{}; // indexed by world::Material
+};
+
+struct CameraView {
+    glm::mat4 view;
+    glm::mat4 projection;
+    glm::vec3 position;
 };
 
 class Renderer {
 public:
     // Throws std::runtime_error if the shaders cannot be built.
-    Renderer(const std::filesystem::path& shaderDirectory, std::uint64_t textureSeed);
+    Renderer(const std::filesystem::path& shaderDirectory, const RenderSettings& settings);
+
+    // Builds the static meshes, one per material, and remembers the lights.
+    void setLevel(const world::Level& level);
 
     // Draws into the back buffer and returns the number of draw calls.
-    int draw(const SceneView& scene, int width, int height);
+    int draw(const CameraView& camera, int width, int height);
 
     [[nodiscard]] bool reloadShaders(std::string& error);
+
+    int lightCount() const { return static_cast<int>(lights_.size()); }
 
     // The back buffer as 8-bit RGB, rows top to bottom. Call before swapping buffers.
     static std::vector<std::uint8_t> readPixelsRgb(int width, int height);
 
 private:
+    struct Batch {
+        VertexArray vertexArray;
+        Buffer vertices;
+        Buffer indices;
+        Texture texture;
+        GLsizei indexCount = 0;
+    };
+
+    void uploadLights() const;
+
+    RenderSettings settings_;
     ShaderProgram litShader_;
-    VertexArray cubeVertexArray_;
-    Buffer cubeVertices_;
-    Buffer cubeIndices_;
-    Texture panelTexture_;
-    GLsizei cubeIndexCount_ = 0;
+    std::array<Batch, world::materialCount> batches_;
+    std::vector<world::Light> lights_;
+    float ambient_ = 0.0f;
 };
 
 } // namespace ns::render

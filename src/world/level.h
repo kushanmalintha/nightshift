@@ -1,0 +1,58 @@
+#pragma once
+
+#include <glm/vec3.hpp>
+#include <nlohmann/json.hpp>
+
+#include <string>
+#include <vector>
+
+namespace ns::world {
+
+enum class Material { Concrete, Carpet, Metal, Glass, Count };
+
+inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::Count);
+
+// An axis-aligned box; position is its centre.
+struct Box {
+    std::string id;
+    glm::vec3 center{};
+    glm::vec3 size{};
+    Material material = Material::Concrete;
+};
+
+enum class LightType { Point, Spot };
+
+struct Light {
+    std::string id;
+    LightType type = LightType::Point;
+    glm::vec3 position{};
+    glm::vec3 direction{0.0f, -1.0f, 0.0f}; // spot lights only, unit length
+    glm::vec3 color{1.0f};                  // linear
+    float intensity = 1.0f;
+    float range = 1.0f;
+    float coneDegrees = 360.0f; // spot lights only, full angle
+};
+
+struct EntryPoint {
+    std::string id;
+    std::string name;
+    glm::vec3 position{}; // on the floor
+    float facingDegrees = 0.0f;
+};
+
+// The parts of a mission file that are used so far (docs/DATA_FORMATS.md section 7).
+struct Level {
+    std::string id;
+    std::string name;
+    float ambientLight = 0.0f;
+    std::vector<Box> boxes;
+    std::vector<Light> lights;
+    std::vector<EntryPoint> entryPoints; // at least one
+};
+
+// Throws core::ConfigError for data that cannot be used. Appends warnings for anything
+// ignored or clamped. fileName is only used in messages.
+Level parseLevel(const nlohmann::json& json, const std::string& fileName,
+                 std::vector<std::string>& warnings);
+
+} // namespace ns::world

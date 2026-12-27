@@ -24,21 +24,33 @@ platform::WindowDesc windowDesc(const game::WindowConfig& config) {
     return {config.width, config.height, config.title, config.vsync, debugBuild};
 }
 
+game::FreeCamera cameraAtEntry(const game::CameraSettings& settings,
+                               const world::EntryPoint& entry) {
+    return {settings, entry.position + glm::vec3(0, settings.eyeHeight, 0), entry.facingDegrees};
+}
+
 } // namespace
 
-App::App(core::Logger& log, const game::AppConfig& config, const std::filesystem::path& root)
+App::App(core::Logger& log, const game::AppConfig& config, const world::Level& level,
+         const std::filesystem::path& root)
     : log_(log),
       config_(config),
       root_(root),
       window_(windowDesc(config.window)),
-      spinner_(config.testScene.spinDegreesPerSecond) {
+      camera_(cameraAtEntry(config.camera, level.entryPoints.front())) {
     render::loadGl(&platform::Window::getGlProcAddress);
     log_.info("Graphics: {}", render::describeGl());
 
     if (debugBuild) {
         glDebug_.emplace(log_);
     }
-    renderer_.emplace(root_ / "shaders", config_.testScene.textureSeed);
+    renderer_.emplace(root_ / "shaders", config_.render);
+    renderer_->setLevel(level);
+    log_.info("Level \"{}\": {} boxes, {} lights", level.name, level.boxes.size(),
+              level.lights.size());
+    if (level.lights.size() > render::maxLights) {
+        log_.warn("Only the first {} lights are used", render::maxLights);
+    }
     if (debugBuild) {
         overlay_.emplace(window_.handle());
     }
@@ -47,7 +59,8 @@ App::App(core::Logger& log, const game::AppConfig& config, const std::filesystem
 int App::run(const RunOptions& options) {
     core::FixedTimestep timestep;
     ui::FrameStats stats;
-    stats.lightCount = 1;
+    stats.lightCount = renderer_->lightCount();
+    window_.setCursorCaptured(options.captureMouse && !options.maxFrames);
 
     const double start = window_.time();
     double previousTime = start;
@@ -57,7 +70,7 @@ int App::run(const RunOptions& options) {
 
     while (!window_.shouldClose()) {
         window_.pollEvents();
-        handleKeys();
+        handleInput();
 
         const platform::Size size = window_.framebufferSize();
         if (size.width == 0 || size.height == 0) { // minimised
@@ -71,8 +84,9 @@ int App::run(const RunOptions& options) {
         previousTime = now;
 
         const auto updateStart = std::chrono::steady_clock::now();
+        const game::MoveInput movement = readMovement();
         for (int i = 0; i < ticks; ++i) {
-            spinner_.update(static_cast<float>(timestep.step()));
+            camera_.update(movement, static_cast<float>(timestep.step()));
         }
         if (ticks > 0) {
             const std::chrono::duration<double, std::milli> elapsed =
@@ -81,8 +95,14 @@ int App::run(const RunOptions& options) {
         }
 
         const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-        stats.drawCalls = renderer_->draw(
-            buildScene(static_cast<float>(timestep.alpha()), aspect), size.width, size.height);
+        const auto alpha = static_cast<float>(timestep.alpha());
+        stats.drawCalls = renderer_->draw(buildView(alpha, aspect), size.width, size.height);
+        const glm::vec3 position = camera_.position(alpha);
+        stats.position[0] = position.x;
+        stats.position[1] = position.y;
+        stats.position[2] = position.z;
+        stats.yawDegrees = camera_.yawDegrees();
+        stats.pitchDegrees = camera_.pitchDegrees();
         if (overlay_ && showOverlay_) {
             overlay_->draw(stats);
         }
@@ -123,6 +143,9 @@ int App::run(const RunOptions& options) {
         log_.info("Drew {} frames in {:.2f} s ({:.1f} fps)", totalFrames, seconds,
                   totalFrames / seconds);
     }
+    const glm::vec3 end = camera_.position(1.0f);
+    log_.info("Camera at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, pitch {:.0f}", end.x, end.y, end.z,
+              camera_.yawDegrees(), camera_.pitchDegrees());
     const int glErrors = glDebug_ ? glDebug_->errorCount() : 0;
     if (glDebug_) {
         log_.info("OpenGL errors: {}", glErrors);
@@ -130,12 +153,24 @@ int App::run(const RunOptions& options) {
     return glErrors == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
-void App::handleKeys() {
+void App::handleInput() {
     using platform::Key;
 
+    // Esc frees the mouse first and quits when it is already free.
     if (window_.wasPressed(Key::Escape)) {
-        window_.requestClose();
+        if (window_.cursorCaptured()) {
+            window_.setCursorCaptured(false);
+        } else {
+            window_.requestClose();
+        }
     }
+    const bool overPanel = overlay_ && showOverlay_ && overlay_->wantsMouse();
+    if (window_.wasClicked() && !window_.cursorCaptured() && !overPanel) {
+        window_.setCursorCaptured(true);
+    }
+    const platform::MouseDelta mouse = window_.mouseDelta();
+    camera_.look(mouse.x, mouse.y);
+
     if (window_.wasPressed(Key::F9)) {
         screenshotRequested_ = true;
     }
@@ -156,21 +191,21 @@ void App::handleKeys() {
     }
 }
 
-render::SceneView App::buildScene(float alpha, float aspect) const {
-    const game::TestSceneConfig& scene = config_.testScene;
+game::MoveInput App::readMovement() const {
+    using platform::Key;
+    const auto axis = [this](Key positive, Key negative) {
+        return (window_.isDown(positive) ? 1.0f : 0.0f) - (window_.isDown(negative) ? 1.0f : 0.0f);
+    };
+    return {axis(Key::W, Key::S), axis(Key::D, Key::A), axis(Key::Space, Key::C),
+            window_.isDown(Key::LeftShift)};
+}
 
-    render::SceneView view{};
-    view.view = glm::lookAt(scene.cameraPosition, scene.cameraTarget, glm::vec3(0, 1, 0));
-    view.projection = glm::perspective(glm::radians(scene.fovDegrees), aspect, 0.1f, 100.0f);
-    view.cameraPosition = scene.cameraPosition;
-    view.cubeModel = glm::rotate(glm::mat4(1.0f), glm::radians(spinner_.angleDegrees(alpha)),
-                                 glm::vec3(0, 1, 0));
-    view.light = {scene.lightPosition, scene.lightColor, scene.lightIntensity};
-    view.ambient = scene.ambient;
-    view.specular = scene.specular;
-    view.shininess = scene.shininess;
-    view.background = scene.background;
-    return view;
+render::CameraView App::buildView(float alpha, float aspect) const {
+    constexpr float nearPlane = 0.05f;
+    constexpr float farPlane = 200.0f;
+    return {camera_.viewMatrix(alpha),
+            glm::perspective(glm::radians(config_.camera.fovDegrees), aspect, nearPlane, farPlane),
+            camera_.position(alpha)};
 }
 
 void App::saveScreenshot(const std::filesystem::path& path, platform::Size size) {

@@ -7,10 +7,6 @@
 namespace ns::game {
 namespace {
 
-glm::vec3 toVec3(const std::array<float, 3>& v) {
-    return {v[0], v[1], v[2]};
-}
-
 float readFloat(core::JsonObject& object, const char* key, double min, double max) {
     return static_cast<float>(object.number(key, min, max));
 }
@@ -20,12 +16,13 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+    if (const int version = root.integer("version", 0, 1000000); version != 2) {
         throw core::ConfigError(
-            std::format("{}: version: expected 1, found {}", fileName, version));
+            std::format("{}: version: expected 2, found {}", fileName, version));
     }
 
     AppConfig config;
+    config.level = root.string("level");
 
     auto window = root.object("window");
     config.window.width = window.integer("width", 320, 7680);
@@ -34,34 +31,32 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
     config.window.vsync = window.boolean("vsync");
     window.finish();
 
-    auto scene = root.object("testScene");
-    TestSceneConfig& out = config.testScene;
-    out.background = toVec3(scene.vec3("background", 0.0, 1.0));
-    out.textureSeed = static_cast<std::uint64_t>(scene.integer("textureSeed", 0, 1000000000));
-
-    auto camera = scene.object("camera");
-    out.cameraPosition = toVec3(camera.vec3("position", -1000.0, 1000.0));
-    out.cameraTarget = toVec3(camera.vec3("target", -1000.0, 1000.0));
-    out.fovDegrees = readFloat(camera, "fovDegrees", 10.0, 150.0);
+    auto camera = root.object("camera");
+    config.camera.fovDegrees = readFloat(camera, "fovDegrees", 10.0, 150.0);
+    config.camera.eyeHeight = readFloat(camera, "eyeHeight", 0.1, 10.0);
+    config.camera.mouseDegreesPerCount = readFloat(camera, "mouseDegreesPerCount", 0.001, 5.0);
+    config.camera.invertY = camera.boolean("invertY");
+    config.camera.pitchLimitDegrees = readFloat(camera, "pitchLimitDegrees", 0.0, 89.9);
+    config.camera.flySpeed = readFloat(camera, "flySpeed", 0.1, 100.0);
+    config.camera.flyFastMultiplier = readFloat(camera, "flyFastMultiplier", 1.0, 20.0);
     camera.finish();
 
-    auto cube = scene.object("cube");
-    out.spinDegreesPerSecond = readFloat(cube, "spinDegreesPerSecond", -720.0, 720.0);
-    cube.finish();
+    auto renderer = root.object("render");
+    const auto background = renderer.vec3("background", 0.0, 1.0);
+    config.render.background = {background[0], background[1], background[2]};
+    config.render.specular = readFloat(renderer, "specular", 0.0, 1.0);
+    config.render.shininess = readFloat(renderer, "shininess", 1.0, 1000.0);
+    config.render.textureSeed =
+        static_cast<std::uint64_t>(renderer.integer("textureSeed", 0, 1000000000));
 
-    auto light = scene.object("light");
-    out.lightPosition = toVec3(light.vec3("position", -1000.0, 1000.0));
-    out.lightColor = toVec3(light.vec3("color", 0.0, 1.0));
-    out.lightIntensity = readFloat(light, "intensity", 0.0, 100.0);
-    out.ambient = readFloat(light, "ambient", 0.0, 1.0);
-    light.finish();
+    auto tiles = renderer.object("metresPerTile");
+    const char* names[world::materialCount] = {"concrete", "carpet", "metal", "glass"};
+    for (std::size_t i = 0; i < world::materialCount; ++i) {
+        config.render.metresPerTile[i] = readFloat(tiles, names[i], 0.1, 100.0);
+    }
+    tiles.finish();
+    renderer.finish();
 
-    auto material = scene.object("material");
-    out.specular = readFloat(material, "specular", 0.0, 1.0);
-    out.shininess = readFloat(material, "shininess", 1.0, 1000.0);
-    material.finish();
-
-    scene.finish();
     root.finish();
     return config;
 }

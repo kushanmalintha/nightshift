@@ -27,6 +27,25 @@ JsonObject::JsonObject(const nlohmann::json& value, std::string file, std::strin
     }
 }
 
+void JsonObject::ignore(std::initializer_list<std::string_view> keys) {
+    for (const std::string_view key : keys) {
+        used_.emplace(key);
+    }
+}
+
+std::vector<JsonObject> JsonObject::objects(std::string_view key) {
+    const auto& value = require(key);
+    if (!value.is_array()) {
+        fail(fieldName(key), "expected an array");
+    }
+    std::vector<JsonObject> result;
+    result.reserve(value.size());
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        result.emplace_back(value[i], file_, std::format("{}[{}]", fieldName(key), i), warnings_);
+    }
+    return result;
+}
+
 JsonObject JsonObject::object(std::string_view key) {
     return {require(key), file_, fieldName(key), warnings_};
 }

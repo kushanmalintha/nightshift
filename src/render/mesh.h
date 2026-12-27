@@ -20,7 +20,9 @@ struct MeshData {
     std::vector<std::uint32_t> indices;
 };
 
-// A cube centred on the origin with flat-shaded faces.
-MeshData makeCube(float size);
+// Adds a flat-shaded axis-aligned box. Texture coordinates come from world positions, so a
+// texture repeats every metresPerTile metres and lines up across neighbouring boxes.
+void appendBox(MeshData& mesh, const glm::vec3& center, const glm::vec3& size,
+               float metresPerTile);
 
 } // namespace ns::render

@@ -23,19 +23,21 @@ TEST_CASE("the shipped data/app.json loads without warnings") {
     CHECK(warnings.empty());
     CHECK(config.window.width > 0);
     CHECK_FALSE(config.window.title.empty());
+    CHECK(std::filesystem::exists(std::filesystem::path(NIGHTSHIFT_SOURCE_DIR) / "data" /
+                                  config.level));
 }
 
 TEST_CASE("app config rejects a missing field and an unknown version") {
     std::vector<std::string> warnings;
 
     auto missing = shippedConfig();
-    missing["testScene"]["light"].erase("color");
+    missing["render"]["metresPerTile"].erase("metal");
     CHECK_THROWS_WITH_AS(ns::game::parseAppConfig(missing, "app.json", warnings),
-                         "app.json: testScene.light.color: missing required field",
+                         "app.json: render.metresPerTile.metal: missing required field",
                          ns::core::ConfigError);
 
     auto future = shippedConfig();
-    future["version"] = 2;
+    future["version"] = 3;
     CHECK_THROWS_WITH_AS(ns::game::parseAppConfig(future, "app.json", warnings),
-                         "app.json: version: expected 1, found 2", ns::core::ConfigError);
+                         "app.json: version: expected 2, found 3", ns::core::ConfigError);
 }

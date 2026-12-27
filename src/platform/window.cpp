@@ -48,6 +48,8 @@ Window::Window(const WindowDesc& desc) {
     glfwSwapInterval(desc.vsync ? 1 : 0);
     glfwSetWindowUserPointer(window_.get(), this);
     glfwSetKeyCallback(window_.get(), &Window::onKey);
+    glfwSetCursorPosCallback(window_.get(), &Window::onMouseMove);
+    glfwSetMouseButtonCallback(window_.get(), &Window::onMouseButton);
 }
 
 Window::~Window() = default;
@@ -61,13 +63,29 @@ void Window::requestClose() {
 }
 
 void Window::pollEvents() {
-    pressed_.fill(false);
+    clearFrameInput();
     glfwPollEvents();
 }
 
 void Window::waitEvents() {
-    pressed_.fill(false);
+    clearFrameInput();
     glfwWaitEvents();
+}
+
+void Window::clearFrameInput() {
+    pressed_.fill(false);
+    mouseDelta_ = {};
+    clicked_ = false;
+}
+
+void Window::setCursorCaptured(bool captured) {
+    captured_ = captured;
+    hasLastMouse_ = false; // the cursor position jumps when the mode changes
+    glfwSetInputMode(window_.get(), GLFW_CURSOR,
+                     captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    if (glfwRawMouseMotionSupported() == GLFW_TRUE) {
+        glfwSetInputMode(window_.get(), GLFW_RAW_MOUSE_MOTION, captured ? GLFW_TRUE : GLFW_FALSE);
+    }
 }
 
 void Window::swapBuffers() {
@@ -90,8 +108,10 @@ void* Window::getGlProcAddress(const char* name) {
 
 void Window::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, int /*mods*/) {
     static constexpr std::array<int, keyCount> glfwKeys{
-        GLFW_KEY_ESCAPE, GLFW_KEY_F1,           GLFW_KEY_F9,
-        GLFW_KEY_R,      GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL};
+        GLFW_KEY_ESCAPE,       GLFW_KEY_F1,            GLFW_KEY_F9,    GLFW_KEY_R,
+        GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL, GLFW_KEY_W,     GLFW_KEY_A,
+        GLFW_KEY_S,            GLFW_KEY_D,             GLFW_KEY_C,     GLFW_KEY_SPACE,
+        GLFW_KEY_LEFT_SHIFT};
 
     auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
     for (std::size_t i = 0; i < keyCount; ++i) {
@@ -104,6 +124,23 @@ void Window::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, in
         } else if (action == GLFW_RELEASE) {
             self->down_[i] = false;
         }
+    }
+}
+
+void Window::onMouseMove(GLFWwindow* window, double x, double y) {
+    auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
+    if (self->captured_ && self->hasLastMouse_) {
+        self->mouseDelta_.x += static_cast<float>(x - self->lastMouseX_);
+        self->mouseDelta_.y += static_cast<float>(y - self->lastMouseY_);
+    }
+    self->lastMouseX_ = x;
+    self->lastMouseY_ = y;
+    self->hasLastMouse_ = true;
+}
+
+void Window::onMouseButton(GLFWwindow* window, int button, int action, int /*mods*/) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+        static_cast<Window*>(glfwGetWindowUserPointer(window))->clicked_ = true;
     }
 }
 

@@ -134,3 +134,26 @@ Status: Accepted
 Context: Tuning values may not be hard-coded, and the settings file (DATA_FORMATS section 9) comes later.
 Decision: `data/app.json` holds the window settings and the test scene.
 Consequences: The window settings move to the user's `settings.json` when settings are built (M13). The test scene goes away when levels load (M2).
+
+## D-017: Mouse look every frame, movement on the fixed tick
+Date: 2026-12-27
+Status: Accepted
+Context: Logic runs at 60 Hz but the display may refresh faster.
+Decision: Mouse movement turns the camera as soon as it is read, once per frame. Position changes on the 60 Hz tick and is interpolated for drawing.
+Consequences: Looking has no added delay. Game logic that depends on the view direction reads it at tick time.
+
+## D-018: Unshadowed lighting until M4
+Date: 2026-12-27
+Status: Accepted
+Context: The greybox needs light before shadow maps exist.
+Decision: One forward pass over up to 16 point and spot lights, without shadows. A light fades to zero at its `range`.
+Alternatives: Build shadow maps now (that is M4).
+Consequences: Light passes through walls. M4 replaces this pass. M5 must compute visibility with the same falloff the shader uses (D-009).
+
+## D-019: The camera starts at the first entry point
+Date: 2026-12-27
+Status: Accepted
+Context: The level format had no start position.
+Decision: The camera starts at the first item of `entryPoints`, `eyeHeight` above it. Entry points gain an optional `facingDegrees`.
+Consequences: Every level needs at least one entry point. Choosing an entry point arrives with the briefing screen (M10).
+

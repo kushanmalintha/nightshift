@@ -2,31 +2,50 @@
 
 #include <doctest/doctest.h>
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
-TEST_CASE("cube has four vertices and two triangles per face") {
-    const auto cube = ns::render::makeCube(2.0f);
+using ns::render::MeshData;
 
-    CHECK(cube.vertices.size() == 24);
-    CHECK(cube.indices.size() == 36);
-    for (const auto& v : cube.vertices) {
-        CHECK(glm::abs(v.position.x) == doctest::Approx(1.0f));
-        CHECK(glm::abs(v.position.y) == doctest::Approx(1.0f));
-        CHECK(glm::abs(v.position.z) == doctest::Approx(1.0f));
+TEST_CASE("a box has four vertices and two triangles per face, at its size and place") {
+    MeshData mesh;
+    ns::render::appendBox(mesh, {10, 2, -3}, {4, 2, 6}, 1.0f);
+
+    REQUIRE(mesh.vertices.size() == 24);
+    CHECK(mesh.indices.size() == 36);
+    for (const auto& v : mesh.vertices) {
+        const glm::vec3 offset = glm::abs(v.position - glm::vec3(10, 2, -3));
+        CHECK(offset.x == doctest::Approx(2.0f));
+        CHECK(offset.y == doctest::Approx(1.0f));
+        CHECK(offset.z == doctest::Approx(3.0f));
     }
 }
 
-TEST_CASE("cube triangles wind counter-clockwise around their outward normal") {
-    const auto cube = ns::render::makeCube(1.0f);
+TEST_CASE("box triangles wind counter-clockwise around their outward normal") {
+    MeshData mesh;
+    const glm::vec3 center{1, 2, 3};
+    ns::render::appendBox(mesh, center, {1, 2, 3}, 1.0f);
+    ns::render::appendBox(mesh, center, {1, 1, 1}, 1.0f); // indices must offset
 
-    for (std::size_t i = 0; i < cube.indices.size(); i += 3) {
-        const auto& a = cube.vertices.at(cube.indices[i]);
-        const auto& b = cube.vertices.at(cube.indices[i + 1]);
-        const auto& c = cube.vertices.at(cube.indices[i + 2]);
+    CHECK(mesh.indices.size() == 72);
+    for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const auto& a = mesh.vertices.at(mesh.indices[i]);
+        const auto& b = mesh.vertices.at(mesh.indices[i + 1]);
+        const auto& c = mesh.vertices.at(mesh.indices[i + 2]);
         const glm::vec3 faceNormal =
             glm::normalize(glm::cross(b.position - a.position, c.position - a.position));
 
         CHECK(glm::dot(faceNormal, a.normal) == doctest::Approx(1.0f));
-        CHECK(glm::dot(a.position, a.normal) > 0.0f);
+        CHECK(glm::dot(a.position - center, a.normal) > 0.0f);
     }
+}
+
+TEST_CASE("texture coordinates repeat every metresPerTile metres") {
+    MeshData mesh;
+    ns::render::appendBox(mesh, {0, 0, 0}, {8, 2, 4}, 2.0f);
+
+    // The first four vertices are the +X face: 4 m along Z by 2 m up.
+    const glm::vec2 span = glm::abs(mesh.vertices[2].uv - mesh.vertices[0].uv);
+    CHECK(span.x == doctest::Approx(2.0f));
+    CHECK(span.y == doctest::Approx(1.0f));
 }

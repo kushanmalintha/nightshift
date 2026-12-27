@@ -10,6 +10,9 @@ struct FrameStats {
     double updateMs = 0.0;
     int drawCalls = 0;
     int lightCount = 0;
+    float position[3] = {};
+    float yawDegrees = 0.0f;
+    float pitchDegrees = 0.0f;
 };
 
 // The Dear ImGui debug panel. The window and its OpenGL context must outlive this object.
@@ -23,6 +26,9 @@ public:
     DebugOverlay& operator=(const DebugOverlay&) = delete;
 
     void draw(const FrameStats& stats);
+
+    // True while the mouse is over the panel, so a click there should not capture it.
+    bool wantsMouse() const;
 };
 
 } // namespace ns::ui

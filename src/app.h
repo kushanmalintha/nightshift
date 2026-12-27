@@ -2,11 +2,12 @@
 
 #include "core/log.h"
 #include "game/app_config.h"
-#include "game/spinner.h"
+#include "game/free_camera.h"
 #include "platform/window.h"
 #include "render/gl_context.h"
 #include "render/renderer.h"
 #include "ui/debug_overlay.h"
+#include "world/level.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -17,20 +18,24 @@ namespace ns {
 struct RunOptions {
     std::optional<int> maxFrames;                     // exit after this many frames
     std::optional<std::filesystem::path> screenshot;  // saved from the last of those frames
+    std::optional<std::filesystem::path> level;       // replaces the level named in app.json
+    bool captureMouse = true;                         // capture the cursor at startup
 };
 
 // Owns the window and the systems, and runs the main loop.
 class App {
 public:
     // Throws std::runtime_error if the window or renderer cannot be created.
-    App(core::Logger& log, const game::AppConfig& config, const std::filesystem::path& root);
+    App(core::Logger& log, const game::AppConfig& config, const world::Level& level,
+        const std::filesystem::path& root);
 
     // Returns the process exit code.
     int run(const RunOptions& options);
 
 private:
-    void handleKeys();
-    render::SceneView buildScene(float alpha, float aspect) const;
+    void handleInput();
+    game::MoveInput readMovement() const;
+    render::CameraView buildView(float alpha, float aspect) const;
     void saveScreenshot(const std::filesystem::path& path, platform::Size size);
 
     core::Logger& log_;
@@ -44,7 +49,7 @@ private:
     std::optional<render::Renderer> renderer_;
     std::optional<ui::DebugOverlay> overlay_;
 
-    game::Spinner spinner_;
+    game::FreeCamera camera_;
     bool showOverlay_ = true;
     bool screenshotRequested_ = false;
 };

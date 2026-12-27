@@ -18,16 +18,26 @@ namespace {
 
 // --frames <n>          exit after n frames
 // --screenshot <file>   save the last of those frames as a PNG
+// --level <file>        load this level instead of the one in data/app.json
+// --no-capture          leave the mouse free at startup
 ns::RunOptions parseArguments(int argc, char** argv) {
     ns::RunOptions options;
     for (int i = 1; i < argc; ++i) {
         const std::string_view name = argv[i];
-        if ((name != "--frames" && name != "--screenshot") || i + 1 >= argc) {
+        if (name == "--no-capture") {
+            options.captureMouse = false;
+            continue;
+        }
+        if ((name != "--frames" && name != "--screenshot" && name != "--level") || i + 1 >= argc) {
             throw std::runtime_error(std::format("Unknown or incomplete argument: {}", name));
         }
         const std::string_view value = argv[++i];
         if (name == "--screenshot") {
             options.screenshot = value;
+            continue;
+        }
+        if (name == "--level") {
+            options.level = value;
             continue;
         }
         int frames = 0;
@@ -69,11 +79,16 @@ int main(int argc, char** argv) {
         std::vector<std::string> warnings;
         const auto json = ns::core::loadJsonFile(root / "data" / "app.json");
         const auto config = ns::game::parseAppConfig(json, "data/app.json", warnings);
+        const std::filesystem::path levelPath =
+            options.level ? *options.level : root / "data" / config.level;
+        const auto levelJson = ns::core::loadJsonFile(levelPath);
+        const auto level =
+            ns::world::parseLevel(levelJson, levelPath.generic_string(), warnings);
         for (const std::string& warning : warnings) {
             log.warn("{}", warning);
         }
 
-        ns::App app(log, config, root);
+        ns::App app(log, config, level, root);
         const int result = app.run(options);
         log.info("NIGHTSHIFT closing");
         return result;

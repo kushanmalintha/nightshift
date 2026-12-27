@@ -3,8 +3,8 @@
 #include "render/mesh.h"
 #include "render/procedural_texture.h"
 
-#include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/trigonometric.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -32,10 +32,6 @@ Texture uploadTexture(const Image& image) {
     return texture;
 }
 
-GLint uniform(const ShaderProgram& shader, const char* name) {
-    return glGetUniformLocation(shader.id(), name);
-}
-
 void setAttribute(GLuint vertexArray, GLuint index, GLint components, std::size_t offset) {
     glEnableVertexArrayAttrib(vertexArray, index);
     glVertexArrayAttribFormat(vertexArray, index, components, GL_FLOAT, GL_FALSE,
@@ -45,71 +41,126 @@ void setAttribute(GLuint vertexArray, GLuint index, GLint components, std::size_
 
 } // namespace
 
-Renderer::Renderer(const std::filesystem::path& shaderDirectory, std::uint64_t textureSeed)
-    : litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag") {
+Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSettings& settings)
+    : settings_(settings),
+      litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag") {
     std::string error;
     if (!litShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
     }
-
-    const MeshData cube = makeCube(1.0f);
-    cubeIndexCount_ = static_cast<GLsizei>(cube.indices.size());
-
-    GLuint buffers[2] = {};
-    glCreateBuffers(2, buffers);
-    cubeVertices_ = Buffer(buffers[0]);
-    cubeIndices_ = Buffer(buffers[1]);
-    glNamedBufferStorage(buffers[0],
-                         static_cast<GLsizeiptr>(cube.vertices.size() * sizeof(Vertex)),
-                         cube.vertices.data(), 0);
-    glNamedBufferStorage(buffers[1],
-                         static_cast<GLsizeiptr>(cube.indices.size() * sizeof(std::uint32_t)),
-                         cube.indices.data(), 0);
-
-    GLuint vertexArray = 0;
-    glCreateVertexArrays(1, &vertexArray);
-    cubeVertexArray_ = VertexArray(vertexArray);
-    glVertexArrayVertexBuffer(vertexArray, 0, buffers[0], 0, sizeof(Vertex));
-    glVertexArrayElementBuffer(vertexArray, buffers[1]);
-    setAttribute(vertexArray, 0, 3, offsetof(Vertex, position));
-    setAttribute(vertexArray, 1, 3, offsetof(Vertex, normal));
-    setAttribute(vertexArray, 2, 2, offsetof(Vertex, uv));
-
-    panelTexture_ = uploadTexture(makePanelTexture(textureSize, textureSeed));
+    for (std::size_t i = 0; i < batches_.size(); ++i) {
+        batches_[i].texture = uploadTexture(makeMaterialTexture(
+            static_cast<world::Material>(i), textureSize, settings_.textureSeed));
+    }
 }
 
-int Renderer::draw(const SceneView& scene, int width, int height) {
+void Renderer::setLevel(const world::Level& level) {
+    std::array<MeshData, world::materialCount> meshes;
+    for (const world::Box& box : level.boxes) {
+        const auto material = static_cast<std::size_t>(box.material);
+        appendBox(meshes[material], box.center, box.size, settings_.metresPerTile[material]);
+    }
+
+    for (std::size_t i = 0; i < batches_.size(); ++i) {
+        Batch& batch = batches_[i];
+        const MeshData& mesh = meshes[i];
+        batch.indexCount = static_cast<GLsizei>(mesh.indices.size());
+        if (mesh.indices.empty()) {
+            batch.vertexArray = VertexArray();
+            batch.vertices = Buffer();
+            batch.indices = Buffer();
+            continue;
+        }
+
+        GLuint buffers[2] = {};
+        glCreateBuffers(2, buffers);
+        batch.vertices = Buffer(buffers[0]);
+        batch.indices = Buffer(buffers[1]);
+        glNamedBufferStorage(buffers[0],
+                             static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(Vertex)),
+                             mesh.vertices.data(), 0);
+        glNamedBufferStorage(buffers[1],
+                             static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(std::uint32_t)),
+                             mesh.indices.data(), 0);
+
+        GLuint vertexArray = 0;
+        glCreateVertexArrays(1, &vertexArray);
+        batch.vertexArray = VertexArray(vertexArray);
+        glVertexArrayVertexBuffer(vertexArray, 0, buffers[0], 0, sizeof(Vertex));
+        glVertexArrayElementBuffer(vertexArray, buffers[1]);
+        setAttribute(vertexArray, 0, 3, offsetof(Vertex, position));
+        setAttribute(vertexArray, 1, 3, offsetof(Vertex, normal));
+        setAttribute(vertexArray, 2, 2, offsetof(Vertex, uv));
+    }
+
+    lights_ = level.lights;
+    if (lights_.size() > maxLights) {
+        lights_.resize(maxLights);
+    }
+    ambient_ = level.ambientLight;
+}
+
+int Renderer::draw(const CameraView& camera, int width, int height) {
     glViewport(0, 0, width, height);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
-    glClearColor(scene.background.r, scene.background.g, scene.background.b, 1.0f);
+    glClearColor(settings_.background.r, settings_.background.g, settings_.background.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     const GLuint program = litShader_.id();
-    const glm::mat4 viewProjection = scene.projection * scene.view;
-    const glm::mat3 normalMatrix = glm::inverseTranspose(glm::mat3(scene.cubeModel));
-
-    glProgramUniformMatrix4fv(program, uniform(litShader_, "uViewProjection"), 1, GL_FALSE,
+    const glm::mat4 viewProjection = camera.projection * camera.view;
+    const auto location = [program](const char* name) {
+        return glGetUniformLocation(program, name);
+    };
+    glProgramUniformMatrix4fv(program, location("uViewProjection"), 1, GL_FALSE,
                               glm::value_ptr(viewProjection));
-    glProgramUniformMatrix4fv(program, uniform(litShader_, "uModel"), 1, GL_FALSE,
-                              glm::value_ptr(scene.cubeModel));
-    glProgramUniformMatrix3fv(program, uniform(litShader_, "uNormalMatrix"), 1, GL_FALSE,
-                              glm::value_ptr(normalMatrix));
-    glProgramUniform3fv(program, uniform(litShader_, "uCameraPosition"), 1,
-                        glm::value_ptr(scene.cameraPosition));
-    glProgramUniform3fv(program, uniform(litShader_, "uLightPosition"), 1,
-                        glm::value_ptr(scene.light.position));
-    const glm::vec3 lightColor = scene.light.color * scene.light.intensity;
-    glProgramUniform3fv(program, uniform(litShader_, "uLightColor"), 1, glm::value_ptr(lightColor));
-    glProgramUniform1f(program, uniform(litShader_, "uAmbient"), scene.ambient);
-    glProgramUniform1f(program, uniform(litShader_, "uSpecular"), scene.specular);
-    glProgramUniform1f(program, uniform(litShader_, "uShininess"), scene.shininess);
+    glProgramUniform3fv(program, location("uCameraPosition"), 1, glm::value_ptr(camera.position));
+    glProgramUniform1f(program, location("uAmbient"), ambient_);
+    glProgramUniform1f(program, location("uSpecular"), settings_.specular);
+    glProgramUniform1f(program, location("uShininess"), settings_.shininess);
+    uploadLights();
 
     glUseProgram(program);
-    glBindTextureUnit(0, panelTexture_.get());
-    glBindVertexArray(cubeVertexArray_.get());
-    glDrawElements(GL_TRIANGLES, cubeIndexCount_, GL_UNSIGNED_INT, nullptr);
-    return 1;
+    int drawCalls = 0;
+    for (const Batch& batch : batches_) {
+        if (batch.indexCount == 0) {
+            continue;
+        }
+        glBindTextureUnit(0, batch.texture.get());
+        glBindVertexArray(batch.vertexArray.get());
+        glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
+        ++drawCalls;
+    }
+    return drawCalls;
+}
+
+void Renderer::uploadLights() const {
+    const GLuint program = litShader_.id();
+    glProgramUniform1i(program, glGetUniformLocation(program, "uLightCount"), lightCount());
+
+    for (std::size_t i = 0; i < lights_.size(); ++i) {
+        const world::Light& light = lights_[i];
+        const auto location = [program, i](const char* field) {
+            return glGetUniformLocation(program, std::format("uLights[{}].{}", i, field).c_str());
+        };
+
+        // Point lights get cone limits that every direction passes.
+        float cosOuter = -3.0f;
+        float cosInner = -2.0f;
+        if (light.type == world::LightType::Spot) {
+            const float half = glm::radians(light.coneDegrees) * 0.5f;
+            cosOuter = glm::cos(half);
+            cosInner = glm::cos(half * 0.8f); // the outer fifth of the cone fades out
+        }
+
+        const glm::vec3 color = light.color * light.intensity;
+        glProgramUniform3fv(program, location("position"), 1, glm::value_ptr(light.position));
+        glProgramUniform3fv(program, location("direction"), 1, glm::value_ptr(light.direction));
+        glProgramUniform3fv(program, location("color"), 1, glm::value_ptr(color));
+        glProgramUniform1f(program, location("range"), light.range);
+        glProgramUniform1f(program, location("cosOuter"), cosOuter);
+        glProgramUniform1f(program, location("cosInner"), cosInner);
+    }
 }
 
 bool Renderer::reloadShaders(std::string& error) {

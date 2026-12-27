@@ -1,9 +1,10 @@
 #pragma once
 
-#include <glm/vec3.hpp>
+#include "game/free_camera.h"
+#include "render/renderer.h"
+
 #include <nlohmann/json.hpp>
 
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -16,26 +17,12 @@ struct WindowConfig {
     bool vsync = true;
 };
 
-// The M1 spinning-cube scene. Colours are linear.
-struct TestSceneConfig {
-    glm::vec3 cameraPosition{};
-    glm::vec3 cameraTarget{};
-    float fovDegrees = 0.0f;
-    glm::vec3 background{};
-    float spinDegreesPerSecond = 0.0f;
-    glm::vec3 lightPosition{};
-    glm::vec3 lightColor{};
-    float lightIntensity = 0.0f;
-    float ambient = 0.0f;
-    float specular = 0.0f;
-    float shininess = 0.0f;
-    std::uint64_t textureSeed = 0;
-};
-
 // Contents of data/app.json.
 struct AppConfig {
     WindowConfig window;
-    TestSceneConfig testScene;
+    std::string level; // path inside data/
+    CameraSettings camera;
+    render::RenderSettings render;
 };
 
 // Throws core::ConfigError for missing or wrongly typed fields. Appends warnings for

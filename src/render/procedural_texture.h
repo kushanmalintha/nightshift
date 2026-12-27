@@ -1,5 +1,7 @@
 #pragma once
 
+#include "world/level.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -12,8 +14,8 @@ struct Image {
     std::vector<std::uint8_t> rgba;
 };
 
-// A square metal panel: speckled noise, a dark seam around the edge and four rivets.
-// The same size and seed always give the same pixels.
-Image makePanelTexture(int size, std::uint64_t seed);
+// A square texture for a material that tiles without visible jumps.
+// The same material, size and seed always give the same pixels.
+Image makeMaterialTexture(world::Material material, int size, std::uint64_t seed);
 
 } // namespace ns::render

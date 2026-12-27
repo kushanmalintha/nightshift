@@ -14,24 +14,34 @@ data/
   difficulty.json
   economy.json
   missions/
+    greybox.json
     mission_01.json
 ```
 
 ## 0. app.json
 
-Window settings and the M1 test scene (see D-016). Colours are linear, 0 to 1.
+Window, free camera and drawing settings (see D-016). Colours are linear, 0 to 1. `level` is a path inside `data/`. `fovDegrees` is the vertical field of view. `metresPerTile` is how far a material texture stretches before repeating.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
-  "testScene": {
-    "background": [0.04, 0.055, 0.08],
+  "level": "missions/greybox.json",
+  "camera": {
+    "fovDegrees": 70,
+    "eyeHeight": 1.65,
+    "mouseDegreesPerCount": 0.08,
+    "invertY": false,
+    "pitchLimitDegrees": 89,
+    "flySpeed": 3.5,
+    "flyFastMultiplier": 2.5
+  },
+  "render": {
+    "background": [0.015, 0.02, 0.035],
+    "specular": 0.12,
+    "shininess": 32,
     "textureSeed": 1001,
-    "camera": { "position": [1.6, 1.3, 2.1], "target": [0, 0, 0], "fovDegrees": 55 },
-    "cube": { "spinDegreesPerSecond": 40 },
-    "light": { "position": [2.2, 2.0, 0.8], "color": [1.0, 0.85, 0.62], "intensity": 1.4, "ambient": 0.1 },
-    "material": { "specular": 0.35, "shininess": 48 }
+    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5 }
   }
 }
 ```
@@ -229,6 +239,9 @@ Field notes
 - `geometry.type`: `box`, `stairs`, `ramp`. Positions are the centre of a box. Materials: `concrete`, `carpet`, `metal`, `glass`.
 - `lights.type`: `point`, `spot`. `switch` links a light to a switch. `flicker` is 0 to 1.
 - `route.loop`: `loop` (back to the first point), `pingpong` (reverse at the end), `once`.
+- `lights`: `range` is where the light fades to zero. `coneDegrees` (spot lights) is the full cone angle. `dir` may have any length.
+- `entryPoints.facingDegrees` (optional) is the direction faced on arrival, measured like `lookDegrees`. The first entry point is the start position for now (D-019).
+- Loaded so far: `id`, `name`, `ambientLight`, box `geometry`, `lights` (position, direction, colour, intensity, range, cone) and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
 - `lookDegrees`: the direction the guard faces while waiting. 0 degrees is +Z, increasing clockwise seen from above.
 - `entryPoints.requires`: gadgets or items needed. The briefing screen greys out an entry whose requirements are not met.
 - `objectives.type`: `reachArea`, `collect`, `neverDetected`, `noHarm`, `collectOnly`, `escape`.

@@ -43,13 +43,21 @@ void DebugOverlay::draw(const FrameStats& stats) {
         ImGui::Text("Update time %.3f ms", stats.updateMs);
         ImGui::Text("Draw calls  %d", stats.drawCalls);
         ImGui::Text("Lights      %d", stats.lightCount);
+        ImGui::Text("Position    %.2f %.2f %.2f", stats.position[0], stats.position[1],
+                    stats.position[2]);
+        ImGui::Text("Yaw, pitch  %.0f, %.0f", stats.yawDegrees, stats.pitchDegrees);
         ImGui::Separator();
-        ImGui::TextUnformatted("Ctrl+R reload shaders\nF9 screenshot\nEsc quit");
+        ImGui::TextUnformatted("WASD move, Shift faster\nSpace up, C down\nClick to look around\n"
+                               "Ctrl+R reload shaders\nF9 screenshot\nEsc free mouse, then quit");
     }
     ImGui::End();
 
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
+bool DebugOverlay::wantsMouse() const {
+    return ImGui::GetIO().WantCaptureMouse;
 }
 
 } // namespace ns::ui
