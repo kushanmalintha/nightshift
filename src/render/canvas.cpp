@@ -6,12 +6,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 namespace ns::render {
 namespace {
 
 constexpr int cornerSegments = 4;
+constexpr int ringSegments = 48; // round a whole circle
 using Outline = std::array<glm::vec2, 4 * (cornerSegments + 1)>;
 
 // The edge of a rounded box, clockwise from the start of the top left corner.
@@ -69,6 +71,24 @@ void Canvas::panel(float x, float y, float width, float height, float radius, fl
         triangle(centre, inner[i], inner[next], fill);
         triangle(outer[i], outer[next], inner[next], border);
         triangle(outer[i], inner[next], inner[i], border);
+    }
+}
+
+void Canvas::ring(const glm::vec2& centre, float innerRadius, float outerRadius, float share,
+                  const glm::vec4& color) {
+    share = std::clamp(share, 0.0f, 1.0f);
+    const int segments = static_cast<int>(std::ceil(share * ringSegments));
+    const auto at = [&](int i, float radius) {
+        // Clockwise on screen, where y points down, starting at the top.
+        const float angle = glm::radians(-90.0f + 360.0f * share * static_cast<float>(i) /
+                                                      static_cast<float>(segments));
+        return centre + radius * glm::vec2(glm::cos(angle), glm::sin(angle));
+    };
+    for (int i = 0; i < segments; ++i) {
+        triangle(at(i, outerRadius), at(i + 1, outerRadius), at(i + 1, innerRadius), color);
+        if (innerRadius > 0.0f) {
+            triangle(at(i, outerRadius), at(i + 1, innerRadius), at(i, innerRadius), color);
+        }
     }
 }
 

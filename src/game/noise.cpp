@@ -9,9 +9,9 @@ namespace ns::game {
 NoiseSettings parseNoiseSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+    if (const int version = root.integer("version", 0, 1000000); version != 2) {
         throw core::ConfigError(
-            std::format("{}: version: expected 1, found {}", fileName, version));
+            std::format("{}: version: expected 2, found {}", fileName, version));
     }
 
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
@@ -24,7 +24,8 @@ NoiseSettings parseNoiseSettings(const nlohmann::json& json, const std::string& 
     settings.walk = read(radius, "walk", 0.0, 100.0);
     settings.run = read(radius, "run", 0.0, 100.0);
     settings.land = read(radius, "land", 0.0, 100.0);
-    radius.ignore({"coin", "dart", "lockpick"}); // gadgets, M9
+    settings.coin = read(radius, "coin", 0.0, 100.0);
+    radius.ignore({"dart", "lockpick"}); // gadgets, M9
     radius.finish();
 
     auto surfaces = root.object("surfaceMultiplier");
@@ -34,7 +35,8 @@ NoiseSettings parseNoiseSettings(const nlohmann::json& json, const std::string& 
     }
     surfaces.finish();
 
-    root.ignore({"closedDoorMultiplier", "wallAttenuationPerMetre"}); // hearing, M7
+    settings.sound.closedDoorMultiplier = read(root, "closedDoorMultiplier", 0.0, 1.0);
+    settings.sound.wallMultiplierPerMetre = read(root, "wallMultiplierPerMetre", 0.0, 1.0);
     root.finish();
     return settings;
 }
@@ -53,6 +55,18 @@ float movementNoise(const NoiseSettings& settings, const Movement& movement,
         radius *= settings.surfaceMultiplier[static_cast<std::size_t>(*surface)];
     }
     return radius;
+}
+
+std::optional<world::NoiseEvent> movementEvent(const Movement& movement, float radius,
+                                               const glm::vec3& feet) {
+    if (radius <= 0.0f) {
+        return std::nullopt;
+    }
+    const world::NoiseSource source = movement.landed     ? world::NoiseSource::Landing
+                                      : movement.crouched ? world::NoiseSource::CrouchWalk
+                                      : movement.running  ? world::NoiseSource::Run
+                                                          : world::NoiseSource::Walk;
+    return world::NoiseEvent{feet, radius, source};
 }
 
 } // namespace ns::game

@@ -19,6 +19,9 @@ struct HudConfig {
     float dimFrom = 34.0f; // visibility at which the band becomes DIM
     float litFrom = 67.0f; // and LIT
     std::array<float, 4> noiseBarMetres{}; // bar 2 lights above the first, and so on
+    game::MarkerSettings markers;          // the rings over the guards
+    float ringRadius = 20.0f;              // at the 900 pixel reference height
+    float ringWidth = 5.0f;
     // The palette, so that a colour-blind mode can swap it.
     glm::vec4 accent{1.0f};
     glm::vec4 warning{1.0f};

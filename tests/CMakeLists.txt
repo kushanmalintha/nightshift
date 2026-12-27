@@ -5,6 +5,7 @@ add_executable(nightshift_tests
     test_main.cpp
     test_ai_guard.cpp
     test_ai_path.cpp
+    test_ai_senses.cpp
     test_core_assert.cpp
     test_core_fixed_timestep.cpp
     test_core_json.cpp
@@ -12,6 +13,7 @@ add_executable(nightshift_tests
     test_core_png.cpp
     test_core_rng.cpp
     test_game_app_config.cpp
+    test_game_awareness.cpp
     test_game_free_camera.cpp
     test_game_hud_state.cpp
     test_game_noise.cpp

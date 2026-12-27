@@ -189,9 +189,13 @@ LampLight World::lampLight(std::size_t index, const glm::vec3& point) const {
         return {};
     }
     if (lamp.castsShadow) {
-        for (const Aabb& solid : solids_) {
-            const auto hit = raycast(solid, lamp.position, direction);
-            if (hit && *hit < distance - 0.01f) {
+        if (blockedBetween(solids_, lamp.position, point)) {
+            return {0.0f, true};
+        }
+        const std::size_t holder =
+            index >= lamps_.size() ? index - lamps_.size() : bodies_.size();
+        for (std::size_t i = 0; i < bodies_.size(); ++i) {
+            if (i != holder && blockedBetween({&bodies_[i], 1}, lamp.position, point)) {
                 return {0.0f, true};
             }
         }

@@ -235,3 +235,34 @@ Context: Guards walk through doors the player also uses, and share floor space w
 Decision: A guard opens a closed door on its way, waits until it is open, and closes it once past. A door it found open is left open. A locked door is never passed. Guards and the player are solid to each other, except while already overlapping. Guards pass through one another.
 Alternatives: Guards leave doors open; guards collide with each other (two meeting in a corridor would block for good without avoidance).
 Consequences: A blocked guard waits and tries again. Guard-to-guard avoidance is needed before a level has crossing routes (K-012).
+
+## D-030: How a guard sees
+Date: 2026-12-27
+Status: Accepted
+Context: M7 needs a detection speed that follows the visibility value, distance and movement, with "in full light at 5 m about 0.8 s" and "crouched in deep shadow at 4 m, never".
+Decision: The view is a wedge seen from above (the angle is measured along the ground), with rays from the guard's eyes to the same body heights the visibility value uses. Awareness (0 to 1) builds at `light x (5 m / distance) x motion x share of the body in sight / detectSecondsAtFullLight5m`. `light` is the visibility value rescaled so that `unseenBelow` and less is 0 and 100 is 1. `motion` is `movingFactor` for a moving player. With nothing in view it falls to 0 in `forgetSeconds`. At `noticeAt` the guard stops to look. All values are in `data/guards.json`.
+Alternatives: A 3D cone; detection from the light level alone, without a floor under which the player is unseen.
+Consequences: Ambient light alone never gives the player away outside close awareness. A guard's flashlight does, because it is part of the visibility value.
+
+## D-031: Close awareness does not reach behind
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD says any guard notices the player within 3 m regardless of light, and also that the stun baton takes guards down from behind.
+Decision: Within `closeAwareness` metres light does not matter, but only inside `closeFovDegrees` (200) of the way the guard faces.
+Alternatives: All round (no approach from behind would be possible).
+Consequences: Setting `closeFovDegrees` to 360 makes it all round. Footsteps behind a guard are still heard.
+
+## D-032: What a guard does before there are alert states
+Date: 2026-12-27
+Status: Accepted
+Context: M7 requires that a thrown coin draws a guard, but the state machine is M8.
+Decision: A guard that notices something stops and faces it for `timers.suspiciousSeconds`, then goes on with its route. For a coin it first walks to where it landed. The latest thing heard wins, and sight outweighs sound. A full awareness ring shows "!" and ALERT, but nothing more happens.
+Consequences: M8 replaces this with the states of the GDD. The coin itself (throwing it) is M9.
+
+## D-033: How walls and doors muffle
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD gives closed doors (60 percent) but no rule for walls, and the draft value `wallAttenuationPerMetre: 0.35` would have let a 0.3 m wall muffle far less than a door.
+Decision: The radius towards a guard is `radius x sensitivity x wallMultiplierPerMetre ^ (metres of solid in the way) x closedDoorMultiplier` for each closed door. The straight line is tested at the guard's eye height, so furniture lower than that does not count. `wallMultiplierPerMetre` is 0.05, which leaves about 40 percent through a 0.3 m wall, like a door. `noise.json` is version 2.
+Alternatives: Follow the path the sound would take through open doorways (better round corners, more work).
+Consequences: A sound that could come round a corner through an open door is muffled as if it went through the wall.

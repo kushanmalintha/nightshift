@@ -25,6 +25,11 @@ public:
     void panel(float x, float y, float width, float height, float radius, float borderWidth,
                const glm::vec4& fill, const glm::vec4& border);
 
+    // A band between two circles round a centre, from the top clockwise over `share` of a
+    // turn. An inner radius of 0 makes it a slice of a disc.
+    void ring(const glm::vec2& centre, float innerRadius, float outerRadius, float share,
+              const glm::vec4& color);
+
     // Top left corner at (x, y). Each font pixel is `pixel` screen pixels wide.
     void text(float x, float y, std::string_view text, int pixel, int spacing,
               const glm::vec4& color);

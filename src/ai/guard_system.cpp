@@ -52,7 +52,7 @@ GuardSystem::GuardSystem(const world::Level& level, const GuardSettings& setting
 }
 
 void GuardSystem::update(world::World& world, const world::Capsule& player, float gravity,
-                         float stepSeconds) {
+                         float stepSeconds, const Stimuli& stimuli) {
     const world::Aabb playerBox{
         player.feet - glm::vec3(player.radius, 0.0f, player.radius),
         player.feet + glm::vec3(player.radius, player.height, player.radius)};
@@ -60,7 +60,8 @@ void GuardSystem::update(world::World& world, const world::Capsule& player, floa
         // A player the guard already overlaps is left out, so it cannot be shoved about.
         const bool apart = !world::overlaps(guards_[i].capsule(), playerBox);
         const std::span<const world::Aabb> blockers(&playerBox, apart ? 1 : 0);
-        guards_[i].update(world, *grids_[gridOf_[i]], blockers, gravity, stepSeconds, log_);
+        guards_[i].update(world, *grids_[gridOf_[i]], blockers, stimuli, gravity, stepSeconds,
+                          log_);
     }
 }
 
@@ -71,6 +72,15 @@ std::vector<world::Light> GuardSystem::flashlights(float alpha) const {
         lights.push_back(guard.flashlight(alpha));
     }
     return lights;
+}
+
+std::vector<world::Aabb> GuardSystem::shadowBoxes() const {
+    std::vector<world::Aabb> boxes;
+    boxes.reserve(guards_.size());
+    for (const Guard& guard : guards_) {
+        boxes.push_back(guard.shadowBox());
+    }
+    return boxes;
 }
 
 } // namespace ns::ai

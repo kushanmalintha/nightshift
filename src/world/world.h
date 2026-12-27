@@ -50,6 +50,13 @@ public:
     // The guards' flashlights as they are now. At most maxFlashlights are kept.
     void setFlashlights(std::span<const Light> flashlights);
 
+    // The guards' bodies as they are now. They block lamp light, so that the visibility value
+    // agrees with the shadows drawn. bodies[i] does not block flashlight i, which it holds.
+    void setBodies(std::span<const Aabb> bodies) { bodies_.assign(bodies.begin(), bodies.end()); }
+
+    // A door's box where it is this tick.
+    const Aabb& doorSolid(std::size_t index) const { return solids_[staticCount_ + index]; }
+
     // The door looked at within reach, unless something solid is in front of it. An open
     // door is found by looking into its doorway.
     std::optional<std::size_t> doorInView(const glm::vec3& origin, const glm::vec3& direction,
@@ -115,6 +122,7 @@ private:
     std::vector<DoorRuntime> doors_;
     std::vector<Light> lamps_; // as loaded; lights_ holds what changes
     std::vector<Light> flashlights_;
+    std::vector<Aabb> bodies_;
     float ambient_ = 0.0f;
     LightingSettings lighting_;
     std::vector<Switch> switches_;

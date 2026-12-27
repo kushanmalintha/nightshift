@@ -61,14 +61,15 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "visibility": { "dimFrom": 34, "litFrom": 67, "smoothingSeconds": 0.15 },
   "noise": { "barMetres": [1, 3, 8, 14], "holdSeconds": 0.4 },
+  "awareness": { "rangeMetres": 30, "aboveHeadMetres": 0.45, "ringRadius": 20, "ringWidth": 5 },
   "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D" }
 }
 ```
 
-`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter.
+`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter (and a single sound's ring in the F4 view). `awareness` is the ring over a guard: how near it shows without the guard being aware of the player, how far above the head it sits, and its size in pixels at a 900 pixel tall screen.
 
 ## 1. player.json
 
@@ -109,34 +110,40 @@ Noise radius (metres) per action, and surface and wall modifiers.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "radius": {
     "crouchWalk": 3, "walk": 8, "run": 18, "land": 14,
     "coin": 12, "dart": 5, "lockpick": 2
   },
   "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5, "glass": 1.0 },
   "closedDoorMultiplier": 0.4,
-  "wallAttenuationPerMetre": 0.35
+  "wallMultiplierPerMetre": 0.05
 }
 ```
 
-Loaded so far: `crouchWalk`, `walk`, `run`, `land` and `surfaceMultiplier` (all four materials are required). The gadget radii and wall fields are read from M7 and M9.
+Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all four materials are required), `closedDoorMultiplier` and `wallMultiplierPerMetre`. `dart` and `lockpick` are read from M9.
+
+A noise reaches `radius x sensitivity` metres in the open. Each closed door in the way multiplies that by `closedDoorMultiplier`, and solid wall by `wallMultiplierPerMetre` to the power of its thickness in metres (D-033).
 
 ## 3. guards.json
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "navigation": { "cellSize": 0.5 },
   "types": {
     "patrol": {
       "health": 100,
       "walkSpeed": 2.5, "searchSpeed": 3.0, "chaseSpeed": 4.5,
-      "vision": { "range": 18, "fovDegrees": 100, "closeAwareness": 3, "detectSecondsAtFullLight5m": 0.8 },
+      "vision": {
+        "range": 18, "fovDegrees": 100, "closeAwareness": 3, "closeFovDegrees": 200,
+        "detectSecondsAtFullLight5m": 0.8, "unseenBelow": 10, "movingFactor": 1.3,
+        "forgetSeconds": 4, "noticeAt": 0.2, "eyeHeight": 1.65
+      },
       "hearing": { "sensitivity": 1.0 },
       "timers": { "suspiciousSeconds": 4, "searchSeconds": 20, "alertLoseSightSeconds": 30, "returnToCalmSeconds": 5 },
       "meleeDamage": 25,
-      "body": { "radius": 0.3, "height": 1.8, "stepHeight": 0.3 },
+      "body": { "radius": 0.3, "height": 1.8, "stepHeight": 0.3, "shadowWidth": 0.4 },
       "turnDegreesPerSecond": 240,
       "walkWithinDegrees": 60,
       "doorReach": 0.9,
@@ -160,7 +167,9 @@ Loaded so far: `crouchWalk`, `walk`, `run`, `land` and `surfaceMultiplier` (all 
 
 `cellSize` is the width of a navigation cell. `walkWithinDegrees`: a guard turns on the spot until it faces this close to the way it is going. `doorReach` is how far ahead a closed door is opened. `retrySeconds` is how long a blocked guard waits before trying again. `strideMetres` is the ground covered by one walk cycle (two steps), and `blendSeconds` the time from standing to a full swing. The flashlight `offset` is from the feet; `forward` and `right` together must stay within `body.radius`, so that the light cannot end up inside a wall.
 
-Loaded so far (M6): `navigation`, and per type `walkSpeed`, `body`, `turnDegreesPerSecond`, `walkWithinDegrees`, `doorReach`, `retrySeconds`, `walkAnimation` and `flashlight`, all required. The other type fields are read from M7 and M8. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
+`shadowWidth` is the width of the square box that blocks lamp light for the visibility value. `vision` is explained in D-030 and D-031: `range` and `fovDegrees` make the view, `closeAwareness` and `closeFovDegrees` the near zone where light does not matter, `unseenBelow` is the visibility value that hides the player, `movingFactor` speeds detection of a moving player, `forgetSeconds` empties a full awareness ring, `noticeAt` is the awareness at which the guard stops to look, and `eyeHeight` is where it sees and hears from. `hearing.sensitivity` multiplies every noise radius. `timers.suspiciousSeconds` is how long something noticed holds the guard.
+
+Loaded so far (M7): `navigation`, and per type `walkSpeed`, `body`, `turnDegreesPerSecond`, `walkWithinDegrees`, `doorReach`, `retrySeconds`, `walkAnimation`, `flashlight`, `vision`, `hearing` and `timers.suspiciousSeconds`, all required. The other fields are read from M8. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
 
 ## 4. gadgets.json
 

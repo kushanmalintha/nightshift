@@ -30,9 +30,9 @@ glm::vec4 readColour(core::JsonObject& object, const char* key, const std::strin
 HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+    if (const int version = root.integer("version", 0, 1000000); version != 2) {
         throw core::ConfigError(
-            std::format("{}: version: expected 1, found {}", fileName, version));
+            std::format("{}: version: expected 2, found {}", fileName, version));
     }
 
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
@@ -55,6 +55,13 @@ HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName
     std::copy(bars.begin(), bars.end(), config.noiseBarMetres.begin());
     config.timings.noiseHoldSeconds = read(noise, "holdSeconds", 0.0, 5.0);
     noise.finish();
+
+    auto awareness = root.object("awareness");
+    config.markers.rangeMetres = read(awareness, "rangeMetres", 1.0, 1000.0);
+    config.markers.aboveHeadMetres = read(awareness, "aboveHeadMetres", 0.0, 3.0);
+    config.ringRadius = read(awareness, "ringRadius", 4.0, 200.0);
+    config.ringWidth = read(awareness, "ringWidth", 1.0, 100.0);
+    awareness.finish();
 
     auto colours = root.object("colours");
     config.accent = readColour(colours, "accent", fileName);

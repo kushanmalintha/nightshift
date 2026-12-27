@@ -1,14 +1,33 @@
 #pragma once
 
+#include <glm/vec2.hpp>
+
+#include <vector>
+
 namespace ns::game {
 
 enum class Stance { Standing, Crouching, Running };
+
+// The ring over a guard's head (docs/UI_SPEC.md section 3.7).
+struct AwarenessMarker {
+    glm::vec2 position{}; // of the ring's centre, as shares of the screen from the top left
+    float fill = 0.0f;    // 0 to 1
+    bool detected = false;  // full: an exclamation mark instead of a question mark
+    bool attending = false; // stopped for something: the label under the ring
+};
+
+// Contents of data/hud.json that decide which guards get a ring.
+struct MarkerSettings {
+    float rangeMetres = 30.0f; // shown this near, in line of sight
+    float aboveHeadMetres = 0.45f;
+};
 
 // Everything the HUD shows. The ui module reads only this (docs/UI_SPEC.md section 7).
 struct HudState {
     float visibility = 0.0f;  // 0 to 100, smoothed
     float noiseMetres = 0.0f; // how far the player can be heard
     Stance stance = Stance::Standing;
+    std::vector<AwarenessMarker> guards; // those with something to show
 };
 
 struct HudTimings {

@@ -24,7 +24,32 @@ GuardType readType(core::JsonObject& item) {
     type.radius = readFloat(body, "radius", 0.1, 1.0);
     type.height = readFloat(body, "height", 0.5, 3.0);
     type.stepHeight = readFloat(body, "stepHeight", 0.0, 1.0);
+    type.shadowWidth = readFloat(body, "shadowWidth", 0.0, 2.0);
     body.finish();
+
+    auto vision = item.object("vision");
+    VisionSettings& sight = type.vision;
+    sight.range = readFloat(vision, "range", 0.1, 1000.0);
+    sight.fovDegrees = readFloat(vision, "fovDegrees", 10.0, 360.0);
+    sight.closeAwareness = readFloat(vision, "closeAwareness", 0.0, 100.0);
+    sight.closeFovDegrees = readFloat(vision, "closeFovDegrees", 0.0, 360.0);
+    sight.detectSecondsAtFullLight5m =
+        readFloat(vision, "detectSecondsAtFullLight5m", 0.05, 60.0);
+    sight.unseenBelow = readFloat(vision, "unseenBelow", 0.0, 99.0);
+    sight.movingFactor = readFloat(vision, "movingFactor", 0.0, 10.0);
+    sight.forgetSeconds = readFloat(vision, "forgetSeconds", 0.05, 600.0);
+    sight.noticeAt = readFloat(vision, "noticeAt", 0.0, 1.0);
+    sight.eyeHeight = readFloat(vision, "eyeHeight", 0.2, 3.0);
+    vision.finish();
+
+    auto hearing = item.object("hearing");
+    type.hearingSensitivity = readFloat(hearing, "sensitivity", 0.0, 10.0);
+    hearing.finish();
+
+    auto timers = item.object("timers");
+    type.suspiciousSeconds = readFloat(timers, "suspiciousSeconds", 0.1, 600.0);
+    timers.ignore({"searchSeconds", "alertLoseSightSeconds", "returnToCalmSeconds"}); // M8
+    timers.finish();
 
     auto walk = item.object("walkAnimation");
     type.animation.strideMetres = readFloat(walk, "strideMetres", 0.2, 10.0);
@@ -49,8 +74,7 @@ GuardType readType(core::JsonObject& item) {
     light.finish();
 
     // Part of the format, used by later milestones.
-    item.ignore({"health", "searchSpeed", "chaseSpeed", "vision", "hearing", "timers",
-                 "meleeDamage"});
+    item.ignore({"health", "searchSpeed", "chaseSpeed", "meleeDamage"});
     item.finish();
     return type;
 }
@@ -60,9 +84,9 @@ GuardType readType(core::JsonObject& item) {
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+    if (const int version = root.integer("version", 0, 1000000); version != 2) {
         throw core::ConfigError(
-            std::format("{}: version: expected 1, found {}", fileName, version));
+            std::format("{}: version: expected 2, found {}", fileName, version));
     }
 
     GuardSettings settings;

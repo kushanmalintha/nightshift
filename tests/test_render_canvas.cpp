@@ -46,3 +46,18 @@ TEST_CASE("shapes become triangles and empty rectangles are skipped") {
         CHECK(vertex.position.x <= 100.001f);
     }
 }
+
+TEST_CASE("a ring covers its share of a turn, from the top clockwise") {
+    Canvas canvas;
+    canvas.ring({100, 100}, 10.0f, 20.0f, 0.0f, {1, 1, 1, 1});
+    CHECK(canvas.vertices().empty());
+
+    canvas.ring({100, 100}, 10.0f, 20.0f, 0.25f, {1, 1, 1, 1});
+    REQUIRE_FALSE(canvas.vertices().empty());
+    for (const CanvasVertex& vertex : canvas.vertices()) {
+        CHECK(vertex.position.x >= 99.9f); // the top right quarter
+        CHECK(vertex.position.y <= 100.1f);
+        CHECK(vertex.position.x <= 120.1f);
+        CHECK(vertex.position.y >= 79.9f);
+    }
+}

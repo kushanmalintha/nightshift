@@ -125,12 +125,47 @@ private:
     float top_;
 };
 
+// The ring over a guard's head (section 3.7): it fills as detection builds.
+void drawMarker(render::Canvas& canvas, const game::AwarenessMarker& marker,
+                const HudConfig& config, int width, int height) {
+    const float scale = static_cast<float>(height) / referenceHeight;
+    const glm::vec2 centre{std::round(marker.position.x * static_cast<float>(width)),
+                           std::round(marker.position.y * static_cast<float>(height))};
+    const float radius = config.ringRadius * scale;
+    const float inner = radius - config.ringWidth * scale;
+    const glm::vec4 colour = marker.detected ? config.danger : config.warning;
+
+    canvas.ring(centre, 0.0f, inner, 1.0f, panelFill);
+    canvas.ring(centre, inner, radius, 1.0f, panelFill);
+    canvas.ring(centre, inner, radius, marker.fill, colour);
+
+    // The icon says the same as the colour.
+    const int icon = std::max(1, static_cast<int>(std::lround(3.0f * scale)));
+    canvas.text(centre.x - static_cast<float>(render::glyphWidth * icon) / 2.0f,
+                centre.y - static_cast<float>(render::glyphHeight * icon) / 2.0f,
+                marker.detected ? "!" : "?", icon, 0, colour);
+
+    const std::string_view label = marker.detected    ? "ALERT"
+                                   : marker.attending ? "SUSPICIOUS"
+                                                      : "";
+    if (!label.empty()) {
+        const int small = std::max(1, static_cast<int>(std::lround(1.6f * scale)));
+        const auto textWide =
+            static_cast<float>(render::textWidth(label, labelSpacing) * small);
+        canvas.text(std::round(centre.x - textWide / 2.0f), std::round(centre.y + radius + 4 * scale),
+                    label, small, labelSpacing, colour);
+    }
+}
+
 } // namespace
 
 void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
              int width, int height) {
     if (width <= 0 || height <= 0) {
         return;
+    }
+    for (const game::AwarenessMarker& marker : state.guards) {
+        drawMarker(canvas, marker, config, width, height);
     }
     MeterPanel(canvas, height).draw(state, config);
 }

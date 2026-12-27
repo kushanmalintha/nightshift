@@ -153,3 +153,26 @@ TEST_CASE("the floor under the feet is found") {
     CHECK(world.surfaceUnder({5, 0.1f, 0}) == Material::Metal);
     CHECK_FALSE(world.surfaceUnder({0, 4, 0}).has_value());
 }
+
+TEST_CASE("a guard's body shades the player, but not from the flashlight it holds") {
+    World world(lampRoom(), 0.5f);
+    const glm::vec3 feet{2, 0, 0};
+    const float open = standingAt(world, feet);
+
+    // Between the lamp and the player.
+    const Aabb body{{0.8f, 0, -0.2f}, {1.2f, 1.8f, 0.2f}};
+    world.setBodies({&body, 1});
+    CHECK(standingAt(world, feet) < open);
+
+    Light torch;
+    torch.position = {1.0f, 1.2f, 0};
+    torch.intensity = 3.0f;
+    torch.range = 10.0f;
+    world.setFlashlights({&torch, 1});
+    const std::size_t index = world.lightCount() - 1;
+    CHECK(world.lampLight(index, {3, 1.0f, 0}).amount > 0.0f);
+
+    const Aabb others[2] = {{{50, 0, 50}, {51, 2, 51}}, body};
+    world.setBodies(others); // the same body, now not the holder
+    CHECK(world.lampLight(index, {3, 1.0f, 0}).blocked);
+}

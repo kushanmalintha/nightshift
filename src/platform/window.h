@@ -11,7 +11,7 @@ namespace ns::platform {
 
 enum class Key {
     Escape, F1, F2, F9, R, LeftControl, RightControl,
-    W, A, S, D, C, Space, LeftShift, E, F5, F6, F3, F8,
+    W, A, S, D, C, Space, LeftShift, E, F5, F6, F3, F8, F4,
     Count
 };
 

@@ -86,9 +86,9 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 
 ### ai
 - A* with path smoothing over the navigation grid. Locked doors are not passed.
-- Guard brain: perception (vision and hearing), memory (last known position, alert level), state machine (see GDD section 8), steering along paths. So far guards walk their routes and work doors (M6); senses are M7 and states M8.
-- Vision: view cone test, then a raycast through the world, then detection builds up by `visibility x distanceFactor x motionFactor`.
-- Hearing: receives noise events, reduces the radius by walls and doors using a path-based or raycast-based attenuation.
+- Guard brain: perception (vision and hearing), memory (last known position, alert level), state machine (see GDD section 8), steering along paths. So far guards walk their routes, work doors, see and hear, and stop to look (M7); the states are M8.
+- Vision: view wedge test, then raycasts through the world, then detection builds up by `visibility x distanceFactor x motionFactor` (D-030).
+- Hearing: receives noise events, reduces the radius by walls and doors along the straight line (D-033).
 - Guard communication: alerts spread to nearby guards by event.
 - Cameras and dogs are variants of the same perception code with different parameters from `data/guards.json`.
 
@@ -114,6 +114,7 @@ visibility(feet, height, crouched, moving):
         for each light that reaches the point:
             if light.shadowFlag and raycast(light, point) is blocked: skip
             sum += luminance(light.colour) * light.intensity * light.level * falloff(distance) * coneFactor
+    (guards' bodies block light like any solid, except from their own flashlight)
     sum /= number of samples
     profile = crouched ? profileCrouched : 1.0
     profile *= moving ? 1.0 : profileStill
@@ -123,7 +124,7 @@ The HUD meter and the AI read the same function (`world::visibility`, D-024). Ev
 
 ### Noise events
 ```
-struct NoiseEvent { vec3 pos; float radius; NoiseSource source; }
+struct NoiseEvent { vec3 position; float radius; NoiseSource source; }   // world/noise_event.h
 ```
 Emitted by movement, gadgets and interactions. The AI decides if a guard hears it. Debug mode draws the rings.
 

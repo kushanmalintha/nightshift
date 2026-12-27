@@ -85,6 +85,8 @@ A ring above a guard's head that fills as detection builds, with an icon:
 
 Label under it (SUSPICIOUS, SEARCHING, ALERT) in the small monospace style. Visible within 30 m and in line of sight, or for any guard that is aware of the player.
 
+As built in M7: the ring is 20 px in radius at reference scale (`data/hud.json`). A guard with nothing on its mind has no ring. One that has only heard something shows an empty ring with the question mark and SUSPICIOUS. SEARCHING comes with the alert states (M8).
+
 ### 3.8 Off-screen guard marker (left and right edge)
 A small panel with an arrow and the distance (for example "GUARD 14 M"), shown for guards that are close (within 20 m), aware of the player, and off screen. The arrow points to their direction.
 

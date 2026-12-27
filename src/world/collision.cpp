@@ -210,6 +210,35 @@ std::optional<float> raycast(const Aabb& box, const glm::vec3& origin,
     return enter;
 }
 
+float lengthInside(const Aabb& box, const glm::vec3& from, const glm::vec3& to) {
+    const glm::vec3 line = to - from;
+    const float length = glm::length(line);
+    if (length < 1e-4f) {
+        return 0.0f;
+    }
+    const glm::vec3 direction = line / length;
+    const auto in = raycast(box, from, direction);
+    if (!in || *in >= length) {
+        return 0.0f;
+    }
+    // Where it comes out is where the way back goes in.
+    const auto back = raycast(box, to, -direction);
+    return back ? std::max(0.0f, length - *back - *in) : 0.0f;
+}
+
+bool blockedBetween(std::span<const Aabb> boxes, const glm::vec3& from, const glm::vec3& to) {
+    const glm::vec3 line = to - from;
+    const float length = glm::length(line);
+    if (length < 1e-4f) {
+        return false;
+    }
+    const glm::vec3 direction = line / length;
+    return std::any_of(boxes.begin(), boxes.end(), [&](const Aabb& box) {
+        const auto hit = raycast(box, from, direction);
+        return hit && *hit < length - 0.01f;
+    });
+}
+
 void moveBody(Body& body, const BodyShape& shape, const glm::vec2& move, float gravity,
               float stepSeconds, std::span<const Aabb> solids) {
     if (!body.onGround) {

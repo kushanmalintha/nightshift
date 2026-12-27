@@ -4,6 +4,7 @@
 #include "ai/guard_system.h"
 #include "core/log.h"
 #include "game/app_config.h"
+#include "game/awareness.h"
 #include "game/free_camera.h"
 #include "game/hud_state.h"
 #include "game/noise.h"
@@ -15,6 +16,7 @@
 #include "ui/debug_overlay.h"
 #include "ui/hud_config.h"
 #include "world/level.h"
+#include "world/noise_event.h"
 #include "world/world.h"
 
 #include <cstdint>
@@ -57,12 +59,16 @@ private:
     void tick(float stepSeconds);
     void interact();
     void sense(float stepSeconds); // visibility and noise of the player, once per tick
+    void senseGuards(float stepSeconds); // moves the guards, with what they can notice
     world::Pose playerPose() const;
     std::vector<std::string> visibilityLines() const;
-    std::vector<std::string> guardLines() const;               // F3, on the debug panel
-    std::vector<render::LineVertex> debugLines(bool grid) const; // F8 the grid, F3 the routes
+    std::vector<std::string> guardLines() const; // F3, on the debug panel
+    std::vector<std::string> noiseLines() const; // F4, on the debug panel
+    std::vector<render::LineVertex> gridLines() const;  // F8
+    std::vector<render::LineVertex> guardDebugLines() const; // F3
+    std::vector<render::LineVertex> noiseDebugLines() const; // F4
     std::vector<render::Figure> guardFigures(float alpha) const;
-    void drawInterface(platform::Size size);
+    void drawInterface(platform::Size size, const render::CameraView& view, float alpha);
     game::PlayerInput readPlayerInput() const;
     game::MoveInput readFlyInput() const;
     std::string prompt() const;
@@ -92,10 +98,18 @@ private:
     game::Player player_;
     std::optional<game::FreeCamera> freeCamera_; // while set, the player is frozen
     game::HudTracker hud_;
-    float visibility_ = 0.0f;  // this tick, 0 to 100; guards read this from M7
+    float visibility_ = 0.0f;  // this tick, 0 to 100; the guards see by it too
     float noiseMetres_ = 0.0f; // this tick
+    std::vector<world::NoiseEvent> noises_; // made this tick
+    // For the F4 view: a movement's ring lasts its tick, a single sound stays a moment.
+    struct NoiseRing {
+        world::NoiseEvent noise;
+        float secondsLeft = 0.0f;
+    };
+    std::vector<NoiseRing> noiseRings_;
     bool showVisibility_ = false;
     bool showGuards_ = false;  // F3
+    bool showNoise_ = false;   // F4
     bool showNavGrid_ = false; // F8
     // Key presses wait here until a tick uses them: some frames run no tick.
     bool jumpRequested_ = false;

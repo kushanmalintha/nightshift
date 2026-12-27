@@ -35,6 +35,12 @@ bool overlapsAny(const Capsule& capsule, std::span<const Aabb> boxes);
 // Distance along a unit direction to the box, or nothing if the ray misses it.
 std::optional<float> raycast(const Aabb& box, const glm::vec3& origin, const glm::vec3& direction);
 
+// How much of the straight line between two points is inside the box, in metres.
+float lengthInside(const Aabb& box, const glm::vec3& from, const glm::vec3& to);
+
+// True if a box stands between the two points.
+bool blockedBetween(std::span<const Aabb> boxes, const glm::vec3& from, const glm::vec3& to);
+
 // A walking character. feet is the lowest point of its capsule.
 struct Body {
     glm::vec3 feet{};

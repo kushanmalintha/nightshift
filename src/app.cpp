@@ -1,10 +1,13 @@
 #include "app.h"
 
+#include "ai/senses.h"
+#include "core/angles.h"
 #include "core/fixed_timestep.h"
 #include "core/png.h"
 #include "platform/files.h"
 #include "ui/hud.h"
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
 
@@ -69,6 +72,7 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
     if (debugBuild) {
         overlay_.emplace(window_.handle());
     }
+    world_.setBodies(guards_.shadowBoxes());
     sense(0.0f); // the meter is right from the first frame
 }
 
@@ -127,10 +131,13 @@ int App::run(const RunOptions& options) {
         }
         stats.shadowView = shadowViewName();
         if (showNavGrid_) {
-            renderer_->drawLines(view, debugLines(true), true);
+            renderer_->drawLines(view, gridLines(), true);
         }
         if (showGuards_) {
-            renderer_->drawLines(view, debugLines(false), false); // seen through walls
+            renderer_->drawLines(view, guardDebugLines(), false); // seen through walls
+        }
+        if (showNoise_) {
+            renderer_->drawLines(view, noiseDebugLines(), false);
         }
 
         const game::Look& look = freeCamera_ ? freeCamera_->look() : player_.look();
@@ -147,7 +154,8 @@ int App::run(const RunOptions& options) {
         stats.prompt = prompt();
         stats.visibility = showVisibility_ ? visibilityLines() : std::vector<std::string>{};
         stats.guards = showGuards_ ? guardLines() : std::vector<std::string>{};
-        drawInterface(size);
+        stats.noise = showNoise_ ? noiseLines() : std::vector<std::string>{};
+        drawInterface(size, view, alpha);
         if (overlay_ && showOverlay_) {
             overlay_->draw(stats);
         }
@@ -249,6 +257,9 @@ void App::handleInput() {
     if (window_.wasPressed(Key::F3)) {
         showGuards_ = !showGuards_;
     }
+    if (window_.wasPressed(Key::F4)) {
+        showNoise_ = !showNoise_;
+    }
     if (window_.wasPressed(Key::F8)) {
         showNavGrid_ = !showNavGrid_;
     }
@@ -297,8 +308,17 @@ void App::tick(float stepSeconds) {
     }
     world_.update(stepSeconds, bodies);
     sense(stepSeconds);
-    guards_.update(world_, player_.capsule(), playerConfig_.gravity, stepSeconds);
+    senseGuards(stepSeconds);
+}
+
+void App::senseGuards(float stepSeconds) {
+    const world::Pose pose = playerPose();
+    const ai::SightTarget player{pose.feet, pose.height, pose.moving, visibility_,
+                                 playerConfig_.visibility.sampleHeights};
+    guards_.update(world_, player_.capsule(), playerConfig_.gravity, stepSeconds,
+                   {&player, noises_, noise_.sound});
     world_.setFlashlights(guards_.flashlights());
+    world_.setBodies(guards_.shadowBoxes());
 }
 
 world::Pose App::playerPose() const {
@@ -314,6 +334,20 @@ void App::sense(float stepSeconds) {
     const game::Movement movement{pose.moving, pose.crouched, !frozen && player_.running(),
                                   player_.onGround(), !frozen && player_.landed()};
     noiseMetres_ = game::movementNoise(noise_, movement, world_.surfaceUnder(pose.feet));
+
+    noises_.clear();
+    if (const auto noise = game::movementEvent(movement, noiseMetres_, pose.feet)) {
+        noises_.push_back(*noise);
+    }
+    std::erase_if(noiseRings_, [stepSeconds](NoiseRing& ring) {
+        ring.secondsLeft -= stepSeconds;
+        return ring.secondsLeft <= 0.0f;
+    });
+    for (const world::NoiseEvent& noise : noises_) {
+        const bool single = noise.source == world::NoiseSource::Landing ||
+                            noise.source == world::NoiseSource::Coin;
+        noiseRings_.push_back({noise, single ? hudConfig_.timings.noiseHoldSeconds : 0.0f});
+    }
 
     const game::Stance stance = movement.crouched  ? game::Stance::Crouching
                                 : movement.running ? game::Stance::Running
@@ -342,68 +376,183 @@ std::vector<std::string> App::guardLines() const {
     std::vector<std::string> lines;
     for (const ai::Guard& guard : guards_.guards()) {
         const glm::vec3 feet = guard.capsule().feet;
-        lines.push_back(std::format("{}: {}, point {} of {}, at ({:.1f}, {:.1f}, {:.1f})",
-                                    guard.id(), ai::activityName(guard.activity()),
-                                    guard.routeIndex() + 1, guard.spawn().route.size(), feet.x,
-                                    feet.y, feet.z));
+        lines.push_back(std::format(
+            "{}: {}, awareness {:.0f}%, point {} of {}, at ({:.1f}, {:.1f}, {:.1f})", guard.id(),
+            ai::activityName(guard.activity()), guard.awareness() * 100.0f,
+            guard.routeIndex() + 1, guard.spawn().route.size(), feet.x, feet.y, feet.z));
     }
     return lines;
 }
 
-std::vector<render::LineVertex> App::debugLines(bool grid) const {
-    std::vector<render::LineVertex> lines;
-    const auto line = [&lines](const glm::vec3& from, const glm::vec3& to,
-                               const glm::vec3& color) {
-        lines.push_back({from, color});
-        lines.push_back({to, color});
-    };
-    const auto lift = [](const glm::vec3& point) { return point + glm::vec3(0, 0.03f, 0); };
+std::vector<std::string> App::noiseLines() const {
+    std::vector<std::string> lines;
+    if (noiseRings_.empty()) {
+        lines.push_back("No noise");
+    }
+    for (const NoiseRing& ring : noiseRings_) {
+        const world::NoiseEvent& noise = ring.noise;
+        lines.push_back(std::format("{}, {:.1f} m in the open",
+                                    world::noiseSourceName(noise.source), noise.radius));
+        for (const ai::Guard& guard : guards_.guards()) {
+            const ai::GuardType& type = guard.type();
+            const glm::vec3 feet = guard.capsule().feet;
+            const float reach =
+                ai::heardRadius(world_, noise_.sound, noise, feet, type.vision.eyeHeight,
+                                type.hearingSensitivity);
+            const float distance = glm::length(feet - noise.position);
+            lines.push_back(std::format("  {}: reaches {:.1f} m, {:.1f} m away{}", guard.id(),
+                                        reach, distance, distance <= reach ? ", HEARD" : ""));
+        }
+    }
+    return lines;
+}
 
-    if (grid) {
-        std::vector<const world::NavGrid*> drawn;
-        for (std::size_t i = 0; i < guards_.guards().size(); ++i) {
-            const world::NavGrid& nav = guards_.grid(i);
-            if (std::find(drawn.begin(), drawn.end(), &nav) != drawn.end()) {
-                continue;
-            }
-            drawn.push_back(&nav);
-            const float half = nav.settings().cellSize * 0.4f;
-            for (std::size_t cell = 0; cell < nav.cellCount(); ++cell) {
-                if (!nav.walkable(cell)) {
-                    continue;
-                }
-                glm::vec3 color{0.2f, 0.8f, 0.3f};
-                if (const auto door = nav.door(cell)) {
-                    color = world_.door(*door).locked ? glm::vec3(1.0f, 0.29f, 0.24f)
-                                                      : glm::vec3(1.0f, 0.71f, 0.33f);
-                }
-                const glm::vec3 middle = lift(nav.center(cell));
-                const glm::vec3 corners[4] = {middle + glm::vec3(-half, 0, -half),
-                                              middle + glm::vec3(half, 0, -half),
-                                              middle + glm::vec3(half, 0, half),
-                                              middle + glm::vec3(-half, 0, half)};
-                for (int side = 0; side < 4; ++side) {
-                    line(corners[side], corners[(side + 1) % 4], color);
-                }
+namespace {
+
+void addLine(std::vector<render::LineVertex>& lines, const glm::vec3& from, const glm::vec3& to,
+             const glm::vec3& color) {
+    lines.push_back({from, color});
+    lines.push_back({to, color});
+}
+
+// Just above the floor, so it does not flicker against it.
+glm::vec3 lift(const glm::vec3& point) {
+    return point + glm::vec3(0, 0.03f, 0);
+}
+
+// The outline of a wedge on the ground, cut short where something stands at eye height.
+void addWedge(std::vector<render::LineVertex>& lines, const world::World& world,
+              const glm::vec3& feet, float yawDegrees, float fovDegrees, float range,
+              float eyeHeight, const glm::vec3& color) {
+    constexpr int segments = 48;
+    const glm::vec3 eye = feet + glm::vec3(0, eyeHeight, 0);
+    glm::vec3 previous = lift(feet);
+    for (int i = 0; i <= segments; ++i) {
+        const float share = static_cast<float>(i) / segments;
+        const glm::vec3 direction = core::heading(yawDegrees + fovDegrees * (share - 0.5f));
+        float reach = range;
+        for (const world::Aabb& solid : world.solids()) {
+            if (const auto hit = world::raycast(solid, eye, direction)) {
+                reach = std::min(reach, *hit);
             }
         }
-        return lines;
+        const glm::vec3 point = lift(feet + direction * reach);
+        addLine(lines, previous, point, color);
+        previous = point;
     }
+    addLine(lines, previous, lift(feet), color);
+}
 
+} // namespace
+
+std::vector<render::LineVertex> App::gridLines() const {
+    std::vector<render::LineVertex> lines;
+    std::vector<const world::NavGrid*> drawn;
+    for (std::size_t i = 0; i < guards_.guards().size(); ++i) {
+        const world::NavGrid& nav = guards_.grid(i);
+        if (std::find(drawn.begin(), drawn.end(), &nav) != drawn.end()) {
+            continue;
+        }
+        drawn.push_back(&nav);
+        const float half = nav.settings().cellSize * 0.4f;
+        for (std::size_t cell = 0; cell < nav.cellCount(); ++cell) {
+            if (!nav.walkable(cell)) {
+                continue;
+            }
+            glm::vec3 color{0.2f, 0.8f, 0.3f};
+            if (const auto door = nav.door(cell)) {
+                color = world_.door(*door).locked ? glm::vec3(1.0f, 0.29f, 0.24f)
+                                                  : glm::vec3(1.0f, 0.71f, 0.33f);
+            }
+            const glm::vec3 middle = lift(nav.center(cell));
+            const glm::vec3 corners[4] = {middle + glm::vec3(-half, 0, -half),
+                                          middle + glm::vec3(half, 0, -half),
+                                          middle + glm::vec3(half, 0, half),
+                                          middle + glm::vec3(-half, 0, half)};
+            for (int side = 0; side < 4; ++side) {
+                addLine(lines, corners[side], corners[(side + 1) % 4], color);
+            }
+        }
+    }
+    return lines;
+}
+
+std::vector<render::LineVertex> App::guardDebugLines() const {
+    std::vector<render::LineVertex> lines;
     for (const ai::Guard& guard : guards_.guards()) {
         const auto& route = guard.spawn().route;
         for (std::size_t i = 0; i < route.size(); ++i) {
             const glm::vec3 color = i == guard.routeIndex() ? glm::vec3(1.0f, 0.9f, 0.2f)
                                                             : glm::vec3(0.8f);
-            line(route[i].position, route[i].position + glm::vec3(0, 0.6f, 0), color);
+            addLine(lines, route[i].position, route[i].position + glm::vec3(0, 0.6f, 0), color);
         }
         glm::vec3 from = lift(guard.capsule().feet);
         for (const glm::vec3& point : guard.path()) {
-            line(from, lift(point), {0.56f, 0.83f, 1.0f});
+            addLine(lines, from, lift(point), {0.56f, 0.83f, 1.0f});
             from = lift(point);
         }
         const world::Light torch = guard.flashlight();
-        line(torch.position, torch.position + torch.direction * 2.0f, {1.0f, 0.71f, 0.33f});
+        addLine(lines, torch.position, torch.position + torch.direction * 2.0f,
+                {1.0f, 0.71f, 0.33f});
+
+        // The view and the close awareness: grey with nothing, amber noticing, red detected.
+        const ai::VisionSettings& vision = guard.type().vision;
+        const glm::vec3 state = guard.awareness() >= 1.0f ? glm::vec3(1.0f, 0.29f, 0.24f)
+                                : guard.awareness() > 0.0f || guard.attention()
+                                    ? glm::vec3(1.0f, 0.71f, 0.33f)
+                                    : glm::vec3(0.55f);
+        const float yaw = guard.pose().yawDegrees;
+        const glm::vec3 feet = guard.capsule().feet;
+        addWedge(lines, world_, feet, yaw, vision.fovDegrees, vision.range, vision.eyeHeight,
+                 state);
+        addWedge(lines, world_, feet, yaw, vision.closeFovDegrees, vision.closeAwareness,
+                 vision.eyeHeight, state);
+
+        // The last place something was seen or heard.
+        if (const auto point = guard.attention()) {
+            for (const glm::vec3& arm : {glm::vec3(0.3f, 0, 0.3f), glm::vec3(0.3f, 0, -0.3f)}) {
+                addLine(lines, lift(*point - arm), lift(*point + arm), state);
+            }
+            addLine(lines, *point, *point + glm::vec3(0, 1.0f, 0), state);
+        }
+    }
+    return lines;
+}
+
+std::vector<render::LineVertex> App::noiseDebugLines() const {
+    constexpr int segments = 64;
+    std::vector<render::LineVertex> lines;
+    for (const NoiseRing& ring : noiseRings_) {
+        const world::NoiseEvent& noise = ring.noise;
+        const bool guards = !guards_.guards().empty();
+        const float ear = guards ? guards_.guards().front().type().vision.eyeHeight : 0.0f;
+        glm::vec3 previousOpen{};
+        glm::vec3 previousReach{};
+        for (int i = 0; i <= segments; ++i) {
+            const glm::vec3 direction =
+                core::heading(360.0f * static_cast<float>(i) / segments);
+            // How far that way the sound carries, walls and doors included. What is left of
+            // it only falls with distance, so halving finds the edge.
+            float low = 0.0f;
+            float high = noise.radius;
+            for (int step = 0; guards && step < 10; ++step) {
+                const float middle = (low + high) * 0.5f;
+                const float left = noise.radius * ai::soundShare(world_, noise_.sound,
+                                                                 noise.position,
+                                                                 noise.position +
+                                                                     direction * middle,
+                                                                 ear);
+                (middle <= left ? low : high) = middle;
+            }
+            const glm::vec3 open = lift(noise.position + direction * noise.radius);
+            const glm::vec3 reach = lift(noise.position + direction * (guards ? low : high));
+            if (i > 0) {
+                addLine(lines, previousOpen, open, glm::vec3(0.35f));
+                addLine(lines, previousReach, reach, {0.56f, 0.83f, 1.0f});
+            }
+            previousOpen = open;
+            previousReach = reach;
+        }
     }
     return lines;
 }
@@ -422,9 +571,12 @@ std::vector<render::Figure> App::guardFigures(float alpha) const {
     return figures;
 }
 
-void App::drawInterface(platform::Size size) {
+void App::drawInterface(platform::Size size, const render::CameraView& view, float alpha) {
     canvas_.clear();
-    ui::drawHud(canvas_, hud_.state(), hudConfig_, size.width, size.height);
+    game::HudState state = hud_.state();
+    state.guards = game::awarenessMarkers(world_, guards_.guards(), view.position,
+                                          view.projection * view.view, hudConfig_.markers, alpha);
+    ui::drawHud(canvas_, state, hudConfig_, size.width, size.height);
     canvasRenderer_->draw(canvas_, size.width, size.height);
 }
 

@@ -32,6 +32,8 @@ const char* activityName(GuardActivity activity) {
     case GuardActivity::Waiting: return "waiting";
     case GuardActivity::Blocked: return "no way through";
     case GuardActivity::Done: return "done";
+    case GuardActivity::Looking: return "looking";
+    case GuardActivity::Investigating: return "investigating";
     }
     return "";
 }
@@ -87,6 +89,23 @@ world::Aabb Guard::bounds() const {
             body_.feet + glm::vec3(type_.radius, type_.height, type_.radius)};
 }
 
+world::Aabb Guard::shadowBox() const {
+    const float half = type_.shadowWidth * 0.5f;
+    return {body_.feet - glm::vec3(half, 0.0f, half),
+            body_.feet + glm::vec3(half, type_.height, half)};
+}
+
+GuardActivity Guard::activity() const {
+    if (!interest_) {
+        return activity_;
+    }
+    return interest_->goThere && !inView_ ? GuardActivity::Investigating : GuardActivity::Looking;
+}
+
+std::optional<glm::vec3> Guard::attention() const {
+    return interest_ ? std::optional(interest_->point) : std::nullopt;
+}
+
 world::Light Guard::flashlight(float alpha) const {
     const GuardPose now = pose(alpha);
     return flashlightAt(type_.flashlight, "torch_" + spawn_.id, now.feet, now.yawDegrees);
@@ -135,13 +154,21 @@ void Guard::nextPoint() {
     }
 }
 
-void Guard::plan(world::World& world, const world::NavGrid& grid, core::Logger& log) {
+bool Guard::pathTo(const world::World& world, const world::NavGrid& grid,
+                   const glm::vec3& goal) {
     const auto unlocked = [&world](std::size_t door) { return !world.door(door).locked; };
-    auto path = findPath(grid, body_.feet, spawn_.route[target_].position, unlocked);
+    auto path = findPath(grid, body_.feet, goal, unlocked);
     next_ = 0;
     stuckSeconds_ = 0.0f;
+    path_.clear();
     if (path) {
         path_ = std::move(*path);
+    }
+    return !path_.empty();
+}
+
+void Guard::plan(world::World& world, const world::NavGrid& grid, core::Logger& log) {
+    if (pathTo(world, grid, spawn_.route[target_].position)) {
         activity_ = GuardActivity::Walking;
         return;
     }
@@ -149,9 +176,135 @@ void Guard::plan(world::World& world, const world::NavGrid& grid, core::Logger& 
         log.warn("Guard {}: no way to route point {}", spawn_.id, target_);
         warned_[target_] = true;
     }
-    path_.clear();
     activity_ = GuardActivity::Blocked;
     waitLeft_ = type_.retrySeconds;
+}
+
+void Guard::attend(const glm::vec3& point, bool goThere) {
+    const bool moved = interest_ && interest_->moved;
+    if (goThere || moved) {
+        path_.clear(); // the old path leads somewhere else now
+        next_ = 0;
+    }
+    interest_ = Interest{point, type_.suspiciousSeconds, goThere, moved};
+}
+
+void Guard::loseInterest() {
+    if (interest_->moved) {
+        // Back to the route point it was heading for, from wherever it is now.
+        path_.clear();
+        next_ = 0;
+        activity_ = GuardActivity::Walking;
+    }
+    interest_.reset();
+}
+
+void Guard::perceive(const world::World& world, const Stimuli& stimuli, float stepSeconds) {
+    for (const world::NoiseEvent& noise : stimuli.noises) {
+        if (hears(world, stimuli.sound, noise, body_.feet, type_.vision.eyeHeight,
+                  type_.hearingSensitivity)) {
+            attend(noise.position, noise.source == world::NoiseSource::Coin);
+        }
+    }
+
+    Sight sight;
+    if (stimuli.player != nullptr) {
+        sight = sightOf(world, type_.vision, body_.feet, yaw_, *stimuli.player);
+    }
+    if (sight.rate > 0.0f) {
+        awareness_ = std::min(1.0f, awareness_ + sight.rate * stepSeconds);
+    } else {
+        awareness_ = std::max(0.0f, awareness_ - stepSeconds / type_.vision.forgetSeconds);
+    }
+    inView_ = sight.rate > 0.0f && awareness_ >= type_.vision.noticeAt;
+    if (inView_) {
+        attend(stimuli.player->feet, false); // what is seen outweighs what was heard
+    }
+}
+
+glm::vec2 Guard::stepAlongPath(float stepSeconds) {
+    const glm::vec3 to = path_[next_] - body_.feet;
+    const float distance = std::hypot(to.x, to.z);
+    const float wanted = distance > 1e-4f ? core::yawOf(to.x, to.z) : yaw_;
+    turnTowards(wanted, stepSeconds);
+    if (std::abs(core::yawDifference(yaw_, wanted)) > type_.walkWithinDegrees ||
+        distance <= 1e-4f) {
+        return glm::vec2(0.0f);
+    }
+    // Straight at the point whatever the facing, so the path is kept to.
+    return glm::vec2(to.x, to.z) / distance * std::min(distance, type_.walkSpeed * stepSeconds);
+}
+
+bool Guard::followRoute(world::World& world, const world::NavGrid& grid, float stepSeconds,
+                        core::Logger& log, glm::vec2& move) {
+    switch (activity_) {
+    case GuardActivity::Done:
+    case GuardActivity::Looking:       // never a route activity
+    case GuardActivity::Investigating: // nor this
+        return false;
+    case GuardActivity::Waiting:
+        if (const auto look = spawn_.route[target_].lookDegrees) {
+            turnTowards(*look, stepSeconds);
+        }
+        waitLeft_ -= stepSeconds;
+        if (waitLeft_ <= 0.0f) {
+            nextPoint();
+        }
+        return false;
+    case GuardActivity::Blocked:
+        waitLeft_ -= stepSeconds;
+        if (waitLeft_ <= 0.0f) {
+            nextPoint(); // try the rest of the route
+        }
+        return false;
+    case GuardActivity::Walking:
+    case GuardActivity::OpeningDoor:
+        break;
+    }
+    activity_ = GuardActivity::Walking;
+    if (next_ >= path_.size()) {
+        plan(world, grid, log);
+    }
+    if (activity_ != GuardActivity::Walking) {
+        return false;
+    }
+    if (handleDoorAhead(world, stepSeconds)) {
+        activity_ = GuardActivity::OpeningDoor;
+        return false;
+    }
+    move = stepAlongPath(stepSeconds);
+    return true;
+}
+
+bool Guard::followInterest(world::World& world, const world::NavGrid& grid, float stepSeconds,
+                           glm::vec2& move) {
+    Interest& interest = *interest_;
+    if (interest.goThere && !inView_) {
+        if (next_ >= path_.size() || !interest.moved) {
+            interest.moved = true;
+            if (!pathTo(world, grid, interest.point)) {
+                interest.goThere = false; // no way there: look from here
+                return false;
+            }
+        }
+        if (handleDoorAhead(world, stepSeconds)) {
+            return false;
+        }
+        move = stepAlongPath(stepSeconds);
+        return true;
+    }
+
+    const glm::vec3 to = interest.point - body_.feet;
+    if (std::hypot(to.x, to.z) > 1e-3f) {
+        turnTowards(core::yawOf(to.x, to.z), stepSeconds);
+    }
+    if (!inView_) {
+        interest.secondsLeft -= stepSeconds;
+        if (interest.secondsLeft <= 0.0f) {
+            loseInterest();
+        }
+    }
+    return false;
 }
 
 bool Guard::handleDoorAhead(world::World& world, float stepSeconds) {
@@ -212,59 +365,16 @@ void Guard::closeDoorsBehind(world::World& world) {
 }
 
 void Guard::update(world::World& world, const world::NavGrid& grid,
-                   std::span<const world::Aabb> blockers, float gravity, float stepSeconds,
-                   core::Logger& log) {
+                   std::span<const world::Aabb> blockers, const Stimuli& stimuli, float gravity,
+                   float stepSeconds, core::Logger& log) {
     previous_ = {body_.feet, yaw_, walkPhase_, walkAmount_};
     const glm::vec3 before = body_.feet;
-    glm::vec2 move{0.0f};
-    bool walking = false;
+    perceive(world, stimuli, stepSeconds);
 
-    switch (activity_) {
-    case GuardActivity::Done:
-        break;
-    case GuardActivity::Waiting:
-        if (const auto look = spawn_.route[target_].lookDegrees) {
-            turnTowards(*look, stepSeconds);
-        }
-        waitLeft_ -= stepSeconds;
-        if (waitLeft_ <= 0.0f) {
-            nextPoint();
-        }
-        break;
-    case GuardActivity::Blocked:
-        waitLeft_ -= stepSeconds;
-        if (waitLeft_ <= 0.0f) {
-            nextPoint(); // try the rest of the route
-        }
-        break;
-    case GuardActivity::Walking:
-    case GuardActivity::OpeningDoor:
-        activity_ = GuardActivity::Walking;
-        if (next_ >= path_.size()) {
-            plan(world, grid, log);
-        }
-        if (activity_ != GuardActivity::Walking) {
-            break;
-        }
-        if (handleDoorAhead(world, stepSeconds)) {
-            activity_ = GuardActivity::OpeningDoor;
-            break;
-        }
-        {
-            const glm::vec3 to = path_[next_] - body_.feet;
-            const float distance = std::hypot(to.x, to.z);
-            const float wanted = distance > 1e-4f ? core::yawOf(to.x, to.z) : yaw_;
-            turnTowards(wanted, stepSeconds);
-            if (std::abs(core::yawDifference(yaw_, wanted)) <= type_.walkWithinDegrees &&
-                distance > 1e-4f) {
-                // Straight at the point whatever the facing, so the path is kept to.
-                const float length = std::min(distance, type_.walkSpeed * stepSeconds);
-                move = glm::vec2(to.x, to.z) / distance * length;
-                walking = true;
-            }
-        }
-        break;
-    }
+    glm::vec2 move{0.0f};
+    const bool following = interest_ ? followInterest(world, grid, stepSeconds, move)
+                                     : followRoute(world, grid, stepSeconds, log, move);
+    const bool walking = move != glm::vec2(0.0f);
 
     // Solids are copied only when there is a body to add to them.
     const world::BodyShape shape{type_.radius, type_.height, type_.stepHeight};
@@ -278,11 +388,17 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
 
     const float travelled = flatDistance(before, body_.feet);
     // Arrival is checked even without a step: a path can lead to where the guard stands.
-    if (activity_ == GuardActivity::Walking && next_ < path_.size() &&
+    if (following && next_ < path_.size() &&
         flatDistance(body_.feet, path_[next_]) <= arrived) {
         stuckSeconds_ = 0.0f;
         if (++next_ >= path_.size()) {
-            arrive();
+            if (interest_) {
+                interest_->goThere = false; // there: now look around for a while
+                path_.clear();
+                next_ = 0;
+            } else {
+                arrive();
+            }
         }
     } else if (walking) {
         if (travelled < type_.walkSpeed * stepSeconds * stuckShare &&
@@ -291,6 +407,9 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
             stuckSeconds_ += stepSeconds;
             if (stuckSeconds_ >= type_.retrySeconds) {
                 path_.clear();
+                if (interest_) {
+                    interest_->goThere = false; // cannot get there: look from here
+                }
             }
         } else {
             stuckSeconds_ = 0.0f;

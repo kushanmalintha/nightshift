@@ -23,6 +23,7 @@ struct FrameStats {
     std::string prompt;      // what E would do
     std::vector<std::string> visibility; // F2: the value and what makes it
     std::vector<std::string> guards;     // F3: what each guard is doing
+    std::vector<std::string> noise;      // F4: each sound and who hears it
 };
 
 // The Dear ImGui debug panel. The window and its OpenGL context must outlive this object.

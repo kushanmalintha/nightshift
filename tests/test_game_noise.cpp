@@ -81,3 +81,17 @@ TEST_CASE("the player reports moving, running and landing") {
     CHECK(landings == 1);
     CHECK_FALSE(player.moving());
 }
+
+TEST_CASE("a movement that can be heard makes a noise event") {
+    const Movement running{true, false, true, true, false};
+    const auto event = movementEvent(running, 18.0f, {1, 0, 2});
+    REQUIRE(event);
+    CHECK(event->source == ns::world::NoiseSource::Run);
+    CHECK(event->radius == 18.0f);
+    CHECK(event->position.z == 2.0f);
+    CHECK(movementEvent({false, false, false, true, true}, 14.0f, {})->source ==
+          ns::world::NoiseSource::Landing);
+    CHECK_FALSE(movementEvent({}, 0.0f, {}));
+    CHECK(shippedNoise().coin == doctest::Approx(12.0f));
+    CHECK(shippedNoise().sound.closedDoorMultiplier == doctest::Approx(0.4f));
+}

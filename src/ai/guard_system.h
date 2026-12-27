@@ -14,14 +14,17 @@ public:
     GuardSystem(const world::Level& level, const GuardSettings& settings, const world::World& world,
                 core::Logger& log);
 
-    // One fixed tick. Guards cannot walk through the player.
+    // One fixed tick. Guards cannot walk through the player. stimuli is what they can see
+    // and hear this tick.
     void update(world::World& world, const world::Capsule& player, float gravity,
-                float stepSeconds);
+                float stepSeconds, const Stimuli& stimuli = {});
 
     std::span<const Guard> guards() const { return guards_; }
     const world::NavGrid& grid(std::size_t guard) const { return *grids_[gridOf_[guard]]; }
 
     std::vector<world::Light> flashlights(float alpha = 1.0f) const;
+    // What blocks light, in the order of the flashlights.
+    std::vector<world::Aabb> shadowBoxes() const;
 
 private:
     core::Logger& log_;
