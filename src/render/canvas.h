@@ -3,6 +3,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
+#include <array>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -20,6 +21,9 @@ public:
     void clear() { vertices_.clear(); }
 
     void rect(float x, float y, float width, float height, const glm::vec4& color);
+
+    // Any four-cornered shape, corners in order round it, blending between their colours.
+    void quad(const std::array<glm::vec2, 4>& corners, const std::array<glm::vec4, 4>& colors);
 
     // A box with rounded corners and a border drawn inside its edge.
     void panel(float x, float y, float width, float height, float radius, float borderWidth,

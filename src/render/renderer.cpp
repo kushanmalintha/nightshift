@@ -118,6 +118,7 @@ void Renderer::setLevel(const world::Level& level, std::span<const world::Light>
     lampCount_ = lights_.size();
     const auto torches = flashlights.first(std::min(flashlights.size(), world::maxFlashlights));
     lights_.insert(lights_.end(), torches.begin(), torches.end());
+    torchCount_ = torches.size();
     ambient_ = level.ambientLight;
     shadowMaps_.setLights(lights_);
     shadowCache_.reset(lights_);
@@ -150,8 +151,8 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     // Everything that can cast a changing shadow.
     std::vector<world::Box> casters(scene.movingBoxes.begin(), scene.movingBoxes.end());
     updateFigures(scene.figures, casters);
-    const std::size_t torches = std::min(scene.flashlights.size(), lights_.size() - lampCount_);
-    for (std::size_t i = 0; i < torches; ++i) {
+    torchCount_ = std::min(scene.flashlights.size(), lights_.size() - lampCount_);
+    for (std::size_t i = 0; i < torchCount_; ++i) {
         lights_[lampCount_ + i] = scene.flashlights[i];
         shadowCache_.setLight(lampCount_ + i, scene.flashlights[i]);
         shadowMaps_.moveLight(lampCount_ + i, scene.flashlights[i]);
@@ -240,7 +241,7 @@ void Renderer::drawShadowDebug(std::size_t light, int width, int height) const {
 }
 
 int Renderer::shadowedLightCount() const {
-    return static_cast<int>(std::count_if(lights_.begin(), lights_.end(),
+    return static_cast<int>(std::count_if(lights_.begin(), lights_.begin() + lightCount(),
                                           [](const world::Light& l) { return l.castsShadow; }));
 }
 
@@ -248,7 +249,7 @@ void Renderer::uploadLights(std::span<const float> lightLevels) const {
     const GLuint program = litShader_.id();
     glProgramUniform1i(program, glGetUniformLocation(program, "uLightCount"), lightCount());
 
-    for (std::size_t i = 0; i < lights_.size(); ++i) {
+    for (std::size_t i = 0; i < lampCount_ + torchCount_; ++i) {
         const world::Light& light = lights_[i];
         const auto location = [program, i](const char* field) {
             return glGetUniformLocation(program, std::format("uLights[{}].{}", i, field).c_str());

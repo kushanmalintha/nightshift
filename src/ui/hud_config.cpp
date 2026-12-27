@@ -30,9 +30,9 @@ glm::vec4 readColour(core::JsonObject& object, const char* key, const std::strin
 HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 2) {
+    if (const int version = root.integer("version", 0, 1000000); version != 3) {
         throw core::ConfigError(
-            std::format("{}: version: expected 2, found {}", fileName, version));
+            std::format("{}: version: expected 3, found {}", fileName, version));
     }
 
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
@@ -62,6 +62,18 @@ HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName
     config.ringRadius = read(awareness, "ringRadius", 4.0, 200.0);
     config.ringWidth = read(awareness, "ringWidth", 1.0, 100.0);
     awareness.finish();
+
+    auto status = root.object("status");
+    config.pulseSeconds = read(status, "pulseSeconds", 0.1, 10.0);
+    status.finish();
+
+    auto damage = root.object("damage");
+    config.timings.damageFadeSeconds = read(damage, "fadeSeconds", 0.05, 30.0);
+    config.timings.damageFullAt = read(damage, "fullAtDamage", 1.0, 1000.0);
+    config.damageOpacity = read(damage, "opacity", 0.0, 1.0);
+    config.damageEdgeShare = read(damage, "edgeShare", 0.01, 0.5);
+    damage.finish();
+    config.timings.messageSeconds = read(root, "messageSeconds", 0.1, 30.0);
 
     auto colours = root.object("colours");
     config.accent = readColour(colours, "accent", fileName);
@@ -103,6 +115,26 @@ std::string_view noiseName(int bars) {
         return "HIGH";
     }
     return bars == 3 ? "MEDIUM" : "LOW";
+}
+
+std::string_view statusName(game::SecurityStatus status) {
+    switch (status) {
+    case game::SecurityStatus::Suspected: return "SUSPECTED";
+    case game::SecurityStatus::Hunted: return "HUNTED";
+    case game::SecurityStatus::Spotted: return "SPOTTED";
+    case game::SecurityStatus::Lockdown: return "LOCKDOWN";
+    case game::SecurityStatus::Undetected: break;
+    }
+    return "UNDETECTED";
+}
+
+std::string_view failureReason(game::Failure failure) {
+    switch (failure) {
+    case game::Failure::Health: return "YOU WERE TAKEN DOWN";
+    case game::Failure::Seen: return "TOO MANY GUARDS SAW YOU";
+    case game::Failure::None: break;
+    }
+    return "";
 }
 
 std::string_view stanceName(game::Stance stance) {

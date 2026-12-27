@@ -65,7 +65,17 @@ public:
     std::optional<std::size_t> switchInView(const glm::vec3& origin, const glm::vec3& direction,
                                             float reach) const;
 
-    DoorUse useDoor(std::size_t index);
+    // hasKey: a guard, who can still use a door that a lockdown has sealed.
+    DoorUse useDoor(std::size_t index, bool hasKey = false);
+
+    // Shuts every door and seals it against anyone without a key. A door with somebody in it
+    // shuts once it is clear.
+    void lockDown();
+    bool lockedDown() const { return lockedDown_; }
+    // Whether the player can open the door.
+    bool locked(std::size_t index) const {
+        return doors_[index].definition.locked || lockedDown_;
+    }
 
     // Turns the switch's lamps off if any is on, otherwise on. Returns whether they are now on.
     bool useSwitch(std::size_t index);
@@ -104,6 +114,7 @@ private:
         DoorState state = DoorState::Closed;
         float open = 0.0f; // 0 closed, 1 fully open
         float previousOpen = 0.0f;
+        bool mustClose = false; // by the lockdown
     };
     struct LampRuntime {
         float flicker = 0.0f; // 0 steady, 1 can go dark
@@ -130,6 +141,7 @@ private:
     std::vector<float> levels_;
     float openSeconds_;
     FlickerSettings flicker_;
+    bool lockedDown_ = false;
 };
 
 } // namespace ns::world

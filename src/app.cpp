@@ -32,8 +32,9 @@ platform::WindowDesc windowDesc(const game::WindowConfig& config) {
     return {config.width, config.height, config.title, config.vsync, debugBuild};
 }
 
-game::Player playerAtEntry(const game::PlayerConfig& config, const world::EntryPoint& entry) {
-    return {config, entry.position, entry.facingDegrees};
+game::SessionSettings sessionSettings(const Settings& settings) {
+    return {settings.player,        settings.noise,        settings.guards,
+            settings.app.flicker,   settings.app.lighting, settings.hud.timings};
 }
 
 } // namespace
@@ -47,10 +48,7 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
       hudConfig_(settings.hud),
       root_(root),
       window_(windowDesc(settings.app.window)),
-      world_(level, settings.player.doorOpenSeconds, settings.app.flicker, settings.app.lighting),
-      guards_(level, settings.guards, world_, log),
-      player_(playerAtEntry(settings.player, level.entryPoints.front())),
-      hud_(settings.hud.timings) {
+      session_(level, sessionSettings(settings), log) {
     render::loadGl(&platform::Window::getGlProcAddress);
     log_.info("Graphics: {}", render::describeGl());
 
@@ -58,29 +56,24 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
         glDebug_.emplace(log_);
     }
     renderer_.emplace(root_ / "shaders", config_.render, config_.lighting);
-    world_.setFlashlights(guards_.flashlights());
-    renderer_->setLevel(level, guards_.flashlights());
+    renderer_->setLevel(level, session_.guards().allFlashlights());
     canvasRenderer_.emplace(root_ / "shaders");
     log_.info("Level \"{}\": {} boxes, {} doors, {} lights, {} guards", level.name,
               level.boxes.size(), level.doors.size(), level.lights.size(), level.guards.size());
     if (level.lights.size() > world::maxLights) {
         log_.warn("Only the first {} lights are used", world::maxLights);
     }
-    if (level.guards.size() > world::maxFlashlights) {
+    if (level.guards.size() + level.reinforcements.size() > world::maxFlashlights) {
         log_.warn("Only the first {} flashlights give light", world::maxFlashlights);
     }
     if (debugBuild) {
         overlay_.emplace(window_.handle());
     }
-    world_.setBodies(guards_.shadowBoxes());
-    sense(0.0f); // the meter is right from the first frame
 }
 
 int App::run(const RunOptions& options) {
     core::FixedTimestep timestep;
     ui::FrameStats stats;
-    stats.lightCount = renderer_->lightCount();
-    stats.shadowedLights = renderer_->shadowedLightCount();
     int shadowMapsDrawn = 0;
     window_.setCursorCaptured(options.captureMouse && !options.maxFrames);
 
@@ -116,13 +109,19 @@ int App::run(const RunOptions& options) {
         }
 
         const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-        const auto alpha = static_cast<float>(timestep.alpha());
+        // Nothing moves once the mission has failed, so the last tick is drawn as it ended.
+        const auto alpha = session_.failure() == game::Failure::None
+                               ? static_cast<float>(timestep.alpha())
+                               : 1.0f;
         const render::CameraView view = buildView(alpha, aspect);
         const std::vector<world::Box> boxes = movingBoxes(alpha);
         const std::vector<render::Figure> figures = guardFigures(alpha);
-        const std::vector<world::Light> torches = guards_.flashlights(alpha);
-        const auto counts = renderer_->draw(view, {boxes, world_.lightLevels(), figures, torches},
-                                            size.width, size.height);
+        const std::vector<world::Light> torches = session_.guards().flashlights(alpha);
+        const auto counts =
+            renderer_->draw(view, {boxes, session_.world().lightLevels(), figures, torches},
+                            size.width, size.height);
+        stats.lightCount = renderer_->lightCount();
+        stats.shadowedLights = renderer_->shadowedLightCount();
         stats.drawCalls = counts.drawCalls;
         stats.shadowMapsDrawn = counts.shadowMapsDrawn;
         shadowMapsDrawn += counts.shadowMapsDrawn;
@@ -140,17 +139,19 @@ int App::run(const RunOptions& options) {
             renderer_->drawLines(view, noiseDebugLines(), false);
         }
 
-        const game::Look& look = freeCamera_ ? freeCamera_->look() : player_.look();
-        const glm::vec3 position = freeCamera_ ? view.position : player_.feet();
+        const game::Player& player = session_.player();
+        const game::Look& look = freeCamera_ ? freeCamera_->look() : player.look();
+        const glm::vec3 position = freeCamera_ ? view.position : player.feet();
         stats.position[0] = position.x;
         stats.position[1] = position.y;
         stats.position[2] = position.z;
         stats.yawDegrees = look.yawDegrees();
         stats.pitchDegrees = look.pitchDegrees();
-        stats.mode = freeCamera_            ? "free camera"
-                     : !player_.onGround() ? "in the air"
-                     : player_.crouched()  ? "crouched"
-                                           : "standing";
+        stats.mode = freeCamera_          ? "free camera"
+                     : !player.onGround() ? "in the air"
+                     : player.crouched()  ? "crouched"
+                                          : "standing";
+        stats.health = session_.health().value();
         stats.prompt = prompt();
         stats.visibility = showVisibility_ ? visibilityLines() : std::vector<std::string>{};
         stats.guards = showGuards_ ? guardLines() : std::vector<std::string>{};
@@ -197,10 +198,11 @@ int App::run(const RunOptions& options) {
                   totalFrames / seconds);
     }
     log_.info("Shadow maps drawn: {}", shadowMapsDrawn);
-    log_.info("Visibility {:.0f}, noise {:.1f} m", visibility_, noiseMetres_);
-    const glm::vec3 feet = player_.feet();
-    log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}", feet.x, feet.y, feet.z,
-              player_.look().yawDegrees(), player_.crouched() ? "crouched" : "standing");
+    log_.info("Visibility {:.0f}, noise {:.1f} m", session_.visibility(), session_.noiseMetres());
+    const glm::vec3 feet = session_.player().feet();
+    log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}, health {:.0f}", feet.x, feet.y,
+              feet.z, session_.player().look().yawDegrees(),
+              session_.player().crouched() ? "crouched" : "standing", session_.health().value());
     for (const std::string& line : guardLines()) {
         log_.info("Guard {}", line);
     }
@@ -229,16 +231,20 @@ void App::handleInput() {
     const platform::MouseDelta mouse = window_.mouseDelta();
     if (freeCamera_) {
         freeCamera_->turn(mouse.x, mouse.y);
-    } else {
-        player_.turn(config_.camera, mouse.x, mouse.y);
+    } else if (session_.failure() == game::Failure::None) {
+        session_.turn(config_.camera, mouse.x, mouse.y);
         jumpRequested_ = jumpRequested_ || window_.wasPressed(Key::Space);
         useRequested_ = useRequested_ || window_.wasPressed(Key::E);
+    }
+    if (session_.failure() != game::Failure::None && window_.wasPressed(Key::Enter)) {
+        restart();
     }
     if (debugBuild && window_.wasPressed(Key::F5)) {
         if (freeCamera_) {
             freeCamera_.reset();
         } else {
-            freeCamera_.emplace(config_.camera, player_.eyePosition(1.0f), player_.look());
+            freeCamera_.emplace(config_.camera, session_.player().eyePosition(1.0f),
+                                session_.player().look());
         }
     }
 
@@ -282,87 +288,48 @@ void App::handleInput() {
     }
 }
 
+void App::restart() {
+    session_.restart();
+    jumpRequested_ = false;
+    useRequested_ = false;
+    noiseRings_.clear();
+}
+
 void App::tick(float stepSeconds) {
-    // Order from docs/ARCHITECTURE.md: player, then interactions, then the world.
+    if (session_.failure() != game::Failure::None) {
+        return;
+    }
+    game::TickInput input;
     if (freeCamera_) {
         freeCamera_->update(readFlyInput(), stepSeconds);
     } else {
-        // Guards are solid to the player. One already overlapping is left out, so that the
-        // player can always walk away.
-        std::vector<world::Aabb> solids(world_.solids().begin(), world_.solids().end());
-        for (const ai::Guard& guard : guards_.guards()) {
-            if (!world::overlaps(player_.capsule(), guard.bounds())) {
-                solids.push_back(guard.bounds());
-            }
-        }
-        player_.update(readPlayerInput(), solids, stepSeconds);
+        input.move = readPlayerInput();
+        input.use = useRequested_;
         jumpRequested_ = false;
-        if (useRequested_) {
-            interact();
-            useRequested_ = false;
-        }
+        useRequested_ = false;
     }
-    std::vector<world::Capsule> bodies{player_.capsule()};
-    for (const ai::Guard& guard : guards_.guards()) {
-        bodies.push_back(guard.capsule());
-    }
-    world_.update(stepSeconds, bodies);
-    sense(stepSeconds);
-    senseGuards(stepSeconds);
-}
+    session_.tick(input, stepSeconds);
 
-void App::senseGuards(float stepSeconds) {
-    const world::Pose pose = playerPose();
-    const ai::SightTarget player{pose.feet, pose.height, pose.moving, visibility_,
-                                 playerConfig_.visibility.sampleHeights};
-    guards_.update(world_, player_.capsule(), playerConfig_.gravity, stepSeconds,
-                   {&player, noises_, noise_.sound});
-    world_.setFlashlights(guards_.flashlights());
-    world_.setBodies(guards_.shadowBoxes());
-}
-
-world::Pose App::playerPose() const {
-    const bool moving = !freeCamera_ && player_.moving();
-    return {player_.feet(), player_.capsule().height, player_.crouched(), moving};
-}
-
-void App::sense(float stepSeconds) {
-    const world::Pose pose = playerPose();
-    visibility_ = world::visibility(world_, pose, playerConfig_.visibility);
-
-    const bool frozen = freeCamera_.has_value();
-    const game::Movement movement{pose.moving, pose.crouched, !frozen && player_.running(),
-                                  player_.onGround(), !frozen && player_.landed()};
-    noiseMetres_ = game::movementNoise(noise_, movement, world_.surfaceUnder(pose.feet));
-
-    noises_.clear();
-    if (const auto noise = game::movementEvent(movement, noiseMetres_, pose.feet)) {
-        noises_.push_back(*noise);
-    }
     std::erase_if(noiseRings_, [stepSeconds](NoiseRing& ring) {
         ring.secondsLeft -= stepSeconds;
         return ring.secondsLeft <= 0.0f;
     });
-    for (const world::NoiseEvent& noise : noises_) {
+    for (const world::NoiseEvent& noise : session_.noises()) {
         const bool single = noise.source == world::NoiseSource::Landing ||
                             noise.source == world::NoiseSource::Coin;
         noiseRings_.push_back({noise, single ? hudConfig_.timings.noiseHoldSeconds : 0.0f});
     }
-
-    const game::Stance stance = movement.crouched  ? game::Stance::Crouching
-                                : movement.running ? game::Stance::Running
-                                                   : game::Stance::Standing;
-    hud_.update(stepSeconds, {visibility_, noiseMetres_, movement.landed, stance});
 }
 
 std::vector<std::string> App::visibilityLines() const {
-    const world::Pose pose = playerPose();
+    const world::World& world = session_.world();
     std::vector<std::string> lines{
-        std::format("Visibility {:.0f}, noise {:.1f} m", visibility_, noiseMetres_),
-        std::format("Ambient    {:.2f}", world_.ambientLight())};
+        std::format("Visibility {:.0f}, noise {:.1f} m", session_.visibility(),
+                    session_.noiseMetres()),
+        std::format("Ambient    {:.2f}", world.ambientLight())};
     for (const world::LampShare& share :
-         world::lampShares(world_, pose, playerConfig_.visibility)) {
-        lines.push_back(std::format("{}  {:.2f}{}", world_.light(share.light).id, share.amount,
+         world::lampShares(world, session_.pose(), playerConfig_.visibility)) {
+        lines.push_back(std::format("{}  {:.2f}{}", world.light(share.light).id, share.amount,
                                     share.blockedSamples > 0
                                         ? std::format("  ({} of {} points in shadow)",
                                                       share.blockedSamples,
@@ -374,12 +341,20 @@ std::vector<std::string> App::visibilityLines() const {
 
 std::vector<std::string> App::guardLines() const {
     std::vector<std::string> lines;
-    for (const ai::Guard& guard : guards_.guards()) {
+    const game::Alarm& alarm = session_.alarm();
+    if (alarm.lockedDown()) {
+        lines.emplace_back("Lockdown");
+    } else if (alarm.ringing()) {
+        lines.push_back(
+            std::format("Alarm, lockdown in {:.0f} s", alarm.secondsToLockdown()));
+    }
+    for (const ai::Guard& guard : session_.guards().guards()) {
         const glm::vec3 feet = guard.capsule().feet;
         lines.push_back(std::format(
-            "{}: {}, awareness {:.0f}%, point {} of {}, at ({:.1f}, {:.1f}, {:.1f})", guard.id(),
-            ai::activityName(guard.activity()), guard.awareness() * 100.0f,
-            guard.routeIndex() + 1, guard.spawn().route.size(), feet.x, feet.y, feet.z));
+            "{}: {}, {}, awareness {:.0f}%, point {} of {}, at ({:.1f}, {:.1f}, {:.1f})",
+            guard.id(), ai::alertName(guard.state()), ai::activityName(guard.activity()),
+            guard.awareness() * 100.0f, guard.routeIndex() + 1, guard.spawn().route.size(),
+            feet.x, feet.y, feet.z));
     }
     return lines;
 }
@@ -393,11 +368,11 @@ std::vector<std::string> App::noiseLines() const {
         const world::NoiseEvent& noise = ring.noise;
         lines.push_back(std::format("{}, {:.1f} m in the open",
                                     world::noiseSourceName(noise.source), noise.radius));
-        for (const ai::Guard& guard : guards_.guards()) {
+        for (const ai::Guard& guard : session_.guards().guards()) {
             const ai::GuardType& type = guard.type();
             const glm::vec3 feet = guard.capsule().feet;
             const float reach =
-                ai::heardRadius(world_, noise_.sound, noise, feet, type.vision.eyeHeight,
+                ai::heardRadius(session_.world(), noise_.sound, noise, feet, type.vision.eyeHeight,
                                 type.hearingSensitivity);
             const float distance = glm::length(feet - noise.position);
             lines.push_back(std::format("  {}: reaches {:.1f} m, {:.1f} m away{}", guard.id(),
@@ -448,8 +423,8 @@ void addWedge(std::vector<render::LineVertex>& lines, const world::World& world,
 std::vector<render::LineVertex> App::gridLines() const {
     std::vector<render::LineVertex> lines;
     std::vector<const world::NavGrid*> drawn;
-    for (std::size_t i = 0; i < guards_.guards().size(); ++i) {
-        const world::NavGrid& nav = guards_.grid(i);
+    for (std::size_t i = 0; i < session_.guards().guards().size(); ++i) {
+        const world::NavGrid& nav = session_.guards().grid(i);
         if (std::find(drawn.begin(), drawn.end(), &nav) != drawn.end()) {
             continue;
         }
@@ -461,8 +436,8 @@ std::vector<render::LineVertex> App::gridLines() const {
             }
             glm::vec3 color{0.2f, 0.8f, 0.3f};
             if (const auto door = nav.door(cell)) {
-                color = world_.door(*door).locked ? glm::vec3(1.0f, 0.29f, 0.24f)
-                                                  : glm::vec3(1.0f, 0.71f, 0.33f);
+                color = session_.world().locked(*door) ? glm::vec3(1.0f, 0.29f, 0.24f)
+                                                       : glm::vec3(1.0f, 0.71f, 0.33f);
             }
             const glm::vec3 middle = lift(nav.center(cell));
             const glm::vec3 corners[4] = {middle + glm::vec3(-half, 0, -half),
@@ -479,7 +454,7 @@ std::vector<render::LineVertex> App::gridLines() const {
 
 std::vector<render::LineVertex> App::guardDebugLines() const {
     std::vector<render::LineVertex> lines;
-    for (const ai::Guard& guard : guards_.guards()) {
+    for (const ai::Guard& guard : session_.guards().guards()) {
         const auto& route = guard.spawn().route;
         for (std::size_t i = 0; i < route.size(); ++i) {
             const glm::vec3 color = i == guard.routeIndex() ? glm::vec3(1.0f, 0.9f, 0.2f)
@@ -495,17 +470,19 @@ std::vector<render::LineVertex> App::guardDebugLines() const {
         addLine(lines, torch.position, torch.position + torch.direction * 2.0f,
                 {1.0f, 0.71f, 0.33f});
 
-        // The view and the close awareness: grey with nothing, amber noticing, red detected.
+        // The view and the close awareness: grey with nothing, amber noticing or searching,
+        // red alerted.
         const ai::VisionSettings& vision = guard.type().vision;
-        const glm::vec3 state = guard.awareness() >= 1.0f ? glm::vec3(1.0f, 0.29f, 0.24f)
+        const glm::vec3 state = guard.state() == ai::AlertState::Alert
+                                    ? glm::vec3(1.0f, 0.29f, 0.24f)
                                 : guard.awareness() > 0.0f || guard.attention()
                                     ? glm::vec3(1.0f, 0.71f, 0.33f)
                                     : glm::vec3(0.55f);
         const float yaw = guard.pose().yawDegrees;
         const glm::vec3 feet = guard.capsule().feet;
-        addWedge(lines, world_, feet, yaw, vision.fovDegrees, vision.range, vision.eyeHeight,
+        addWedge(lines, session_.world(), feet, yaw, vision.fovDegrees, vision.range, vision.eyeHeight,
                  state);
-        addWedge(lines, world_, feet, yaw, vision.closeFovDegrees, vision.closeAwareness,
+        addWedge(lines, session_.world(), feet, yaw, vision.closeFovDegrees, vision.closeAwareness,
                  vision.eyeHeight, state);
 
         // The last place something was seen or heard.
@@ -524,8 +501,9 @@ std::vector<render::LineVertex> App::noiseDebugLines() const {
     std::vector<render::LineVertex> lines;
     for (const NoiseRing& ring : noiseRings_) {
         const world::NoiseEvent& noise = ring.noise;
-        const bool guards = !guards_.guards().empty();
-        const float ear = guards ? guards_.guards().front().type().vision.eyeHeight : 0.0f;
+        const bool guards = !session_.guards().guards().empty();
+        const float ear =
+            guards ? session_.guards().guards().front().type().vision.eyeHeight : 0.0f;
         glm::vec3 previousOpen{};
         glm::vec3 previousReach{};
         for (int i = 0; i <= segments; ++i) {
@@ -537,7 +515,7 @@ std::vector<render::LineVertex> App::noiseDebugLines() const {
             float high = noise.radius;
             for (int step = 0; guards && step < 10; ++step) {
                 const float middle = (low + high) * 0.5f;
-                const float left = noise.radius * ai::soundShare(world_, noise_.sound,
+                const float left = noise.radius * ai::soundShare(session_.world(), noise_.sound,
                                                                  noise.position,
                                                                  noise.position +
                                                                      direction * middle,
@@ -559,7 +537,7 @@ std::vector<render::LineVertex> App::noiseDebugLines() const {
 
 std::vector<render::Figure> App::guardFigures(float alpha) const {
     std::vector<render::Figure> figures;
-    for (const ai::Guard& guard : guards_.guards()) {
+    for (const ai::Guard& guard : session_.guards().guards()) {
         const ai::GuardPose pose = guard.pose(alpha);
         const ai::GuardType& type = guard.type();
         const float swing = std::sin(pose.walkPhase) * pose.walkAmount;
@@ -573,46 +551,33 @@ std::vector<render::Figure> App::guardFigures(float alpha) const {
 
 void App::drawInterface(platform::Size size, const render::CameraView& view, float alpha) {
     canvas_.clear();
-    game::HudState state = hud_.state();
-    state.guards = game::awarenessMarkers(world_, guards_.guards(), view.position,
-                                          view.projection * view.view, hudConfig_.markers, alpha);
+    game::HudState state = session_.hud();
+    state.guards = game::awarenessMarkers(session_.world(), session_.guards().guards(),
+                                          view.position, view.projection * view.view,
+                                          hudConfig_.markers, alpha);
     ui::drawHud(canvas_, state, hudConfig_, size.width, size.height);
     canvasRenderer_->draw(canvas_, size.width, size.height);
-}
-
-void App::interact() {
-    const glm::vec3 eye = player_.eyePosition(1.0f);
-    const glm::vec3 direction = player_.look().direction();
-
-    if (const auto wall = world_.switchInView(eye, direction, playerConfig_.interactReach)) {
-        world_.useSwitch(*wall);
-        return;
-    }
-    if (const auto door = world_.doorInView(eye, direction, playerConfig_.interactReach)) {
-        if (world_.useDoor(*door) == world::DoorUse::Locked) {
-            log_.info("Door {} is locked", world_.door(*door).id);
-        }
-    }
 }
 
 std::string App::prompt() const {
     if (freeCamera_) {
         return {};
     }
-    const glm::vec3 eye = player_.eyePosition(1.0f);
-    const glm::vec3 direction = player_.look().direction();
+    const world::World& world = session_.world();
+    const glm::vec3 eye = session_.player().eyePosition(1.0f);
+    const glm::vec3 direction = session_.player().look().direction();
 
-    if (const auto wall = world_.switchInView(eye, direction, playerConfig_.interactReach)) {
-        return world_.switchOn(*wall) ? "E: lights off" : "E: lights on";
+    if (const auto wall = world.switchInView(eye, direction, playerConfig_.interactReach)) {
+        return world.switchOn(*wall) ? "E: lights off" : "E: lights on";
     }
-    const auto door = world_.doorInView(eye, direction, playerConfig_.interactReach);
+    const auto door = world.doorInView(eye, direction, playerConfig_.interactReach);
     if (!door) {
         return {};
     }
-    if (world_.door(*door).locked) {
+    if (world.locked(*door)) {
         return "Door is locked";
     }
-    const world::DoorState state = world_.doorState(*door);
+    const world::DoorState state = world.doorState(*door);
     const bool open = state == world::DoorState::Open || state == world::DoorState::Opening;
     return open ? "E: close door" : "E: open door";
 }
@@ -630,11 +595,12 @@ std::string App::shadowViewName() const {
 
 std::vector<world::Box> App::movingBoxes(float alpha) const {
     std::vector<world::Box> boxes;
-    for (std::size_t i = 0; i < world_.doorCount(); ++i) {
-        boxes.push_back(world_.doorBox(i, alpha));
+    const world::World& world = session_.world();
+    for (std::size_t i = 0; i < world.doorCount(); ++i) {
+        boxes.push_back(world.doorBox(i, alpha));
     }
-    for (std::size_t i = 0; i < world_.switchCount(); ++i) {
-        boxes.push_back(world_.switchBox(i));
+    for (std::size_t i = 0; i < world.switchCount(); ++i) {
+        boxes.push_back(world.switchBox(i));
     }
     return boxes;
 }
@@ -658,8 +624,9 @@ game::MoveInput App::readFlyInput() const {
 render::CameraView App::buildView(float alpha, float aspect) const {
     constexpr float nearPlane = 0.05f;
     constexpr float farPlane = 200.0f;
-    const glm::vec3 eye = freeCamera_ ? freeCamera_->position(alpha) : player_.eyePosition(alpha);
-    const game::Look& look = freeCamera_ ? freeCamera_->look() : player_.look();
+    const glm::vec3 eye = freeCamera_ ? freeCamera_->position(alpha)
+                                      : session_.player().eyePosition(alpha);
+    const game::Look& look = freeCamera_ ? freeCamera_->look() : session_.player().look();
     return {glm::lookAt(eye, eye + look.direction(), glm::vec3(0, 1, 0)),
             glm::perspective(glm::radians(config_.camera.fovDegrees), aspect, nearPlane, farPlane),
             eye};

@@ -1,8 +1,10 @@
 #pragma once
 
+#include "ai/alert.h"
 #include "ai/guard_config.h"
 #include "ai/senses.h"
 #include "core/log.h"
+#include "core/rng.h"
 #include "world/nav_grid.h"
 #include "world/world.h"
 
@@ -32,6 +34,9 @@ enum class GuardActivity {
     Done,    // a route that runs once has ended
     Looking,       // stopped, facing something noticed
     Investigating, // walking over to a distraction
+    Searching,     // walking to where the player was, and looking round
+    Chasing,       // after the player
+    Attacking,     // close enough to strike
 };
 
 const char* activityName(GuardActivity activity);
@@ -40,11 +45,13 @@ const char* activityName(GuardActivity activity);
 world::Light flashlightAt(const FlashlightSettings& settings, const std::string& id,
                           const glm::vec3& feet, float yawDegrees);
 
-// One guard: walks a patrol route, sees and hears, and stops to look at what it notices.
-// The alert states come with M8 (D-032).
+// One guard: walks a patrol route, sees and hears, and acts on it according to its alert
+// state (GDD section 8).
 class Guard {
 public:
-    Guard(const world::GuardSpawn& spawn, const GuardType& type);
+    // random picks the places a search looks at.
+    Guard(const world::GuardSpawn& spawn, const GuardType& type,
+          const core::Rng& random = core::Rng(1));
 
     // One fixed tick. blockers are bodies the guard cannot walk through.
     void update(world::World& world, const world::NavGrid& grid,
@@ -55,6 +62,15 @@ public:
     const GuardType& type() const { return type_; }
     const world::GuardSpawn& spawn() const { return spawn_; }
     GuardActivity activity() const;
+    AlertState state() const { return brain_.state(); }
+    // Another guard says the player is there. Acted on at the next update.
+    void call(const glm::vec3& point) { call_ = point; }
+    // Alerted, with the player in view this tick.
+    bool seesPlayer() const { return seesPlayer_; }
+    // Where this guard is telling the others the player is, this tick.
+    std::optional<glm::vec3> callOut() const { return callOut_; }
+    // What its blows did to the player this tick.
+    float strikeDamage() const { return strikeDamage_; }
     // How sure the guard is that it has seen the player: 0 nothing, 1 detected.
     float awareness() const { return awareness_; }
     // Where the thing it is attending to is, if there is one.
@@ -72,32 +88,41 @@ public:
     world::Light flashlight(float alpha = 1.0f) const;
 
 private:
-    // Something seen or heard that the guard has stopped its route for.
-    struct Interest {
-        glm::vec3 point{};
-        float secondsLeft = 0.0f; // of looking, counted while nothing is in view
-        bool goThere = false;     // walk to it first
-        bool moved = false;       // left the route's path, so it must be planned again
-    };
+    // How a walk towards a goal is getting on.
+    enum class Travel { Moving, Door, Arrived, NoWay };
 
     void perceive(const world::World& world, const Stimuli& stimuli, float stepSeconds);
-    void attend(const glm::vec3& point, bool goThere);
-    void loseInterest();
+    void entered(AlertState from);
     // Each sets move and returns true if the guard is following its path this tick.
+    bool act(world::World& world, const world::NavGrid& grid, const Stimuli& stimuli,
+             float stepSeconds, core::Logger& log, glm::vec2& move);
     bool followRoute(world::World& world, const world::NavGrid& grid, float stepSeconds,
                      core::Logger& log, glm::vec2& move);
-    bool followInterest(world::World& world, const world::NavGrid& grid, float stepSeconds,
-                        glm::vec2& move);
+    bool investigate(world::World& world, const world::NavGrid& grid, float stepSeconds,
+                     glm::vec2& move);
+    bool search(world::World& world, const world::NavGrid& grid, float speed, float stepSeconds,
+                glm::vec2& move);
+    bool chase(world::World& world, const world::NavGrid& grid, const glm::vec3& player,
+               float stepSeconds, glm::vec2& move);
+    Travel travelTo(world::World& world, const world::NavGrid& grid, const glm::vec3& goal,
+                    float speed, float stepSeconds, glm::vec2& move);
+    void lookAround(const world::World& world, const world::NavGrid& grid, float stepSeconds);
+    void startLooking();
+    // Cannot get where it was going: what to do instead.
+    void giveUpOnGoal();
     // Turns to the next point of the path and steps towards it once roughly facing it.
-    glm::vec2 stepAlongPath(float stepSeconds);
+    glm::vec2 stepAlongPath(float speed, float stepSeconds);
     bool pathTo(const world::World& world, const world::NavGrid& grid, const glm::vec3& goal);
+    void dropPath();
     void arrive();
     void nextPoint();
+    std::size_t nearestRoutePoint() const;
     void plan(world::World& world, const world::NavGrid& grid, core::Logger& log);
     // Opens the door ahead. True if the guard has to stand and wait for it.
     bool handleDoorAhead(world::World& world, float stepSeconds);
     void closeDoorsBehind(world::World& world);
     void turnTowards(float yawDegrees, float stepSeconds);
+    void face(const glm::vec3& point, float stepSeconds);
 
     world::GuardSpawn spawn_;
     GuardType type_;
@@ -107,19 +132,44 @@ private:
     float walkPhase_ = 0.0f;
     float walkAmount_ = 0.0f;
 
-    GuardActivity activity_ = GuardActivity::Walking;
+    GuardActivity activity_ = GuardActivity::Walking; // of the patrol
     std::size_t target_ = 0;
     int direction_ = 1; // along a pingpong route
     std::vector<glm::vec3> path_;
     std::size_t next_ = 0; // of path_
     float waitLeft_ = 0.0f;
     float stuckSeconds_ = 0.0f;
+    float speed_ = 0.0f;                   // of the walk this tick
     std::vector<bool> warned_;             // route points already reported as unreachable
     std::vector<std::size_t> openedDoors_; // to close once past
 
+    core::Rng random_;
+    AlertBrain brain_;
     float awareness_ = 0.0f;
-    bool inView_ = false; // noticed, and seen this tick
-    std::optional<Interest> interest_;
+    bool noticed_ = false;    // sees enough of the player to stop for, this tick
+    bool seesPlayer_ = false; // alerted and seeing, this tick
+    std::optional<glm::vec3> point_; // what it is attending to
+    bool goThere_ = false;           // suspicious: walk to the point (a coin)
+    bool leftRoute_ = false;         // the patrol path no longer applies
+    bool backOnRoute_ = false;       // returning, and there
+    bool noWayBack_ = false;
+
+    // Searching and chasing.
+    glm::vec3 goal_{};
+    glm::vec3 plannedFor_{}; // the goal the path was made for
+    bool atGoal_ = false;    // looking round at the goal
+    bool searched_ = false;  // has been to the last known place, or given up on it
+    float lookLeft_ = 0.0f;
+    float lookYaw_ = 0.0f;
+    float repathLeft_ = 0.0f;
+    bool noPath_ = false; // the last search for a way to the goal found none
+
+    std::optional<glm::vec3> call_;
+    std::optional<glm::vec3> callOut_;
+    float callLeft_ = 0.0f;
+    float attackSeconds_ = 0.0f;
+    bool attacking_ = false;
+    float strikeDamage_ = 0.0f;
 };
 
 } // namespace ns::ai

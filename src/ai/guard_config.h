@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai/alert.h"
 #include "world/level.h"
 
 #include <nlohmann/json.hpp>
@@ -42,16 +43,47 @@ struct VisionSettings {
     float eyeHeight = 0.0f;
 };
 
+struct MeleeSettings {
+    float damage = 0.0f;
+    float reach = 0.0f;         // between the middles of the two bodies
+    float standDistance = 0.0f; // a chasing guard comes this close
+    float arcDegrees = 0.0f;    // how wide in front a blow reaches, full angle
+    float windupSeconds = 0.0f; // in reach before the first blow
+    float repeatSeconds = 1.0f; // between blows
+};
+
+// How a guard looks round for someone it has lost.
+struct SearchSettings {
+    float radius = 0.0f;      // around the last known place
+    float nearest = 0.0f;     // the other spots are at least this far from it
+    float lookSeconds = 0.0f; // at each spot
+    float lookDegrees = 0.0f; // to either side
+};
+
+// The alarm and what it leads to, for the whole building.
+struct AlarmSettings {
+    float lockdownAfterSeconds = 60.0f;
+    int extraGuardsOnLockdown = 0;
+    int failWhenSeenBy = 3; // guards seeing the player at once
+};
+
 // The parts of one type in data/guards.json that are used so far.
 struct GuardType {
     float walkSpeed = 0.0f;
+    float searchSpeed = 0.0f;
+    float chaseSpeed = 0.0f;
     float radius = 0.0f;
     float height = 0.0f;
     float stepHeight = 0.0f;
     float shadowWidth = 0.0f; // of the body, where it blocks light
     VisionSettings vision;
     float hearingSensitivity = 1.0f;
-    float suspiciousSeconds = 0.0f; // how long something noticed holds a guard
+    AlertTimers timers;
+    float callRadius = 0.0f;        // an alerted guard calls the guards this near
+    float callRepeatSeconds = 1.0f; // and again while it still sees the player
+    float repathSeconds = 0.0f;     // least time between new paths after a moving goal
+    SearchSettings search;
+    MeleeSettings melee;
     float turnDegreesPerSecond = 0.0f;
     float walkWithinDegrees = 0.0f; // turns on the spot until facing this close to the way
     float doorReach = 0.0f;         // how far ahead a closed door is opened
@@ -63,6 +95,7 @@ struct GuardType {
 struct GuardSettings {
     float cellSize = 0.5f; // of the navigation grid
     std::map<std::string, GuardType> types;
+    AlarmSettings alarm;
 };
 
 // Throws core::ConfigError for missing or unusable fields.

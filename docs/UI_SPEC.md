@@ -44,6 +44,8 @@ Panel 360 px wide, centred, top 28. Large word with an eye icon, and a line belo
 | Any guard Alert | SPOTTED | Red, pulsing, alarm icon |
 | Lockdown | LOCKDOWN | Red, solid, with countdown |
 
+As built in M8 (D-038): the countdown is a third line, "LOCKDOWN IN 42 S", while the alarm rings and before lockdown. "Alerted" counts the guards searching or after the player. The icons are a crossed-out eye, an open eye, a bell (spotted) and a padlock (lockdown). The panel grows if a line needs more than 360 px. A level without guards has no banner. "CHECKPOINT REACHED" shows under the banner for 2 s.
+
 ### 3.3 Minimap and clock (top right)
 Minimap 220 x 220 at the top right, showing the current floor label, walls, the player (accent arrow), guards (triangles with view cones, colour by state: grey calm, amber suspicious or searching, red alert), cameras (red dot with cone), the objective (white square). Below it a panel with the in-game clock (left, small) and elapsed mission time (right, large). Only guards the player has seen or heard are shown. Cones are shown only for guards currently seen.
 
@@ -85,7 +87,7 @@ A ring above a guard's head that fills as detection builds, with an icon:
 
 Label under it (SUSPICIOUS, SEARCHING, ALERT) in the small monospace style. Visible within 30 m and in line of sight, or for any guard that is aware of the player.
 
-As built in M7: the ring is 20 px in radius at reference scale (`data/hud.json`). A guard with nothing on its mind has no ring. One that has only heard something shows an empty ring with the question mark and SUSPICIOUS. SEARCHING comes with the alert states (M8).
+As built in M7: the ring is 20 px in radius at reference scale (`data/hud.json`). A guard with nothing on its mind has no ring. One that has only heard something shows an empty ring with the question mark and SUSPICIOUS. A searching guard has a full amber ring, the question mark and SEARCHING; an alerted one a full red ring, the exclamation mark and ALERT. Both show through walls. A returning guard has no label.
 
 ### 3.8 Off-screen guard marker (left and right edge)
 A small panel with an arrow and the distance (for example "GUARD 14 M"), shown for guards that are close (within 20 m), aware of the player, and off screen. The arrow points to their direction.
@@ -97,7 +99,10 @@ Key cap on the left (white square, black letter) and a label ("Hack terminal"). 
 A 8 px dot at the screen centre. It becomes a small ring when over an interactable object.
 
 ### 3.11 Damage feedback
-A red vignette that scales with recent damage (fades over 1.5 s). Heartbeat audio at health below 25.
+A red vignette that scales with recent damage (fades over 1.5 s). Heartbeat audio at health below 25. The vignette is built (M8); the heartbeat comes with audio (M9).
+
+### 3.12 Mission failed
+The view freezes and dims. A centred panel 600 x 260 shows "MISSION FAILED" in red, the reason ("YOU WERE TAKEN DOWN" or "TOO MANY GUARDS SAW YOU"), "ENTER: RETRY FROM CHECKPOINT" and "ESC: QUIT".
 
 ## 4. Mission briefing (`docs/ui/briefing.png`)
 
@@ -115,7 +120,7 @@ Buttons bottom right: BACK (outline) and CONTINUE TO LOADOUT (filled accent). Ke
 | Loadout | Pick 4 gadget slots from owned items, show carry counts, show entry point requirements |
 | Pause menu | Resume, Restart from checkpoint, Settings, Abandon mission |
 | Debrief | Payout, bonuses, medals, time, unlocks, "Continue" |
-| Mission failed | Reason (health, three guards), Retry from checkpoint, Abandon |
+| Mission failed | Reason (health, three guards), Retry from checkpoint, Abandon. A plain version is built (section 3.12) |
 | Settings | Controls, audio, graphics, accessibility |
 | Upgrade shop | Gadgets and upgrades with costs |
 

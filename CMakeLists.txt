@@ -80,6 +80,7 @@ nightshift_add_module(render
 )
 nightshift_add_module(ai
     SOURCES
+        src/ai/alert.cpp
         src/ai/guard.cpp
         src/ai/guard_config.cpp
         src/ai/guard_system.cpp
@@ -93,10 +94,12 @@ nightshift_add_module(game
         src/game/app_config.cpp
         src/game/awareness.cpp
         src/game/free_camera.cpp
+        src/game/health.cpp
         src/game/hud_state.cpp
         src/game/look.cpp
         src/game/noise.cpp
         src/game/player.cpp
+        src/game/session.cpp
     DEPENDS
         nightshift_core
         nightshift_platform

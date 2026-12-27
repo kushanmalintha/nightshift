@@ -13,8 +13,9 @@
 namespace ns::game {
 
 // The rings to draw for a camera at eye. A guard has one while it is aware of something,
-// and it is on screen. An unaware guard has none. One that is aware of the player shows
-// through walls and from any distance.
+// and it is on screen. An unaware guard has none. One that is aware of the player, whether
+// searching, alerted or having seen enough to stop for, shows through walls and from any
+// distance.
 std::vector<AwarenessMarker> awarenessMarkers(const world::World& world,
                                               std::span<const ai::Guard> guards,
                                               const glm::vec3& eye,

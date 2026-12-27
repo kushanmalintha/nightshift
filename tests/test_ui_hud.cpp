@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -73,4 +74,52 @@ TEST_CASE("the meter panel stays in the bottom left corner at any size") {
             CHECK(vertex.position.y <= static_cast<float>(height) - 31.0f * scale);
         }
     }
+}
+
+TEST_CASE("the banner names each state, and failure says why") {
+    using ns::game::SecurityStatus;
+    CHECK(statusName(SecurityStatus::Undetected) == "UNDETECTED");
+    CHECK(statusName(SecurityStatus::Suspected) == "SUSPECTED");
+    CHECK(statusName(SecurityStatus::Hunted) == "HUNTED");
+    CHECK(statusName(SecurityStatus::Spotted) == "SPOTTED");
+    CHECK(statusName(SecurityStatus::Lockdown) == "LOCKDOWN");
+    CHECK_FALSE(failureReason(ns::game::Failure::Health).empty());
+    CHECK_FALSE(failureReason(ns::game::Failure::Seen).empty());
+}
+
+TEST_CASE("the status banner is at the top centre, and only where there are guards") {
+    const HudConfig config = shippedHud();
+    for (const auto& [width, height] : {std::pair{1280, 720}, {3440, 1440}}) {
+        ns::game::HudState state;
+        ns::render::Canvas without;
+        drawHud(without, state, config, width, height);
+
+        state.guardCount = 6;
+        state.status = ns::game::SecurityStatus::Spotted;
+        state.lockdownSeconds = 42.0f;
+        ns::render::Canvas with;
+        drawHud(with, state, config, width, height);
+        REQUIRE(with.vertices().size() > without.vertices().size());
+
+        const float scale = static_cast<float>(height) / 900.0f;
+        const float middle = static_cast<float>(width) / 2.0f;
+        for (std::size_t i = without.vertices().size(); i < with.vertices().size(); ++i) {
+            const glm::vec2 at = with.vertices()[i].position;
+            CHECK(std::abs(at.x - middle) <= 200.0f * scale);
+            CHECK(at.y >= 27.0f * scale);
+            CHECK(at.y <= 133.0f * scale);
+        }
+    }
+}
+
+TEST_CASE("a failed mission covers the whole screen") {
+    ns::game::HudState state;
+    state.failure = ns::game::Failure::Seen;
+    ns::render::Canvas canvas;
+    drawHud(canvas, state, shippedHud(), 1280, 720);
+    bool covered = false;
+    for (const auto& vertex : canvas.vertices()) {
+        covered = covered || (vertex.position.x == 1280.0f && vertex.position.y == 0.0f);
+    }
+    CHECK(covered);
 }

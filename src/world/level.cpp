@@ -170,6 +170,14 @@ public:
         return guard;
     }
 
+    Checkpoint readCheckpoint(core::JsonObject& item) {
+        Checkpoint checkpoint;
+        checkpoint.id = readId(item);
+        checkpoint.position = readPosition(item);
+        item.finish();
+        return checkpoint;
+    }
+
     EntryPoint readEntryPoint(core::JsonObject& item) {
         EntryPoint entry;
         entry.id = readId(item);
@@ -241,6 +249,16 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
             level.guards.push_back(loader.readGuard(item));
         }
     }
+    if (root.has("reinforcements")) {
+        for (core::JsonObject& item : root.objects("reinforcements")) {
+            level.reinforcements.push_back(loader.readGuard(item));
+        }
+    }
+    if (root.has("checkpoints")) {
+        for (core::JsonObject& item : root.objects("checkpoints")) {
+            level.checkpoints.push_back(loader.readCheckpoint(item));
+        }
+    }
     for (core::JsonObject& item : root.objects("entryPoints")) {
         level.entryPoints.push_back(loader.readEntryPoint(item));
     }
@@ -250,7 +268,7 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
 
     // Parts of the format that later milestones read.
     root.ignore({"description", "floors", "props", "terminals", "cameras", "objectives",
-                 "checkpoints", "zones"});
+                 "zones"});
     root.finish();
     return level;
 }

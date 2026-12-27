@@ -33,3 +33,31 @@ TEST_CASE("a landing stays on the noise meter for a moment") {
     }
     CHECK(tracker.state().noiseMetres == 0.0f);
 }
+
+TEST_CASE("damage turns the edges red, and they fade") {
+    HudTracker tracker({0.15f, 0.4f, 1.5f, 25.0f, 2.0f});
+    tracker.update(tick, {.damage = 25.0f});
+    CHECK(tracker.state().damageFlash == doctest::Approx(1.0f));
+    for (int i = 0; i < 45; ++i) { // half the fade
+        tracker.update(tick, {});
+    }
+    CHECK(tracker.state().damageFlash == doctest::Approx(0.5f).epsilon(0.02));
+    for (int i = 0; i < 46; ++i) {
+        tracker.update(tick, {});
+    }
+    CHECK(tracker.state().damageFlash == 0.0f);
+}
+
+TEST_CASE("the checkpoint message stays a moment") {
+    HudTracker tracker({0.15f, 0.4f, 1.5f, 25.0f, 2.0f});
+    tracker.update(tick, {.checkpoint = true});
+    CHECK(tracker.state().checkpointMessage);
+    for (int i = 0; i < 110; ++i) {
+        tracker.update(tick, {});
+    }
+    CHECK(tracker.state().checkpointMessage);
+    for (int i = 0; i < 20; ++i) {
+        tracker.update(tick, {});
+    }
+    CHECK_FALSE(tracker.state().checkpointMessage);
+}

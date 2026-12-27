@@ -20,6 +20,7 @@ struct FrameStats {
     float yawDegrees = 0.0f;
     float pitchDegrees = 0.0f;
     const char* mode = "";   // standing, crouched, in the air, free camera
+    float health = 0.0f;
     std::string prompt;      // what E would do
     std::vector<std::string> visibility; // F2: the value and what makes it
     std::vector<std::string> guards;     // F3: what each guard is doing

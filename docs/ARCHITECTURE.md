@@ -4,7 +4,7 @@ This describes how the code is organised. If you change a structural rule, recor
 
 ## 1. Overview
 
-One executable. A single-threaded main loop at first. Systems are plain C++ classes owned by an `App` object (`src/app.cpp`, part of the executable, not a module). There is no engine layer and no ECS library. Entities are simple structs held in typed vectors.
+One executable. A single-threaded main loop at first. The mission being played is a `game::Session` (world, guards, player and rules), which runs without a window so that tests can drive it. An `App` object (`src/app.cpp`, part of the executable, not a module) owns the session, the window and the renderer. There is no engine layer and no ECS library. Entities are simple structs held in typed vectors.
 
 ```
                  +-----------------------------+
@@ -86,7 +86,7 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 
 ### ai
 - A* with path smoothing over the navigation grid. Locked doors are not passed.
-- Guard brain: perception (vision and hearing), memory (last known position, alert level), state machine (see GDD section 8), steering along paths. So far guards walk their routes, work doors, see and hear, and stop to look (M7); the states are M8.
+- Guard brain: perception (vision and hearing), memory (last known position, alert level), state machine (see GDD section 8), steering along paths. `AlertBrain` decides which state a guard is in and `Guard` what it does there (D-034).
 - Vision: view wedge test, then raycasts through the world, then detection builds up by `visibility x distanceFactor x motionFactor` (D-030).
 - Hearing: receives noise events, reduces the radius by walls and doors along the straight line (D-033).
 - Guard communication: alerts spread to nearby guards by event.
@@ -96,7 +96,7 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 miniaudio device, a small mixer, a library of sounds synthesized at startup (footsteps per surface, doors, alarm, hum, radio tones), 3D positional playback with distance attenuation and a simple low-pass for occlusion.
 
 ### game
-Player controller, gadgets, interaction system, inventory, mission and objective logic, game states (menu, briefing, loadout, playing, paused, debrief), save and load, difficulty settings.
+The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, game states (menu, briefing, loadout, playing, paused, debrief), save and load, difficulty settings.
 
 ### ui
 HUD (see `docs/UI_SPEC.md`), menus, briefing screen. Dear ImGui is used for debug panels and the level editor only. The player-facing UI is drawn with the 2D batch and bitmap font.

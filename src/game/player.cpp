@@ -14,9 +14,9 @@ namespace ns::game {
 PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fileName,
                                std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 2) {
+    if (const int version = root.integer("version", 0, 1000000); version != 3) {
         throw core::ConfigError(
-            std::format("{}: version: expected 2, found {}", fileName, version));
+            std::format("{}: version: expected 3, found {}", fileName, version));
     }
 
     const auto read = [&root](const char* key, double min, double max) {
@@ -50,9 +50,15 @@ PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fi
             std::format("{}: visibility.sampleHeights: needs at least one height", fileName));
     }
 
+    config.health = read("health", 1.0, 10000.0);
+    config.healthStep = read("healthStep", 1.0, 10000.0);
+    config.healthRegenPerSecond = read("healthRegenPerSecond", 0.0, 1000.0);
+    config.fallDamageStartsAt = read("fallDamageStartsAt", 0.5, 1000.0);
+    config.fallLethalAt = read("fallLethalAt", 1.0, 1000.0);
+    config.checkpointReach = read("checkpointReach", 0.1, 20.0);
+
     // Part of the format, used by later milestones.
-    root.ignore({"health", "healthStep", "healthRegenPerSecond", "fallDamageStartsAt",
-                 "fallLethalAt", "carryLimits"});
+    root.ignore({"carryLimits"});
     root.finish();
 
     if (config.heightCrouched < config.capsuleRadius * 2.0f ||
@@ -64,6 +70,10 @@ PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fi
             "and each eye height no higher than its body",
             fileName));
     }
+    if (config.fallLethalAt <= config.fallDamageStartsAt) {
+        throw core::ConfigError(
+            std::format("{}: fallLethalAt must be more than fallDamageStartsAt", fileName));
+    }
     return config;
 }
 
@@ -71,6 +81,7 @@ Player::Player(const PlayerConfig& config, const glm::vec3& feet, float yawDegre
     : config_(config),
       body_{feet, 0.0f, true},
       look_(yawDegrees),
+      peakY_(feet.y),
       eyeHeight_(config.eyeHeightStanding),
       previousEye_(feet + glm::vec3(0, config.eyeHeightStanding, 0)) {}
 
@@ -121,6 +132,11 @@ void Player::update(const PlayerInput& input, std::span<const world::Aabb> solid
     moving_ = travelled > 1e-4f || !body_.onGround;
     running_ = input.run && !crouched_ && body_.onGround && travelled > 1e-4f;
     landed_ = !wasOnGround && body_.onGround;
+    peakY_ = std::max(peakY_, body_.feet.y);
+    fallHeight_ = landed_ ? peakY_ - body_.feet.y : 0.0f;
+    if (body_.onGround) {
+        peakY_ = body_.feet.y;
+    }
 
     // The view glides between standing and crouched height.
     const float target = crouched_ ? config_.eyeHeightCrouched : config_.eyeHeightStanding;

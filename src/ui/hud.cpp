@@ -3,9 +3,12 @@
 #include "render/bitmap_font.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <string>
+
+#include <glm/gtc/constants.hpp>
 
 namespace ns::ui {
 namespace {
@@ -146,6 +149,7 @@ void drawMarker(render::Canvas& canvas, const game::AwarenessMarker& marker,
                 marker.detected ? "!" : "?", icon, 0, colour);
 
     const std::string_view label = marker.detected    ? "ALERT"
+                                   : marker.searching ? "SEARCHING"
                                    : marker.attending ? "SUSPICIOUS"
                                                       : "";
     if (!label.empty()) {
@@ -157,6 +161,155 @@ void drawMarker(render::Canvas& canvas, const game::AwarenessMarker& marker,
     }
 }
 
+float scaleFor(int height) {
+    return static_cast<float>(height) / referenceHeight;
+}
+
+int pixelFor(float reference, float scale) {
+    return std::max(1, static_cast<int>(std::lround(reference * scale)));
+}
+
+// Draws text with its middle at x.
+void centredText(render::Canvas& canvas, float x, float y, std::string_view text, int pixel,
+                 int spacing, const glm::vec4& colour) {
+    const auto wide = static_cast<float>(render::textWidth(text, spacing) * pixel);
+    canvas.text(std::round(x - wide / 2.0f), std::round(y), text, pixel, spacing, colour);
+}
+
+// The banner icons, so that the state does not rest on colour alone.
+using Icon = std::array<std::string_view, 7>;
+constexpr Icon eyeIcon{"...#####...", ".##.....##.", "#...###...#", "#...###...#",
+                       "#...###...#", ".##.....##.", "...#####..."};
+constexpr Icon hiddenIcon{"...#####.##", ".##.....##.", "#...###.#.#", "#...##.#..#",
+                          "#...#.#...#", ".##.#...##.", "..######..."};
+constexpr Icon alarmIcon{".....#.....", "...#####...", "..#######..", "..#######..",
+                         "..#######..", ".#########.", "....###...."};
+constexpr Icon lockIcon{"...#####...", "..##...##..", "..##...##..", ".#########.",
+                        ".####.####.", ".####.####.", ".#########."};
+constexpr int iconWidth = 11;
+
+void drawIcon(render::Canvas& canvas, const Icon& icon, float x, float y, int pixel,
+              const glm::vec4& colour) {
+    const auto size = static_cast<float>(pixel);
+    for (std::size_t row = 0; row < icon.size(); ++row) {
+        for (std::size_t column = 0; column < icon[row].size(); ++column) {
+            if (icon[row][column] == '#') {
+                canvas.rect(x + static_cast<float>(column) * size,
+                            y + static_cast<float>(row) * size, size, size, colour);
+            }
+        }
+    }
+}
+
+// The status banner, top centre (section 3.2).
+void drawStatus(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
+                int width, int height) {
+    using game::SecurityStatus;
+    const float scale = scaleFor(height);
+    const auto at = [scale](float reference) { return std::round(reference * scale); };
+    const float middle = std::round(static_cast<float>(width) / 2.0f);
+    const bool countdown = state.lockdownSeconds >= 0.0f;
+
+    // Wide enough for the line under the word, whose pixels do not scale evenly.
+    const int small = pixelFor(1.6f, scale);
+    const std::string alerted =
+        std::format("{} OF {} GUARDS ALERTED", state.guardsAlerted, state.guardCount);
+    const float half = std::max(
+        at(180), static_cast<float>(render::textWidth(alerted, labelSpacing) * small) / 2.0f +
+                     at(16));
+    canvas.panel(middle - half, at(28), half * 2.0f, at(countdown ? 104.0f : 80.0f), at(4),
+                 std::max(1.0f, at(1)), panelFill, panelBorder);
+
+    glm::vec4 colour = config.accent;
+    const Icon* icon = &hiddenIcon;
+    bool pulses = false;
+    switch (state.status) {
+    case SecurityStatus::Undetected: break;
+    case SecurityStatus::Suspected:
+        colour = config.warning;
+        icon = &eyeIcon;
+        break;
+    case SecurityStatus::Hunted:
+        colour = config.warning;
+        icon = &eyeIcon;
+        pulses = true;
+        break;
+    case SecurityStatus::Spotted:
+        colour = config.danger;
+        icon = &alarmIcon;
+        pulses = true;
+        break;
+    case SecurityStatus::Lockdown:
+        colour = config.danger;
+        icon = &lockIcon;
+        break;
+    }
+    if (pulses) {
+        const float beat = std::cos(glm::two_pi<float>() * state.seconds / config.pulseSeconds);
+        colour.a = 0.7f + 0.3f * beat;
+    }
+
+    const int big = pixelFor(3.4f, scale);
+    const std::string_view word = statusName(state.status);
+    const auto wordWide = static_cast<float>(render::textWidth(word, labelSpacing) * big);
+    const float iconWide = static_cast<float>(iconWidth * big);
+    const float gap = at(12);
+    const float left = std::round(middle - (iconWide + gap + wordWide) / 2.0f);
+    drawIcon(canvas, *icon, left, at(44), big, colour);
+    canvas.text(left + iconWide + gap, at(44), word, big, labelSpacing, colour);
+
+    centredText(canvas, middle, at(80), alerted, small, labelSpacing, textMuted);
+    if (countdown) {
+        centredText(canvas, middle, at(104),
+                    std::format("LOCKDOWN IN {} S",
+                                static_cast<int>(std::ceil(state.lockdownSeconds))),
+                    small, labelSpacing, config.danger);
+    }
+}
+
+// Red edges after being hurt (section 3.11).
+void drawDamage(render::Canvas& canvas, float flash, const HudConfig& config, int width,
+                int height) {
+    if (flash <= 0.0f) {
+        return;
+    }
+    const auto w = static_cast<float>(width);
+    const auto h = static_cast<float>(height);
+    const float deep = std::round(config.damageEdgeShare * h);
+    glm::vec4 edge = config.danger;
+    edge.a = config.damageOpacity * flash;
+    glm::vec4 inner = edge;
+    inner.a = 0.0f;
+    const std::array<glm::vec4, 4> colours{edge, edge, inner, inner};
+
+    canvas.quad({glm::vec2{0, 0}, {w, 0}, {w - deep, deep}, {deep, deep}}, colours);
+    canvas.quad({glm::vec2{w, 0}, {w, h}, {w - deep, h - deep}, {w - deep, deep}}, colours);
+    canvas.quad({glm::vec2{w, h}, {0, h}, {deep, h - deep}, {w - deep, h - deep}}, colours);
+    canvas.quad({glm::vec2{0, h}, {0, 0}, {deep, deep}, {deep, h - deep}}, colours);
+}
+
+// Over everything once the mission is lost (section 3.12).
+void drawFailure(render::Canvas& canvas, game::Failure failure, const HudConfig& config,
+                 int width, int height) {
+    const float scale = scaleFor(height);
+    const auto at = [scale](float reference) { return std::round(reference * scale); };
+    const float middle = std::round(static_cast<float>(width) / 2.0f);
+    const float top = std::round(static_cast<float>(height) / 2.0f) - at(130);
+
+    canvas.rect(0, 0, static_cast<float>(width), static_cast<float>(height),
+                {0.0f, 0.0f, 0.0f, 0.65f});
+    canvas.panel(middle - at(300), top, at(600), at(260), at(4), std::max(1.0f, at(1)), panelFill,
+                 panelBorder);
+    centredText(canvas, middle, top + at(36), "MISSION FAILED", pixelFor(5, scale), labelSpacing,
+                config.danger);
+    centredText(canvas, middle, top + at(108), failureReason(failure), pixelFor(2, scale),
+                labelSpacing, textPrimary);
+    centredText(canvas, middle, top + at(170), "ENTER: RETRY FROM CHECKPOINT",
+                pixelFor(2, scale), labelSpacing, config.accent);
+    centredText(canvas, middle, top + at(210), "ESC: QUIT", pixelFor(2, scale), labelSpacing,
+                textMuted);
+}
+
 } // namespace
 
 void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
@@ -164,10 +317,22 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
     if (width <= 0 || height <= 0) {
         return;
     }
+    drawDamage(canvas, state.damageFlash, config, width, height);
     for (const game::AwarenessMarker& marker : state.guards) {
         drawMarker(canvas, marker, config, width, height);
     }
     MeterPanel(canvas, height).draw(state, config);
+    if (state.guardCount > 0) {
+        drawStatus(canvas, state, config, width, height);
+    }
+    if (state.checkpointMessage) {
+        const float scale = scaleFor(height);
+        centredText(canvas, static_cast<float>(width) / 2.0f, std::round(150 * scale),
+                    "CHECKPOINT REACHED", pixelFor(2, scale), labelSpacing, config.accent);
+    }
+    if (state.failure != game::Failure::None) {
+        drawFailure(canvas, state.failure, config, width, height);
+    }
 }
 
 } // namespace ns::ui

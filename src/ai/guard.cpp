@@ -17,7 +17,9 @@ namespace {
 constexpr float arrived = 0.05f;      // metres from a point that count as there
 constexpr float lookAhead = 0.1f;     // spacing of the samples that look for doors
 constexpr float closeMargin = 0.3f;   // beyond reach, so a door is not reopened at once
-constexpr float stuckShare = 0.25f;   // moving slower than this share of walking speed is stuck
+constexpr float stuckShare = 0.25f;   // moving slower than this share of its speed is stuck
+constexpr float goalMoved = 0.5f;     // a goal this far from where it was needs a new path
+constexpr int sweepTries = 8;
 
 float flatDistance(const glm::vec3& a, const glm::vec3& b) {
     return std::hypot(b.x - a.x, b.z - a.z);
@@ -34,6 +36,9 @@ const char* activityName(GuardActivity activity) {
     case GuardActivity::Done: return "done";
     case GuardActivity::Looking: return "looking";
     case GuardActivity::Investigating: return "investigating";
+    case GuardActivity::Searching: return "searching";
+    case GuardActivity::Chasing: return "chasing";
+    case GuardActivity::Attacking: return "attacking";
     }
     return "";
 }
@@ -57,9 +62,9 @@ world::Light flashlightAt(const FlashlightSettings& settings, const std::string&
     return light;
 }
 
-Guard::Guard(const world::GuardSpawn& spawn, const GuardType& type)
+Guard::Guard(const world::GuardSpawn& spawn, const GuardType& type, const core::Rng& random)
     : spawn_(spawn), type_(type), body_{spawn.position, 0.0f, true},
-      warned_(spawn.route.size(), false) {
+      warned_(spawn.route.size(), false), random_(random), brain_(type.timers) {
     // Face the way the route says, or towards where it leads.
     const world::Waypoint& first = spawn_.route.front();
     if (first.lookDegrees) {
@@ -96,14 +101,24 @@ world::Aabb Guard::shadowBox() const {
 }
 
 GuardActivity Guard::activity() const {
-    if (!interest_) {
-        return activity_;
+    switch (brain_.state()) {
+    case AlertState::Suspicious:
+        return goThere_ && !noticed_ ? GuardActivity::Investigating : GuardActivity::Looking;
+    case AlertState::Searching: return GuardActivity::Searching;
+    case AlertState::Alert:
+        return attacking_ ? GuardActivity::Attacking : GuardActivity::Chasing;
+    case AlertState::Calm:
+    case AlertState::Returning: break;
     }
-    return interest_->goThere && !inView_ ? GuardActivity::Investigating : GuardActivity::Looking;
+    return activity_;
 }
 
 std::optional<glm::vec3> Guard::attention() const {
-    return interest_ ? std::optional(interest_->point) : std::nullopt;
+    const AlertState state = brain_.state();
+    if (state == AlertState::Calm || state == AlertState::Returning) {
+        return std::nullopt;
+    }
+    return point_;
 }
 
 world::Light Guard::flashlight(float alpha) const {
@@ -117,11 +132,25 @@ void Guard::turnTowards(float yawDegrees, float stepSeconds) {
     yaw_ = std::fmod(yaw_, 360.0f);
 }
 
-void Guard::arrive() {
+void Guard::face(const glm::vec3& point, float stepSeconds) {
+    const glm::vec3 to = point - body_.feet;
+    if (std::hypot(to.x, to.z) > 1e-3f) {
+        turnTowards(core::yawOf(to.x, to.z), stepSeconds);
+    }
+}
+
+void Guard::dropPath() {
     path_.clear();
     next_ = 0;
+    stuckSeconds_ = 0.0f;
+    noPath_ = false;
+}
+
+void Guard::arrive() {
+    dropPath();
     waitLeft_ = spawn_.route[target_].waitSeconds;
     activity_ = GuardActivity::Waiting;
+    backOnRoute_ = brain_.state() == AlertState::Returning;
 }
 
 void Guard::nextPoint() {
@@ -154,6 +183,17 @@ void Guard::nextPoint() {
     }
 }
 
+std::size_t Guard::nearestRoutePoint() const {
+    std::size_t nearest = 0;
+    for (std::size_t i = 1; i < spawn_.route.size(); ++i) {
+        if (flatDistance(body_.feet, spawn_.route[i].position) <
+            flatDistance(body_.feet, spawn_.route[nearest].position)) {
+            nearest = i;
+        }
+    }
+    return nearest;
+}
+
 bool Guard::pathTo(const world::World& world, const world::NavGrid& grid,
                    const glm::vec3& goal) {
     const auto unlocked = [&world](std::size_t door) { return !world.door(door).locked; };
@@ -180,31 +220,32 @@ void Guard::plan(world::World& world, const world::NavGrid& grid, core::Logger& 
     waitLeft_ = type_.retrySeconds;
 }
 
-void Guard::attend(const glm::vec3& point, bool goThere) {
-    const bool moved = interest_ && interest_->moved;
-    if (goThere || moved) {
-        path_.clear(); // the old path leads somewhere else now
-        next_ = 0;
-    }
-    interest_ = Interest{point, type_.suspiciousSeconds, goThere, moved};
-}
-
-void Guard::loseInterest() {
-    if (interest_->moved) {
-        // Back to the route point it was heading for, from wherever it is now.
-        path_.clear();
-        next_ = 0;
-        activity_ = GuardActivity::Walking;
-    }
-    interest_.reset();
-}
-
 void Guard::perceive(const world::World& world, const Stimuli& stimuli, float stepSeconds) {
+    AlertSignals signals;
+    std::optional<glm::vec3> point;
+    bool coin = false;
     for (const world::NoiseEvent& noise : stimuli.noises) {
-        if (hears(world, stimuli.sound, noise, body_.feet, type_.vision.eyeHeight,
-                  type_.hearingSensitivity)) {
-            attend(noise.position, noise.source == world::NoiseSource::Coin);
+        if (!hears(world, stimuli.sound, noise, body_.feet, type_.vision.eyeHeight,
+                   type_.hearingSensitivity)) {
+            continue;
         }
+        if (noise.source == world::NoiseSource::Coin) {
+            if (brain_.state() == AlertState::Alert) {
+                continue; // too busy to fall for it
+            }
+            signals.distraction = true;
+            coin = true;
+        } else {
+            signals.heard = true;
+            coin = false;
+        }
+        point = noise.position; // the latest thing heard wins
+    }
+    if (call_) {
+        signals.called = true;
+        point = *call_;
+        coin = false;
+        call_.reset();
     }
 
     Sight sight;
@@ -216,13 +257,79 @@ void Guard::perceive(const world::World& world, const Stimuli& stimuli, float st
     } else {
         awareness_ = std::max(0.0f, awareness_ - stepSeconds / type_.vision.forgetSeconds);
     }
-    inView_ = sight.rate > 0.0f && awareness_ >= type_.vision.noticeAt;
-    if (inView_) {
-        attend(stimuli.player->feet, false); // what is seen outweighs what was heard
+    signals.awareness = awareness_;
+    signals.seen = sight.rate > 0.0f;
+    signals.noticed = signals.seen && awareness_ >= type_.vision.noticeAt;
+    signals.detected = signals.seen && awareness_ >= 1.0f;
+    noticed_ = signals.noticed;
+    // What is seen outweighs what was heard. An alerted guard needs only a glimpse.
+    if (signals.noticed || (signals.seen && brain_.state() == AlertState::Alert)) {
+        point = stimuli.player->feet;
+        coin = false;
+    }
+
+    signals.travelling = brain_.state() == AlertState::Suspicious ? goThere_ && !noticed_
+                                                                  : !searched_;
+    signals.backOnRoute = backOnRoute_;
+    signals.noWayBack = noWayBack_;
+
+    const AlertState before = brain_.state();
+    const bool changed = brain_.update(signals, stepSeconds);
+    seesPlayer_ = brain_.state() == AlertState::Alert && signals.seen;
+
+    if (point) {
+        point_ = point;
+        goThere_ = coin;
+        // A search or a chase makes for the new place.
+        if (brain_.state() == AlertState::Searching || brain_.state() == AlertState::Alert) {
+            goal_ = *point;
+            atGoal_ = false;
+            searched_ = false;
+        }
+    }
+    if (changed) {
+        entered(before);
     }
 }
 
-glm::vec2 Guard::stepAlongPath(float stepSeconds) {
+void Guard::entered(AlertState from) {
+    attacking_ = false;
+    attackSeconds_ = 0.0f;
+    backOnRoute_ = false;
+    noWayBack_ = false;
+    switch (brain_.state()) {
+    case AlertState::Suspicious: break;
+    case AlertState::Searching:
+    case AlertState::Alert:
+        dropPath();
+        leftRoute_ = true;
+        goal_ = point_.value_or(body_.feet);
+        atGoal_ = false;
+        searched_ = false;
+        callLeft_ = 0.0f; // call at once
+        break;
+    case AlertState::Returning:
+        dropPath();
+        leftRoute_ = false;
+        target_ = nearestRoutePoint();
+        activity_ = GuardActivity::Walking;
+        point_.reset();
+        break;
+    case AlertState::Calm:
+        if (from == AlertState::Suspicious && leftRoute_) {
+            // Back to the route point it was heading for, from wherever it is now.
+            dropPath();
+            activity_ = GuardActivity::Walking;
+        }
+        leftRoute_ = false;
+        goThere_ = false;
+        point_.reset();
+        break;
+    }
+}
+
+glm::vec2 Guard::stepAlongPath(float speed, float stepSeconds) {
+    speed_ = speed;
     const glm::vec3 to = path_[next_] - body_.feet;
     const float distance = std::hypot(to.x, to.z);
     const float wanted = distance > 1e-4f ? core::yawOf(to.x, to.z) : yaw_;
@@ -232,15 +339,205 @@ glm::vec2 Guard::stepAlongPath(float stepSeconds) {
         return glm::vec2(0.0f);
     }
     // Straight at the point whatever the facing, so the path is kept to.
-    return glm::vec2(to.x, to.z) / distance * std::min(distance, type_.walkSpeed * stepSeconds);
+    return glm::vec2(to.x, to.z) / distance * std::min(distance, speed * stepSeconds);
+}
+
+Guard::Travel Guard::travelTo(world::World& world, const world::NavGrid& grid,
+                              const glm::vec3& goal, float speed, float stepSeconds,
+                              glm::vec2& move) {
+    repathLeft_ = std::max(0.0f, repathLeft_ - stepSeconds);
+    const bool moved = flatDistance(goal, plannedFor_) > goalMoved;
+    if (noPath_ && !moved && repathLeft_ > 0.0f) {
+        return Travel::NoWay; // looked a moment ago: not again every tick
+    }
+    if (path_.empty() || (moved && repathLeft_ <= 0.0f)) {
+        const float stuck = stuckSeconds_;
+        plannedFor_ = goal;
+        repathLeft_ = type_.repathSeconds;
+        noPath_ = !pathTo(world, grid, goal);
+        if (noPath_) {
+            return Travel::NoWay;
+        }
+        stuckSeconds_ = stuck; // a moving goal does not hide being stuck
+    }
+    if (next_ >= path_.size()) {
+        return Travel::Arrived;
+    }
+    if (handleDoorAhead(world, stepSeconds)) {
+        return Travel::Door;
+    }
+    move = stepAlongPath(speed, stepSeconds);
+    return Travel::Moving;
+}
+
+bool Guard::investigate(world::World& world, const world::NavGrid& grid, float stepSeconds,
+                        glm::vec2& move) {
+    if (goThere_ && !noticed_) {
+        if (!leftRoute_ || flatDistance(*point_, plannedFor_) > goalMoved) {
+            dropPath(); // the patrol path leads somewhere else
+            leftRoute_ = true;
+        }
+        const Travel travel =
+            travelTo(world, grid, *point_, type_.walkSpeed, stepSeconds, move);
+        if (travel == Travel::Moving) {
+            return true;
+        }
+        if (travel != Travel::Door) {
+            goThere_ = false; // there, or no way there: look from here
+        }
+        return false;
+    }
+    if (point_) {
+        face(*point_, stepSeconds);
+    }
+    return false;
+}
+
+void Guard::startLooking() {
+    atGoal_ = true;
+    searched_ = true;
+    dropPath();
+    lookLeft_ = type_.search.lookSeconds;
+    lookYaw_ = yaw_;
+}
+
+void Guard::lookAround(const world::World& world, const world::NavGrid& grid,
+                       float stepSeconds) {
+    lookLeft_ -= stepSeconds;
+    if (lookLeft_ > 0.0f) {
+        const float side = lookLeft_ > type_.search.lookSeconds * 0.5f ? 1.0f : -1.0f;
+        turnTowards(lookYaw_ + side * type_.search.lookDegrees, stepSeconds);
+        return;
+    }
+    // Then on to another spot near where the player was last known to be.
+    const glm::vec3 centre = point_.value_or(body_.feet);
+    for (int i = 0; i < sweepTries; ++i) {
+        const float yaw = random_.nextFloat() * 360.0f;
+        const float nearest = std::min(type_.search.nearest, type_.search.radius);
+        const float metres =
+            nearest + random_.nextFloat() * (type_.search.radius - nearest);
+        glm::vec3 spot = centre + core::heading(yaw) * metres;
+        const auto floor = grid.standAt(spot.x, spot.z);
+        if (!floor) {
+            continue;
+        }
+        spot.y = *floor;
+        if (!pathTo(world, grid, spot)) {
+            continue;
+        }
+        // Not one that is only near through a wall: the walk there would lead away.
+        float length = 0.0f;
+        glm::vec3 from = body_.feet;
+        for (const glm::vec3& point : path_) {
+            length += flatDistance(from, point);
+            from = point;
+        }
+        if (length <= type_.search.radius * 2.0f) {
+            goal_ = spot;
+            plannedFor_ = spot;
+            atGoal_ = false;
+            return;
+        }
+        dropPath();
+    }
+    startLooking(); // nowhere to go: look the other way
+    lookYaw_ += 180.0f;
+}
+
+bool Guard::search(world::World& world, const world::NavGrid& grid, float speed,
+                   float stepSeconds, glm::vec2& move) {
+    if (atGoal_) {
+        lookAround(world, grid, stepSeconds);
+        return false;
+    }
+    const Travel travel = travelTo(world, grid, goal_, speed, stepSeconds, move);
+    if (travel == Travel::Arrived || travel == Travel::NoWay) {
+        startLooking();
+    }
+    return travel == Travel::Moving;
+}
+
+bool Guard::chase(world::World& world, const world::NavGrid& grid, const glm::vec3& player,
+                  float stepSeconds, glm::vec2& move) {
+    const float distance = flatDistance(body_.feet, player);
+    const bool level = std::abs(player.y - body_.feet.y) < type_.height * 0.5f;
+    const glm::vec3 to = player - body_.feet;
+    const bool facing =
+        std::abs(core::yawDifference(yaw_, core::yawOf(to.x, to.z))) <=
+        type_.melee.arcDegrees * 0.5f;
+
+    attacking_ = level && distance <= type_.melee.reach;
+    if (attacking_ && facing) {
+        attackSeconds_ += stepSeconds;
+        if (attackSeconds_ >= type_.melee.windupSeconds) {
+            strikeDamage_ = type_.melee.damage;
+            attackSeconds_ = type_.melee.windupSeconds - type_.melee.repeatSeconds;
+        }
+    } else if (!attacking_) {
+        attackSeconds_ = 0.0f;
+    }
+    if (level && distance <= type_.melee.standDistance) {
+        dropPath();
+        face(player, stepSeconds);
+        return false;
+    }
+    const Travel travel = travelTo(world, grid, player, type_.chaseSpeed, stepSeconds, move);
+    if (travel == Travel::Arrived || travel == Travel::NoWay) {
+        face(player, stepSeconds); // as near as it can get
+    }
+    return travel == Travel::Moving;
+}
+
+void Guard::giveUpOnGoal() {
+    dropPath();
+    switch (brain_.state()) {
+    case AlertState::Suspicious: goThere_ = false; break;
+    case AlertState::Searching: startLooking(); break;
+    case AlertState::Alert:
+        if (!seesPlayer_) {
+            startLooking();
+        }
+        break;
+    case AlertState::Calm:
+    case AlertState::Returning: break; // plan again
+    }
+}
+
+bool Guard::act(world::World& world, const world::NavGrid& grid, const Stimuli& stimuli,
+                float stepSeconds, core::Logger& log, glm::vec2& move) {
+    switch (brain_.state()) {
+    case AlertState::Calm:
+        return followRoute(world, grid, stepSeconds, log, move);
+    case AlertState::Returning: {
+        const bool following = followRoute(world, grid, stepSeconds, log, move);
+        noWayBack_ = activity_ == GuardActivity::Blocked || activity_ == GuardActivity::Done;
+        return following;
+    }
+    case AlertState::Suspicious:
+        return investigate(world, grid, stepSeconds, move);
+    case AlertState::Searching:
+        return search(world, grid, type_.searchSpeed, stepSeconds, move);
+    case AlertState::Alert:
+        if (seesPlayer_) {
+            atGoal_ = false;
+            return chase(world, grid, stimuli.player->feet, stepSeconds, move);
+        }
+        attacking_ = false;
+        attackSeconds_ = 0.0f;
+        return search(world, grid, type_.chaseSpeed, stepSeconds, move);
+    }
+    return false;
 }
 
 bool Guard::followRoute(world::World& world, const world::NavGrid& grid, float stepSeconds,
                         core::Logger& log, glm::vec2& move) {
     switch (activity_) {
     case GuardActivity::Done:
-    case GuardActivity::Looking:       // never a route activity
-    case GuardActivity::Investigating: // nor this
+    case GuardActivity::Looking: // the rest are never patrol activities
+    case GuardActivity::Investigating:
+    case GuardActivity::Searching:
+    case GuardActivity::Chasing:
+    case GuardActivity::Attacking:
         return false;
     case GuardActivity::Waiting:
         if (const auto look = spawn_.route[target_].lookDegrees) {
@@ -272,39 +569,8 @@ bool Guard::followRoute(world::World& world, const world::NavGrid& grid, float s
         activity_ = GuardActivity::OpeningDoor;
         return false;
     }
-    move = stepAlongPath(stepSeconds);
+    move = stepAlongPath(type_.walkSpeed, stepSeconds);
     return true;
-}
-
-bool Guard::followInterest(world::World& world, const world::NavGrid& grid, float stepSeconds,
-                           glm::vec2& move) {
-    Interest& interest = *interest_;
-    if (interest.goThere && !inView_) {
-        if (next_ >= path_.size() || !interest.moved) {
-            interest.moved = true;
-            if (!pathTo(world, grid, interest.point)) {
-                interest.goThere = false; // no way there: look from here
-                return false;
-            }
-        }
-        if (handleDoorAhead(world, stepSeconds)) {
-            return false;
-        }
-        move = stepAlongPath(stepSeconds);
-        return true;
-    }
-
-    const glm::vec3 to = interest.point - body_.feet;
-    if (std::hypot(to.x, to.z) > 1e-3f) {
-        turnTowards(core::yawOf(to.x, to.z), stepSeconds);
-    }
-    if (!inView_) {
-        interest.secondsLeft -= stepSeconds;
-        if (interest.secondsLeft <= 0.0f) {
-            loseInterest();
-        }
-    }
-    return false;
 }
 
 bool Guard::handleDoorAhead(world::World& world, float stepSeconds) {
@@ -332,7 +598,7 @@ bool Guard::handleDoorAhead(world::World& world, float stepSeconds) {
                     return true;
                 }
                 if (world.doorState(door) != world::DoorState::Opening) {
-                    world.useDoor(door);
+                    world.useDoor(door, true); // guards have keys for a lockdown
                     if (std::find(openedDoors_.begin(), openedDoors_.end(), door) ==
                         openedDoors_.end()) {
                         openedDoors_.push_back(door);
@@ -359,7 +625,7 @@ void Guard::closeDoorsBehind(world::World& world) {
         if (world::footprintDistance(world.doorway(door), body_.feet.x, body_.feet.z) <= clear) {
             return false;
         }
-        world.useDoor(door);
+        world.useDoor(door, true);
         return true;
     });
 }
@@ -369,11 +635,21 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
                    float stepSeconds, core::Logger& log) {
     previous_ = {body_.feet, yaw_, walkPhase_, walkAmount_};
     const glm::vec3 before = body_.feet;
+    callOut_.reset();
+    strikeDamage_ = 0.0f;
+    speed_ = 0.0f;
     perceive(world, stimuli, stepSeconds);
 
+    if (seesPlayer_) {
+        callLeft_ -= stepSeconds;
+        if (callLeft_ <= 0.0f) {
+            callOut_ = stimuli.player->feet;
+            callLeft_ = type_.callRepeatSeconds;
+        }
+    }
+
     glm::vec2 move{0.0f};
-    const bool following = interest_ ? followInterest(world, grid, stepSeconds, move)
-                                     : followRoute(world, grid, stepSeconds, log, move);
+    const bool following = act(world, grid, stimuli, stepSeconds, log, move);
     const bool walking = move != glm::vec2(0.0f);
 
     // Solids are copied only when there is a body to add to them.
@@ -391,25 +667,20 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
     if (following && next_ < path_.size() &&
         flatDistance(body_.feet, path_[next_]) <= arrived) {
         stuckSeconds_ = 0.0f;
-        if (++next_ >= path_.size()) {
-            if (interest_) {
-                interest_->goThere = false; // there: now look around for a while
-                path_.clear();
-                next_ = 0;
-            } else {
-                arrive();
-            }
+        // At the end of a patrol path the guard is at its route point. Other paths stay,
+        // so that travelTo knows it has arrived.
+        const bool patrol = brain_.state() == AlertState::Calm ||
+                            brain_.state() == AlertState::Returning;
+        if (++next_ >= path_.size() && patrol) {
+            arrive();
         }
     } else if (walking) {
-        if (travelled < type_.walkSpeed * stepSeconds * stuckShare &&
-                   flatDistance(before, path_[next_]) > type_.walkSpeed * stepSeconds) {
+        if (travelled < speed_ * stepSeconds * stuckShare &&
+            flatDistance(before, path_[next_]) > speed_ * stepSeconds) {
             // Something is in the way: wait, then look for the way again.
             stuckSeconds_ += stepSeconds;
             if (stuckSeconds_ >= type_.retrySeconds) {
-                path_.clear();
-                if (interest_) {
-                    interest_->goThere = false; // cannot get there: look from here
-                }
+                giveUpOnGoal();
             }
         } else {
             stuckSeconds_ = 0.0f;

@@ -4,11 +4,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M8: Alert state machine**
-- State: not started (M7 complete)
+- Current milestone: **M9: Interactions, gadgets and audio**
+- State: not started (M8 complete)
 - Last updated: 2026-12-27
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 147 of 147 pass in debug and release
+- Tests: 188 of 188 pass in debug and release
 
 ## Milestone checklist
 
@@ -20,7 +20,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M5 Visibility meter
 - [x] M6 Patrolling guard
 - [x] M7 Senses
-- [ ] M8 Alert state machine
+- [x] M8 Alert state machine
 - [ ] M9 Interactions, gadgets and audio
 - [ ] M10 Mission 1 playable
 - [ ] M11 Missions 2 and 3
@@ -34,7 +34,7 @@ Nothing yet.
 
 ## Next step
 
-Start M8. The five states with timers from `data/guards.json`, guards alerting each other, the alarm, lockdown, failure conditions and checkpoints. `ai::Guard` already has `awareness`, sight and hearing (`ai/senses`), and a small "stop and look, or walk to a coin" behaviour (D-032) for the states to replace.
+Start M9: interaction prompts, lockpicking, terminal hacking, takedown and body hiding, gadgets and HUD slots, synthesized audio. A body found by a guard raises its alert: add it to `ai::AlertSignals`. Anything new in the mission state goes in `game::Session::Snapshot` (D-036).
 
 ## Known issues
 
@@ -45,24 +45,41 @@ Start M8. The five states with timers from `data/guards.json`, guards alerting e
 | K-003 | The picture freezes while the window edge is being dragged (Windows blocks the event loop). | Drag the window border | low | Open |
 | K-006 | `stairs` and `ramp` level geometry are not loaded. Steps are built from boxes. | Use `type: stairs` | medium | Needed by M10 |
 | K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fix with interactions (M9) |
-| K-008 | No fall damage yet. | Fall from a height | low | With health (M8) |
+| K-008 | No fall damage yet. | Fall from a height | low | Fixed in M8 |
 | K-009 | Only the first 16 lights of a level are used (a warning is logged). | Load a level with 17 lights | medium | Check in M10 |
 | K-010 | Lamps have no visible fixture, so light and reflections have no visible source. | Look up in any room | low | Open |
 | K-011 | A guard's body casts a shadow on screen that the visibility value does not count. | Stand with a guard between you and a lamp | medium | Fixed in M7 (one box per guard, so not exact at the edges) |
-| K-012 | Guards walk through each other. | Give two guards crossing routes | medium | Needed by M10 |
+| K-012 | Guards walk through each other. Seen clearly when several chase at once. | Give two guards crossing routes, or wait for a lockdown | medium | Needed by M10 |
 | K-013 | Guards cannot change floor: a navigation grid covers one floor height. | Route a guard between floors | medium | Needed by M10 (with K-006) |
 | K-014 | Sound goes in a straight line, so it is muffled by a wall even when it could come round through an open door. | Walk in a room, guard in the corridor beside its open door | low | Open (D-033) |
-| K-015 | A guard that has detected the player only stares. | Stand in the guard's view | medium | Alert state (M8) |
+| K-015 | A guard that has detected the player only stares. | Stand in the guard's view | medium | Fixed in M8 |
+| K-016 | A guard's blow has no animation: only the red edges show it. | Let a guard reach you | low | With takedown animation (M9) |
+| K-017 | No marker for an aware guard that is off screen (UI_SPEC 3.8). | Turn your back on a chasing guard | medium | With the HUD of M10 |
+| K-018 | The ring over a guard very close by can sit behind the status banner. | Let a guard reach you | low | Open |
+| K-019 | In the greybox, a player who stays at the start point is caught in about 16 s. | Start and do not move | low | Test level; Mission 1 needs a safe start |
 
 ## Open questions
 
 1. Mission 1, entry point 2 (window ledge) needs the grappling hook, which unlocks in Mission 3. Options: give the hook in Mission 1, or replace entry 2 with a service lift. Decide and record in `DECISIONS.md`.
 2. The HUD pixel font and panel sizes (D-026) await the user's opinion against `docs/ui/hud.png`.
 3. Crouch-walking is heard at 3 m on concrete, so creeping up for a takedown only works on carpet (1.5 m). Check before M9.
+4. A lockdown can shut the player in a room until lockpicking exists (D-035). Should lockpicks open sealed doors in M9?
 
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-27: M8 Alert state machine
+- `ai/alert`: the five states and every exit. Guards search, chase, strike, call each other and return to their route.
+- `game::Session` now runs the mission without a window: alarm, lockdown (doors sealed, reinforcements arrive), failure (health 0 or three guards), checkpoints.
+- Health, healing and fall damage. HUD status banner, red damage edges, checkpoint message and a plain failure screen (Enter retries).
+- `guards.json`, `player.json` and `hud.json` are version 3. Levels gain `checkpoints` and `reinforcements`; the greybox has two of each.
+- Changed on purpose: a guard that detects the player now gives chase, so two senses tests expect that instead of staring, and the unknown-version test uses version 4.
+- Checked in the running game by screenshots: chase, damage, both failures, Enter to retry, lockdown with three guards (with a copy of the data set to a 6 s lockdown and harmless guards), 0 OpenGL errors.
+- Speed without vsync on an RTX 2050 at 1280x720, release: 885 fps with one guard, 658 with three.
+- Not checked by anyone yet: whether chasing, searching and the timers feel fair to a person playing. Walking to a checkpoint in the running game is only tested.
+- Decisions D-034 to D-038.
+- Next: begin M9.
 
 ### 2026-12-27: M7 Senses
 - `ai/senses`: sight (wedge, raycasts, awareness from the visibility value, distance and movement, close awareness) and hearing (walls and closed doors muffle).

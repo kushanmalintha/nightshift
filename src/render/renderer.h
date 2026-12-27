@@ -48,7 +48,8 @@ public:
              const world::LightingSettings& lighting);
 
     // Builds the static meshes, one per material, and the shadow maps of the lights.
-    // flashlights are the guards' lights as they start; their number stays the same.
+    // flashlights are the lights of every guard there can be, as they start. A frame lights
+    // as many of them as it is given.
     void setLevel(const world::Level& level, std::span<const world::Light> flashlights = {});
 
     struct FrameCounts {
@@ -76,7 +77,7 @@ public:
 
     [[nodiscard]] bool reloadShaders(std::string& error);
 
-    int lightCount() const { return static_cast<int>(lights_.size()); }
+    int lightCount() const { return static_cast<int>(lampCount_ + torchCount_); }
     int shadowedLightCount() const;
     const world::Light& light(std::size_t index) const { return lights_[index]; }
 
@@ -111,6 +112,7 @@ private:
     DebugLines debugLines_;
     std::vector<world::Light> lights_; // the lamps, then the flashlights
     std::size_t lampCount_ = 0;
+    std::size_t torchCount_ = 0; // of the flashlights, those lit this frame
     float ambient_ = 0.0f;
 };
 

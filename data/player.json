@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "health": 100,
   "healthStep": 25,
   "healthRegenPerSecond": 2.0,
@@ -16,6 +16,7 @@
   "jumpSpeed": 4.2,
   "gravity": 9.81,
   "interactReach": 2.0,
+  "checkpointReach": 1.2,
   "doorOpenSeconds": 0.5,
   "fallDamageStartsAt": 4.0,
   "fallLethalAt": 12.0,

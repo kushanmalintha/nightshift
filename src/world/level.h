@@ -87,6 +87,12 @@ struct GuardSpawn {
     RouteLoop loop = RouteLoop::Loop;
 };
 
+// A safe place where progress is kept (GDD section 13).
+struct Checkpoint {
+    std::string id;
+    glm::vec3 position{}; // on the floor
+};
+
 // The parts of a mission file that are used so far (docs/DATA_FORMATS.md section 7).
 struct Level {
     std::string id;
@@ -98,6 +104,8 @@ struct Level {
     std::vector<Light> lights;
     std::vector<Switch> switches;
     std::vector<GuardSpawn> guards;
+    std::vector<GuardSpawn> reinforcements; // arrive during a lockdown
+    std::vector<Checkpoint> checkpoints;
     std::vector<EntryPoint> entryPoints; // at least one
 };
 

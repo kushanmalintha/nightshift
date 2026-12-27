@@ -84,6 +84,19 @@ void World::update(float stepSeconds, std::span<const Capsule> blockers) {
         DoorRuntime& door = doors_[i];
         door.previousOpen = door.open;
 
+        if (door.mustClose) {
+            const Aabb doorway = this->doorway(i);
+            if (door.state == DoorState::Closed) {
+                door.mustClose = false;
+            } else if (door.state == DoorState::Open &&
+                       std::none_of(blockers.begin(), blockers.end(),
+                                    [&doorway](const Capsule& blocker) {
+                                        return overlaps(blocker, doorway);
+                                    })) {
+                door.state = DoorState::Closing;
+            }
+        }
+
         if (door.state == DoorState::Closing) {
             const float next = std::max(0.0f, door.open - change);
             const Aabb box = Aabb::fromCenter(doorCentre(door.definition, next),
@@ -223,11 +236,22 @@ Box World::switchBox(std::size_t index) const {
             Material::Glass};
 }
 
-DoorUse World::useDoor(std::size_t index) {
+void World::lockDown() {
+    lockedDown_ = true;
+    for (DoorRuntime& door : doors_) {
+        if (door.state != DoorState::Closed) {
+            door.state = DoorState::Closing;
+            door.mustClose = true;
+        }
+    }
+}
+
+DoorUse World::useDoor(std::size_t index, bool hasKey) {
     DoorRuntime& door = doors_[index];
-    if (door.definition.locked) {
+    if (door.definition.locked || (lockedDown_ && !hasKey)) {
         return DoorUse::Locked;
     }
+    door.mustClose = false;
     if (door.state == DoorState::Closed || door.state == DoorState::Closing) {
         door.state = DoorState::Opening;
         return DoorUse::Opening;

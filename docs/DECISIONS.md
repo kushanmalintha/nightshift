@@ -266,3 +266,42 @@ Context: The GDD gives closed doors (60 percent) but no rule for walls, and the 
 Decision: The radius towards a guard is `radius x sensitivity x wallMultiplierPerMetre ^ (metres of solid in the way) x closedDoorMultiplier` for each closed door. The straight line is tested at the guard's eye height, so furniture lower than that does not count. `wallMultiplierPerMetre` is 0.05, which leaves about 40 percent through a 0.3 m wall, like a door. `noise.json` is version 2.
 Alternatives: Follow the path the sound would take through open doorways (better round corners, more work).
 Consequences: A sound that could come round a corner through an open door is muffled as if it went through the wall.
+
+## D-034: How guards change state
+Date: 2026-12-27
+Status: Accepted (supersedes D-032)
+Context: The GDD names five states and their exits, but not what "confirms" a suspicion, what a called guard does, or what `returnToCalmSeconds` is for.
+Decision: `ai::AlertBrain` holds the state and nothing else; `ai::Guard` acts on it. A suspicious guard goes to search if its awareness reached `confirmAt` by the time it finishes looking, or at once if it goes on hearing something for `confirmHearingSeconds`; otherwise it is calm again. A coin never confirms anything. Awareness 1 alerts a guard from any state. An alerted guard that sees the player calls every guard within `callRadius`; a called guard searches, and is alerted only when it sees for itself. A search timer counts only once the guard has reached the last known place, and anything new starts it over. A returning guard walks to the nearest route point and, if it cannot get there, gives up after `returnToCalmSeconds`.
+Alternatives: Called guards alerted at once (every guard in reach chases without having seen anything).
+Consequences: Every transition is tested on its own, without a level. All thresholds are in `data/guards.json`.
+
+## D-035: Alarm, lockdown and reinforcements
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD says an alarm that lasts 60 s locks the building down, but not when the alarm stops or where extra guards come from. D-029 keeps guards out of locked doors, which would trap them in a lockdown.
+Decision: The alarm rings while any guard is alerted, and its count starts over once none is. Lockdown is permanent until the player goes back to a checkpoint. It shuts every door (one with somebody in it shuts when clear) and seals it against the player; guards have keys, but a door locked in the level file stays locked for them too. Extra guards are listed in the level as `reinforcements` and arrive searching from the player's last known place.
+Alternatives: A separate alarm timer that runs on after the guards give up; spawning extra guards at entry points.
+Consequences: Since an alert lasts 30 s after losing sight, breaking away early avoids lockdown. Until lockpicking exists (M9), a lockdown can shut the player in a room. Each level that wants extra guards must place them.
+
+## D-036: Failure and checkpoints
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD says checkpoints are at safe points and a restart restores the world.
+Decision: The mission fails at health 0, or when `failWhenSeenBy` alerted guards see the player in the same tick. A checkpoint is kept when the player, on the ground, comes within `checkpointReach` of it while every guard is calm and there is no alarm or lockdown. It holds a copy of the world, the guards, the player, health and the alarm. The start of the mission counts as the first one.
+Alternatives: Keep a checkpoint whatever the guards are doing (the player could restart into a chase again and again).
+Consequences: Anything added to the mission state later must be in `Session::Snapshot`.
+
+## D-037: `game::Session` runs the mission, `App` shows it
+Date: 2026-12-27
+Status: Accepted
+Context: Alarm, failure and checkpoints span the player, the guards and the world. The loop that joined them was in `App`, which needs a window, so tests rebuilt it by hand.
+Decision: `game::Session` owns the world, guards and player and runs one tick in the order of ARCHITECTURE section 3. `App` reads input, draws and shows the debug views.
+Alternatives: Leave the loop in `App` and test the rules apart from each other.
+Consequences: Scenario tests drive the same code as the game. New rules of play go in `game`, not `App`.
+
+## D-038: The lockdown countdown and the failure screen
+Date: 2026-12-27
+Status: Accepted
+Context: UI_SPEC gives the LOCKDOWN banner "a countdown", but a lockdown has no end to count to. The mission failed screen was still to be designed.
+Decision: The countdown is to the start of the lockdown, shown under SPOTTED while the alarm rings. The failure screen is a plain panel over the dimmed view with the reason, Enter to retry and Esc to quit.
+Consequences: The full menu version of the failure screen (with "Abandon") comes with the menus in M10.

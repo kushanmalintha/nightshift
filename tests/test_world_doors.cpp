@@ -101,3 +101,34 @@ TEST_CASE("a door is in view only when close, unobstructed and looked at") {
     advance(world, 0.6f);
     CHECK(world.doorInView(eye, ahead, 2.0f).has_value());
 }
+
+TEST_CASE("a lockdown shuts open doors and seals them against anyone without a key") {
+    Level level;
+    level.doors = {{"a", {0, 1.1f, 0}, {1.4f, 2.2f, 0.15f}, false},
+                   {"b", {5, 1.1f, 0}, {1.4f, 2.2f, 0.15f}, false}};
+    World world(level, 0.5f);
+    const Capsule away{{100, 0, 100}, 0.3f, 1.8f};
+    const Capsule inDoorway{{0, 0, 0}, 0.3f, 1.8f};
+    const auto run = [&world](const Capsule& blocker) {
+        for (int i = 0; i < 90; ++i) {
+            world.update(1.0f / 60.0f, blocker);
+        }
+    };
+    world.useDoor(0);
+    run(away);
+    REQUIRE(world.doorState(0) == DoorState::Open);
+    CHECK_FALSE(world.locked(0));
+
+    world.lockDown();
+    CHECK(world.lockedDown());
+    CHECK(world.locked(0));
+    CHECK(world.locked(1));
+    CHECK(world.useDoor(1) == DoorUse::Locked);
+    CHECK(world.useDoor(1, true) == DoorUse::Opening); // a guard's key
+
+    run(inDoorway); // somebody stands in the first door: it waits
+    CHECK(world.doorState(0) == DoorState::Open);
+    run(away);
+    CHECK(world.doorState(0) == DoorState::Closed);
+    CHECK(world.doorState(1) == DoorState::Open); // opened since, so it stays
+}

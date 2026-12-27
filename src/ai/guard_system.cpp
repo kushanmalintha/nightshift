@@ -2,11 +2,17 @@
 
 #include "core/json_reader.h"
 
+#include <glm/geometric.hpp>
+
+#include <algorithm>
 #include <cmath>
 #include <format>
 
 namespace ns::ai {
 namespace {
+
+// Lamps use the first streams of the level seed; guards take these.
+constexpr std::uint64_t guardStream = 1000;
 
 bool sameGrid(const world::NavGrid& grid, float floorY, const world::NavSettings& settings) {
     const world::NavSettings& other = grid.settings();
@@ -24,7 +30,7 @@ GuardSystem::GuardSystem(const world::Level& level, const GuardSettings& setting
         doorways.push_back(world.doorway(i));
     }
 
-    for (const world::GuardSpawn& spawn : level.guards) {
+    const auto add = [&](const world::GuardSpawn& spawn, std::vector<Guard>& to) {
         const auto type = settings.types.find(spawn.type);
         if (type == settings.types.end()) {
             throw core::ConfigError(std::format("level {}: guard {}: unknown type \"{}\"",
@@ -46,23 +52,66 @@ GuardSystem::GuardSystem(const world::Level& level, const GuardSettings& setting
                 log_.warn("Guard {}: there is no room to stand at route point {}", spawn.id, point);
             }
         }
+        const core::Rng random(level.seed, guardStream + gridOf_.size());
         gridOf_.push_back(index);
-        guards_.emplace_back(spawn, type->second);
+        to.emplace_back(spawn, type->second, random);
+    };
+    for (const world::GuardSpawn& spawn : level.guards) {
+        add(spawn, guards_);
+    }
+    startCount_ = guards_.size();
+    for (const world::GuardSpawn& spawn : level.reinforcements) {
+        add(spawn, reserve_);
     }
 }
 
-void GuardSystem::update(world::World& world, const world::Capsule& player, float gravity,
-                         float stepSeconds, const Stimuli& stimuli) {
+GuardReport GuardSystem::update(world::World& world, const world::Capsule& player, float gravity,
+                                float stepSeconds, const Stimuli& stimuli) {
     const world::Aabb playerBox{
         player.feet - glm::vec3(player.radius, 0.0f, player.radius),
         player.feet + glm::vec3(player.radius, player.height, player.radius)};
+    GuardReport report;
     for (std::size_t i = 0; i < guards_.size(); ++i) {
         // A player the guard already overlaps is left out, so it cannot be shoved about.
         const bool apart = !world::overlaps(guards_[i].capsule(), playerBox);
         const std::span<const world::Aabb> blockers(&playerBox, apart ? 1 : 0);
         guards_[i].update(world, *grids_[gridOf_[i]], blockers, stimuli, gravity, stepSeconds,
                           log_);
+        report.damage += guards_[i].strikeDamage();
     }
+
+    // Delivered once all have acted, so the order of the guards does not matter.
+    for (const Guard& caller : guards_) {
+        const auto point = caller.callOut();
+        if (!point) {
+            continue;
+        }
+        for (Guard& other : guards_) {
+            if (&other != &caller && glm::distance(caller.capsule().feet, other.capsule().feet) <=
+                                         caller.type().callRadius) {
+                other.call(*point);
+            }
+        }
+    }
+    return report;
+}
+
+std::size_t GuardSystem::reinforce(std::size_t count, const glm::vec3& lastKnown) {
+    const std::size_t here = guards_.size() - startCount_;
+    const std::size_t coming = std::min(count, reserve_.size() - here);
+    for (std::size_t i = here; i < here + coming; ++i) {
+        guards_.push_back(reserve_[i]);
+        guards_.back().call(lastKnown);
+    }
+    return coming;
+}
+
+std::vector<world::Light> GuardSystem::allFlashlights() const {
+    std::vector<world::Light> lights = flashlights();
+    for (std::size_t i = guards_.size() - startCount_; i < reserve_.size(); ++i) {
+        lights.push_back(reserve_[i].flashlight());
+    }
+    return lights;
 }
 
 std::vector<world::Light> GuardSystem::flashlights(float alpha) const {

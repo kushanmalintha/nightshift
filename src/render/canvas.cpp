@@ -57,6 +57,13 @@ void Canvas::rect(float x, float y, float width, float height, const glm::vec4& 
     triangle(topLeft, bottomRight, bottomLeft, color);
 }
 
+void Canvas::quad(const std::array<glm::vec2, 4>& corners,
+                  const std::array<glm::vec4, 4>& colors) {
+    for (const std::size_t i : {0, 1, 2, 0, 2, 3}) {
+        vertices_.push_back({corners[i], colors[i]});
+    }
+}
+
 void Canvas::panel(float x, float y, float width, float height, float radius, float borderWidth,
                    const glm::vec4& fill, const glm::vec4& border) {
     const Outline outer = roundedOutline(x, y, width, height, radius);

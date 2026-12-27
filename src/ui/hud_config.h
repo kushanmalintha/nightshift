@@ -22,6 +22,9 @@ struct HudConfig {
     game::MarkerSettings markers;          // the rings over the guards
     float ringRadius = 20.0f;              // at the 900 pixel reference height
     float ringWidth = 5.0f;
+    float pulseSeconds = 1.2f;    // one beat of the status banner while hunted
+    float damageOpacity = 0.55f;  // of the red edges at their strongest
+    float damageEdgeShare = 0.2f; // how far in from each edge they reach, of the height
     // The palette, so that a colour-blind mode can swap it.
     glm::vec4 accent{1.0f};
     glm::vec4 warning{1.0f};
@@ -43,5 +46,9 @@ int noiseBars(float metres, const HudConfig& config);
 std::string_view noiseName(int bars);
 
 std::string_view stanceName(game::Stance stance);
+
+// The word on the status banner, and why the mission failed.
+std::string_view statusName(game::SecurityStatus status);
+std::string_view failureReason(game::Failure failure);
 
 } // namespace ns::ui

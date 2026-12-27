@@ -28,6 +28,12 @@ struct PlayerConfig {
     float gravity = 0.0f;
     float interactReach = 0.0f;
     float doorOpenSeconds = 0.0f;
+    float health = 0.0f;
+    float healthStep = 0.0f; // health heals up to the next multiple of this
+    float healthRegenPerSecond = 0.0f;
+    float fallDamageStartsAt = 0.0f; // metres fallen
+    float fallLethalAt = 0.0f;
+    float checkpointReach = 0.0f; // how close a checkpoint is reached
     world::VisibilitySettings visibility;
 };
 
@@ -62,6 +68,8 @@ public:
     bool moving() const { return moving_; }
     bool running() const { return running_; }
     bool landed() const { return landed_; }
+    // How far the body came down, on the tick it lands.
+    float fallHeight() const { return fallHeight_; }
     const Look& look() const { return look_; }
 
     // alpha is how far the frame is between the previous tick (0) and the current one (1).
@@ -77,6 +85,8 @@ private:
     bool moving_ = false;
     bool running_ = false;
     bool landed_ = false;
+    float fallHeight_ = 0.0f;
+    float peakY_; // the highest point since the ground was left
     float eyeHeight_;
     glm::vec3 previousEye_;
 };

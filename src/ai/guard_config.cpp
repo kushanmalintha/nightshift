@@ -15,6 +15,8 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 GuardType readType(core::JsonObject& item) {
     GuardType type;
     type.walkSpeed = readFloat(item, "walkSpeed", 0.1, 20.0);
+    type.searchSpeed = readFloat(item, "searchSpeed", 0.1, 20.0);
+    type.chaseSpeed = readFloat(item, "chaseSpeed", 0.1, 20.0);
     type.turnDegreesPerSecond = readFloat(item, "turnDegreesPerSecond", 10.0, 3600.0);
     type.walkWithinDegrees = readFloat(item, "walkWithinDegrees", 1.0, 180.0);
     type.doorReach = readFloat(item, "doorReach", 0.1, 5.0);
@@ -47,9 +49,35 @@ GuardType readType(core::JsonObject& item) {
     hearing.finish();
 
     auto timers = item.object("timers");
-    type.suspiciousSeconds = readFloat(timers, "suspiciousSeconds", 0.1, 600.0);
-    timers.ignore({"searchSeconds", "alertLoseSightSeconds", "returnToCalmSeconds"}); // M8
+    type.timers.suspiciousSeconds = readFloat(timers, "suspiciousSeconds", 0.1, 600.0);
+    type.timers.searchSeconds = readFloat(timers, "searchSeconds", 0.1, 600.0);
+    type.timers.loseSightSeconds = readFloat(timers, "alertLoseSightSeconds", 0.1, 600.0);
+    type.timers.returnToCalmSeconds = readFloat(timers, "returnToCalmSeconds", 0.0, 600.0);
     timers.finish();
+
+    auto alert = item.object("alert");
+    type.timers.confirmAt = readFloat(alert, "confirmAt", 0.0, 1.0);
+    type.timers.confirmHearingSeconds = readFloat(alert, "confirmHearingSeconds", 0.0, 60.0);
+    type.callRadius = readFloat(alert, "callRadius", 0.0, 1000.0);
+    type.callRepeatSeconds = readFloat(alert, "callRepeatSeconds", 0.05, 60.0);
+    type.repathSeconds = readFloat(alert, "repathSeconds", 0.0, 10.0);
+    alert.finish();
+
+    auto search = item.object("search");
+    type.search.radius = readFloat(search, "radius", 1.0, 100.0);
+    type.search.nearest = readFloat(search, "nearest", 0.0, 100.0);
+    type.search.lookSeconds = readFloat(search, "lookSeconds", 0.1, 60.0);
+    type.search.lookDegrees = readFloat(search, "lookDegrees", 0.0, 180.0);
+    search.finish();
+
+    type.melee.damage = readFloat(item, "meleeDamage", 0.0, 1000.0);
+    auto melee = item.object("melee");
+    type.melee.reach = readFloat(melee, "reach", 0.1, 5.0);
+    type.melee.standDistance = readFloat(melee, "standDistance", 0.1, 5.0);
+    type.melee.arcDegrees = readFloat(melee, "arcDegrees", 1.0, 360.0);
+    type.melee.windupSeconds = readFloat(melee, "windupSeconds", 0.0, 10.0);
+    type.melee.repeatSeconds = readFloat(melee, "repeatSeconds", 0.1, 60.0);
+    melee.finish();
 
     auto walk = item.object("walkAnimation");
     type.animation.strideMetres = readFloat(walk, "strideMetres", 0.2, 10.0);
@@ -74,7 +102,7 @@ GuardType readType(core::JsonObject& item) {
     light.finish();
 
     // Part of the format, used by later milestones.
-    item.ignore({"health", "searchSpeed", "chaseSpeed", "meleeDamage"});
+    item.ignore({"health"});
     item.finish();
     return type;
 }
@@ -84,9 +112,9 @@ GuardType readType(core::JsonObject& item) {
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 2) {
+    if (const int version = root.integer("version", 0, 1000000); version != 3) {
         throw core::ConfigError(
-            std::format("{}: version: expected 2, found {}", fileName, version));
+            std::format("{}: version: expected 3, found {}", fileName, version));
     }
 
     GuardSettings settings;
@@ -107,7 +135,12 @@ GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& 
         settings.types.emplace(name, type);
     }
     types.finish();
-    root.ignore({"alarm"});
+
+    auto alarm = root.object("alarm");
+    settings.alarm.lockdownAfterSeconds = readFloat(alarm, "lockdownAfterSeconds", 1.0, 3600.0);
+    settings.alarm.extraGuardsOnLockdown = alarm.integer("extraGuardsOnLockdown", 0, 16);
+    settings.alarm.failWhenSeenBy = alarm.integer("failWhenSeenBy", 1, 16);
+    alarm.finish();
     root.finish();
     return settings;
 }

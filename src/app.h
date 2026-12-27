@@ -1,14 +1,13 @@
 #pragma once
 
 #include "ai/guard_config.h"
-#include "ai/guard_system.h"
 #include "core/log.h"
 #include "game/app_config.h"
 #include "game/awareness.h"
 #include "game/free_camera.h"
-#include "game/hud_state.h"
 #include "game/noise.h"
 #include "game/player.h"
+#include "game/session.h"
 #include "platform/window.h"
 #include "render/canvas_renderer.h"
 #include "render/gl_context.h"
@@ -57,10 +56,7 @@ public:
 private:
     void handleInput();
     void tick(float stepSeconds);
-    void interact();
-    void sense(float stepSeconds); // visibility and noise of the player, once per tick
-    void senseGuards(float stepSeconds); // moves the guards, with what they can notice
-    world::Pose playerPose() const;
+    void restart(); // from the last checkpoint
     std::vector<std::string> visibilityLines() const;
     std::vector<std::string> guardLines() const; // F3, on the debug panel
     std::vector<std::string> noiseLines() const; // F4, on the debug panel
@@ -93,14 +89,8 @@ private:
     render::Canvas canvas_;
     std::optional<ui::DebugOverlay> overlay_;
 
-    world::World world_;
-    ai::GuardSystem guards_; // needs world_
-    game::Player player_;
+    game::Session session_;
     std::optional<game::FreeCamera> freeCamera_; // while set, the player is frozen
-    game::HudTracker hud_;
-    float visibility_ = 0.0f;  // this tick, 0 to 100; the guards see by it too
-    float noiseMetres_ = 0.0f; // this tick
-    std::vector<world::NoiseEvent> noises_; // made this tick
     // For the F4 view: a movement's ring lasts its tick, a single sound stays a moment.
     struct NoiseRing {
         world::NoiseEvent noise;

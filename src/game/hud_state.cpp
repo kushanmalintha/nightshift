@@ -23,6 +23,17 @@ void HudTracker::update(float stepSeconds, const HudInput& input) {
         holdLeft_ > 0.0f ? std::max(heldNoise_, input.noiseMetres) : input.noiseMetres;
     holdLeft_ = std::max(0.0f, holdLeft_ - stepSeconds);
     state_.stance = input.stance;
+
+    // Fades first, so that a fresh blow shows at its full strength.
+    const float faded =
+        std::max(0.0f, state_.damageFlash - stepSeconds / timings_.damageFadeSeconds);
+    state_.damageFlash = std::min(1.0f, faded + input.damage / timings_.damageFullAt);
+    if (input.checkpoint) {
+        messageLeft_ = timings_.messageSeconds;
+    }
+    state_.checkpointMessage = messageLeft_ > 0.0f;
+    messageLeft_ = std::max(0.0f, messageLeft_ - stepSeconds);
+    state_.seconds += stepSeconds;
 }
 
 } // namespace ns::game

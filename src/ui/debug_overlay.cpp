@@ -45,12 +45,14 @@ void DebugOverlay::draw(const FrameStats& stats) {
         ImGui::Text("Lights      %d (%d with shadows)", stats.lightCount, stats.shadowedLights);
         ImGui::Text("Maps drawn  %d", stats.shadowMapsDrawn);
         ImGui::Text("Mode        %s", stats.mode);
+        ImGui::Text("Health      %.0f", stats.health);
         ImGui::Text("Position    %.2f %.2f %.2f", stats.position[0], stats.position[1],
                     stats.position[2]);
         ImGui::Text("Yaw, pitch  %.0f, %.0f", stats.yawDegrees, stats.pitchDegrees);
         ImGui::Separator();
         ImGui::TextUnformatted("WASD move, Shift run, Space jump\n"
                                "C or Ctrl crouch, E use door or switch\n"
+                               "Enter retries after a failure\n"
                                "Click to look around\n"
                                "F2 visibility, F3 guards, F4 noise\n"
                                "F5 free camera\n"

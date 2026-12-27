@@ -6,31 +6,49 @@
 
 namespace ns::ai {
 
+// What the guards did during one tick.
+struct GuardReport {
+    float damage = 0.0f; // dealt to the player
+};
+
 // All the guards of a level and the navigation grids they walk on.
 class GuardSystem {
 public:
     // Throws core::ConfigError if a guard names a type that does not exist. Warns about route
-    // points nobody can stand on.
+    // points nobody can stand on. The level's reinforcements wait until they are called.
     GuardSystem(const world::Level& level, const GuardSettings& settings, const world::World& world,
                 core::Logger& log);
 
     // One fixed tick. Guards cannot walk through the player. stimuli is what they can see
-    // and hear this tick.
-    void update(world::World& world, const world::Capsule& player, float gravity,
-                float stepSeconds, const Stimuli& stimuli = {});
+    // and hear this tick. An alerted guard that sees the player calls the guards near it,
+    // who act on it in the next tick.
+    GuardReport update(world::World& world, const world::Capsule& player, float gravity,
+                       float stepSeconds, const Stimuli& stimuli = {});
+
+    // Brings up to count of the waiting reinforcements in, to search from lastKnown. Returns
+    // how many came.
+    std::size_t reinforce(std::size_t count, const glm::vec3& lastKnown);
+
+    // The guards as they are, to go back to at a checkpoint.
+    std::vector<Guard> save() const { return guards_; }
+    void restore(std::vector<Guard> saved) { guards_ = std::move(saved); }
 
     std::span<const Guard> guards() const { return guards_; }
     const world::NavGrid& grid(std::size_t guard) const { return *grids_[gridOf_[guard]]; }
 
     std::vector<world::Light> flashlights(float alpha = 1.0f) const;
+    // Those of every guard there can be: the ones here, then the reinforcements.
+    std::vector<world::Light> allFlashlights() const;
     // What blocks light, in the order of the flashlights.
     std::vector<world::Aabb> shadowBoxes() const;
 
 private:
     core::Logger& log_;
     std::vector<Guard> guards_;
+    std::vector<Guard> reserve_; // every reinforcement of the level, as it arrives
+    std::size_t startCount_ = 0; // guards that are there from the start
     std::vector<std::unique_ptr<world::NavGrid>> grids_; // one per floor height and body size
-    std::vector<std::size_t> gridOf_;                    // per guard
+    std::vector<std::size_t> gridOf_; // per guard, reinforcements after the others
 };
 
 } // namespace ns::ai

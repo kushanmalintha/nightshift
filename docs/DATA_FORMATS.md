@@ -61,21 +61,24 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "visibility": { "dimFrom": 34, "litFrom": 67, "smoothingSeconds": 0.15 },
   "noise": { "barMetres": [1, 3, 8, 14], "holdSeconds": 0.4 },
   "awareness": { "rangeMetres": 30, "aboveHeadMetres": 0.45, "ringRadius": 20, "ringWidth": 5 },
+  "status": { "pulseSeconds": 1.2 },
+  "damage": { "fadeSeconds": 1.5, "fullAtDamage": 25, "opacity": 0.55, "edgeShare": 0.22 },
+  "messageSeconds": 2.0,
   "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D" }
 }
 ```
 
-`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter (and a single sound's ring in the F4 view). `awareness` is the ring over a guard: how near it shows without the guard being aware of the player, how far above the head it sits, and its size in pixels at a 900 pixel tall screen.
+`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter (and a single sound's ring in the F4 view). `awareness` is the ring over a guard: how near it shows without the guard being aware of the player, how far above the head it sits, and its size in pixels at a 900 pixel tall screen. `pulseSeconds` is one beat of the status banner while hunted or spotted. `damage` shapes the red edges: a blow of `fullAtDamage` turns them fully on, to `opacity`, reaching in `edgeShare` of the screen height, and they fade in `fadeSeconds`. `messageSeconds` is how long "checkpoint reached" stays.
 
 ## 1. player.json
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "health": 100,
   "healthStep": 25,
   "healthRegenPerSecond": 2.0,
@@ -92,6 +95,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
   "jumpSpeed": 4.2,
   "gravity": 9.81,
   "interactReach": 2.0,
+  "checkpointReach": 1.2,
   "doorOpenSeconds": 0.5,
   "fallDamageStartsAt": 4.0,
   "fallLethalAt": 12.0,
@@ -102,7 +106,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 }
 ```
 
-`heightStanding` and `heightCrouched` are the capsule heights, including both rounded ends. `gravity` is in m/s². `interactReach` is how far away a door can be used. `profileCrouched` and `profileStill` scale the visibility value. `fullLightLevel` is the light on the body that reads as 100: lower it to make the player show up more. `sampleHeights` are the shares of body height where light is measured (D-024). The health, fall damage and carry limit fields are not read yet.
+`heightStanding` and `heightCrouched` are the capsule heights, including both rounded ends. `gravity` is in m/s². `interactReach` is how far away a door can be used. `profileCrouched` and `profileStill` scale the visibility value. `fullLightLevel` is the light on the body that reads as 100: lower it to make the player show up more. `sampleHeights` are the shares of body height where light is measured (D-024). Health heals at `healthRegenPerSecond` up to the next multiple of `healthStep`. A fall of more than `fallDamageStartsAt` metres hurts, rising evenly to all of `health` at `fallLethalAt`. `checkpointReach` is how close to a checkpoint keeps it. The carry limits are not read yet.
 
 ## 2. noise.json
 
@@ -129,7 +133,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "navigation": { "cellSize": 0.5 },
   "types": {
     "patrol": {
@@ -142,7 +146,10 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
       },
       "hearing": { "sensitivity": 1.0 },
       "timers": { "suspiciousSeconds": 4, "searchSeconds": 20, "alertLoseSightSeconds": 30, "returnToCalmSeconds": 5 },
+      "alert": { "confirmAt": 0.6, "confirmHearingSeconds": 1.5, "callRadius": 20, "callRepeatSeconds": 1.0, "repathSeconds": 0.25 },
+      "search": { "radius": 4, "nearest": 1, "lookSeconds": 2.5, "lookDegrees": 100 },
       "meleeDamage": 25,
+      "melee": { "reach": 1.3, "standDistance": 1.04, "arcDegrees": 90, "windupSeconds": 0.5, "repeatSeconds": 1.2 },
       "body": { "radius": 0.3, "height": 1.8, "stepHeight": 0.3, "shadowWidth": 0.4 },
       "turnDegreesPerSecond": 240,
       "walkWithinDegrees": 60,
@@ -159,7 +166,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
     "camera": { "vision": { "range": 25, "fovDegrees": 70 }, "sweepDegrees": 90, "sweepSeconds": 6, "disabledByJammer": true },
     "dog": { "health": 60, "walkSpeed": 5.0, "vision": { "range": 12, "fovDegrees": 120 }, "ignoresShadow": true }
   },
-  "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2 }
+  "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2, "failWhenSeenBy": 3 }
 }
 ```
 
@@ -167,9 +174,13 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 `cellSize` is the width of a navigation cell. `walkWithinDegrees`: a guard turns on the spot until it faces this close to the way it is going. `doorReach` is how far ahead a closed door is opened. `retrySeconds` is how long a blocked guard waits before trying again. `strideMetres` is the ground covered by one walk cycle (two steps), and `blendSeconds` the time from standing to a full swing. The flashlight `offset` is from the feet; `forward` and `right` together must stay within `body.radius`, so that the light cannot end up inside a wall.
 
-`shadowWidth` is the width of the square box that blocks lamp light for the visibility value. `vision` is explained in D-030 and D-031: `range` and `fovDegrees` make the view, `closeAwareness` and `closeFovDegrees` the near zone where light does not matter, `unseenBelow` is the visibility value that hides the player, `movingFactor` speeds detection of a moving player, `forgetSeconds` empties a full awareness ring, `noticeAt` is the awareness at which the guard stops to look, and `eyeHeight` is where it sees and hears from. `hearing.sensitivity` multiplies every noise radius. `timers.suspiciousSeconds` is how long something noticed holds the guard.
+`shadowWidth` is the width of the square box that blocks lamp light for the visibility value. `vision` is explained in D-030 and D-031: `range` and `fovDegrees` make the view, `closeAwareness` and `closeFovDegrees` the near zone where light does not matter, `unseenBelow` is the visibility value that hides the player, `movingFactor` speeds detection of a moving player, `forgetSeconds` empties a full awareness ring, `noticeAt` is the awareness at which the guard stops to look, and `eyeHeight` is where it sees and hears from. `hearing.sensitivity` multiplies every noise radius. `timers.suspiciousSeconds` is how long a suspicious guard looks, `searchSeconds` how long it searches once it is there, `alertLoseSightSeconds` how long an alerted guard goes on without seeing the player, and `returnToCalmSeconds` how long a returning guard with no way back keeps trying.
 
-Loaded so far (M7): `navigation`, and per type `walkSpeed`, `body`, `turnDegreesPerSecond`, `walkWithinDegrees`, `doorReach`, `retrySeconds`, `walkAnimation`, `flashlight`, `vision`, `hearing` and `timers.suspiciousSeconds`, all required. The other fields are read from M8. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
+`walkSpeed` is used on patrol and when going to a coin, `searchSpeed` when searching and `chaseSpeed` when alerted. `alert` is explained in D-034: `confirmAt` and `confirmHearingSeconds` turn suspicion into a search, `callRadius` and `callRepeatSeconds` are how an alerted guard calls others, and `repathSeconds` is the least time between new paths after a moving target. A search looks round for `lookSeconds` at each spot, turning `lookDegrees` to either side, then picks another spot between `nearest` and `radius` metres from the last known place. A guard strikes for `meleeDamage` once the player has been within `melee.reach` (between the middles of the bodies) for `windupSeconds`, then every `repeatSeconds`. A chasing guard comes to `standDistance`, and a blow only reaches within `arcDegrees` in front of it.
+
+`alarm` is for the whole building (D-035, D-036): the alarm leads to lockdown after `lockdownAfterSeconds`, which brings `extraGuardsOnLockdown` of the level's reinforcements, and the mission fails when `failWhenSeenBy` guards see the player at once.
+
+Loaded so far (M8): `navigation`, `alarm`, and per type everything shown for `patrol` except `health` (read with the dart pistol in M9), all required. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
 
 ## 4. gadgets.json
 
@@ -287,6 +298,9 @@ One file per mission. Geometry is made of primitives so levels can be written by
   "checkpoints": [
     { "id": "cp1", "pos": [18, 52, 2] }
   ],
+  "reinforcements": [
+    { "id": "r1", "type": "patrol", "spawn": [-18, 52, 0], "route": [{ "pos": [-18, 52, 0] }] }
+  ],
   "zones": [
     { "id": "vault_zone", "min": [8, 52, -10], "max": [14, 55, -4] }
   ]
@@ -303,8 +317,10 @@ Field notes
 - `doors`: `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` and `keycard` are not read yet. The whole `doors` list is optional.
 - `lights`: `range` is where the light fades to zero. `coneDegrees` (spot lights) is the full cone angle. `dir` may have any length.
 - `entryPoints.facingDegrees` (optional) is the direction faced on arrival, measured like `lookDegrees`. The first entry point is the start position for now (D-019).
-- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights`, `guards` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
+- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights`, `guards`, `reinforcements`, `checkpoints` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
 - `guards`: `type` names a type in `guards.json`. `spawn` is where the guard starts; its height picks the floor the guard walks on (D-027). `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional, and `loop` is `loop` if absent. `floor` is not read yet. The whole `guards` list is optional. At most 8 flashlights give light.
+- `reinforcements` (optional) are written like `guards` and arrive during a lockdown, in the order listed.
+- `checkpoints` (optional): `pos` is on the floor (D-036).
 - `lookDegrees`: the direction the guard faces while waiting. 0 degrees is +Z, increasing clockwise seen from above.
 - `entryPoints.requires`: gadgets or items needed. The briefing screen greys out an entry whose requirements are not met.
 - `objectives.type`: `reachArea`, `collect`, `neverDetected`, `noHarm`, `collectOnly`, `escape`.

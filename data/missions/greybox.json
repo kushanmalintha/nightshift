@@ -94,6 +94,20 @@
       "loop": "loop"
     }
   ],
+  "reinforcements": [
+    {
+      "id": "r1", "type": "patrol", "spawn": [7.0, 0, 8.5],
+      "route": [{"pos": [7.0, 0, 8.5], "waitSeconds": 3}, {"pos": [2.0, 0, 3.0], "waitSeconds": 3}]
+    },
+    {
+      "id": "r2", "type": "patrol", "spawn": [-8.0, 0, -8.5],
+      "route": [{"pos": [-8.0, 0, -8.5], "waitSeconds": 3}, {"pos": [-7.5, 0, -3.0], "waitSeconds": 3}]
+    }
+  ],
+  "checkpoints": [
+    {"id": "cp_store", "pos": [-7.5, 0, -2.8]},
+    {"id": "cp_office", "pos": [1.0, 0, 2.8]}
+  ],
   "entryPoints": [
     {"id": "e1", "name": "West end of the corridor", "pos": [-10.8, 0, 0], "facingDegrees": 270}
   ]

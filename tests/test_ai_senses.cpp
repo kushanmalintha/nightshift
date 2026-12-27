@@ -4,6 +4,7 @@
 #include "core/json_reader.h"
 #include "game/noise.h"
 #include "game/player.h"
+#include "scene.h"
 #include "world/visibility.h"
 
 #include <doctest/doctest.h>
@@ -11,126 +12,12 @@
 #include <glm/geometric.hpp>
 
 #include <cmath>
-#include <filesystem>
-#include <sstream>
 #include <string>
 #include <vector>
 
 using namespace ns;
 
-namespace {
-
-constexpr float tick = 1.0f / 60.0f;
-
-nlohmann::json shippedJson(const char* file) {
-    return core::loadJsonFile(std::filesystem::path(NIGHTSHIFT_SOURCE_DIR) / "data" / file);
-}
-
-ai::GuardSettings shippedGuards() {
-    std::vector<std::string> warnings;
-    return ai::parseGuardSettings(shippedJson("guards.json"), "guards.json", warnings);
-}
-
-game::NoiseSettings shippedNoise() {
-    std::vector<std::string> warnings;
-    return game::parseNoiseSettings(shippedJson("noise.json"), "noise.json", warnings);
-}
-
-game::PlayerConfig shippedPlayer() {
-    std::vector<std::string> warnings;
-    return game::parsePlayerConfig(shippedJson("player.json"), "player.json", warnings);
-}
-
-// An open concrete floor with one guard standing at the origin, facing +Z.
-world::Level openLevel() {
-    world::Level level;
-    level.id = "senses";
-    level.ambientLight = 0.05f;
-    level.boxes = {{"floor", {0, -0.15f, 0}, {60, 0.3f, 60}, world::Material::Concrete}};
-    level.guards = {{"g1", "patrol", {0, 0, 0}, {{{0, 0, 0}, 1000.0f, 0.0f}},
-                     world::RouteLoop::Loop}};
-    return level;
-}
-
-void addLamp(world::Level& level, const glm::vec3& over) {
-    world::Light lamp;
-    lamp.id = "lamp";
-    lamp.position = over + glm::vec3(0, 2.8f, 0);
-    lamp.intensity = 8.0f;
-    lamp.range = 5.0f;
-    level.lights.push_back(lamp);
-}
-
-void addDoor(world::Level& level, float z, bool locked = false) {
-    level.doors.push_back({"door", {0, 1.1f, z}, {1.4f, 2.2f, 0.15f}, locked});
-}
-
-// A point this far from the origin, degrees clockwise of +Z.
-glm::vec3 around(float metres, float degrees) {
-    return core::heading(degrees) * metres;
-}
-
-// The game's loop without a window: the player stands somewhere and the guard reacts.
-struct Scene {
-    std::ostringstream logged;
-    core::Logger log{&logged};
-    game::PlayerConfig player = shippedPlayer();
-    game::NoiseSettings noise = shippedNoise();
-    world::World world;
-    ai::GuardSystem guards;
-
-    glm::vec3 feet{100, 0, 100};
-    bool crouched = false;
-    bool moving = false;
-    std::vector<world::NoiseEvent> noises; // used up by the next step
-
-    explicit Scene(const world::Level& level)
-        : world(level, 0.5f), guards(level, shippedGuards(), world, log) {
-        world.setFlashlights(guards.flashlights());
-        world.setBodies(guards.shadowBoxes());
-    }
-
-    float height() const { return crouched ? player.heightCrouched : player.heightStanding; }
-    float visibility() const {
-        return world::visibility(world, {feet, height(), crouched, moving}, player.visibility);
-    }
-    const ai::Guard& guard() const { return guards.guards().front(); }
-
-    void step() {
-        const world::Capsule capsule{feet, player.capsuleRadius, height()};
-        std::vector<world::Capsule> bodies{capsule, guard().capsule()};
-        world.update(tick, bodies);
-        const ai::SightTarget target{feet, height(), moving, visibility(),
-                                     player.visibility.sampleHeights};
-        guards.update(world, capsule, player.gravity, tick, {&target, noises, noise.sound});
-        world.setFlashlights(guards.flashlights());
-        world.setBodies(guards.shadowBoxes());
-        noises.clear();
-    }
-
-    void run(float seconds) {
-        for (int i = 0; i < static_cast<int>(std::lround(seconds / tick)); ++i) {
-            step();
-        }
-    }
-
-    // Seconds until the player is detected, or a negative number if it never happens.
-    float secondsToDetect(float most) {
-        for (int i = 1; i <= static_cast<int>(most / tick); ++i) {
-            step();
-            if (guard().awareness() >= 1.0f) {
-                return static_cast<float>(i) * tick;
-            }
-        }
-        return -1.0f;
-    }
-
-    void makeNoise(const glm::vec3& at, float radius, world::NoiseSource source) {
-        noises.push_back({at, radius, source});
-    }
-};
-
-} // namespace
+using namespace ns::test;
 
 TEST_CASE("scenario: crouched in deep shadow 4 m from a guard is not detected") {
     Scene scene(openLevel());
@@ -221,17 +108,22 @@ TEST_CASE("awareness fades once the player is gone, and the guard goes back to w
     CHECK_FALSE(scene.guard().attention());
 }
 
-TEST_CASE("a walking guard stops to look at what it sees") {
+TEST_CASE("a walking guard stops to look at what it sees, and gives chase once sure") {
     world::Level level = openLevel();
     level.guards[0].route = {{{0, 0, 0}, 0.0f, std::nullopt}, {{0, 0, 10}, 1.0f, std::nullopt}};
     addLamp(level, {0, 0, 8});
     Scene scene(level);
     scene.feet = {0, 0, 8};
-    scene.run(1.0f);
+    scene.run(0.5f);
     const glm::vec3 stoppedAt = scene.guard().capsule().feet;
     CHECK(stoppedAt.z < 1.0f);
-    scene.run(2.0f);
+    scene.run(0.4f);
+    CHECK(scene.guard().state() == ai::AlertState::Suspicious);
     CHECK(scene.guard().capsule().feet == stoppedAt);
+
+    scene.run(1.5f);
+    CHECK(scene.guard().state() == ai::AlertState::Alert);
+    CHECK(scene.guard().capsule().feet.z > stoppedAt.z + 2.0f);
 }
 
 TEST_CASE("scenario: running 18 m from a guard is heard, but not through a closed door") {
@@ -347,6 +239,7 @@ TEST_CASE("sight outweighs a coin") {
     scene.step();
     scene.run(1.0f);
     CHECK(scene.guard().awareness() == 1.0f);
-    CHECK(scene.guard().activity() == ai::GuardActivity::Looking);
-    CHECK(glm::length(scene.guard().capsule().feet) < 0.1f);
+    CHECK(scene.guard().state() == ai::AlertState::Alert);
+    CHECK(scene.guard().capsule().feet.z >= 0.0f); // towards the player, not the coin
+    CHECK(glm::length(*scene.guard().attention() - scene.feet) < 0.01f);
 }

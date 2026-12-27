@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "navigation": { "cellSize": 0.5 },
   "types": {
     "patrol": {
@@ -21,7 +21,16 @@
       },
       "hearing": { "sensitivity": 1.0 },
       "timers": { "suspiciousSeconds": 4, "searchSeconds": 20, "alertLoseSightSeconds": 30, "returnToCalmSeconds": 5 },
+      "alert": {
+        "confirmAt": 0.6,
+        "confirmHearingSeconds": 1.5,
+        "callRadius": 20,
+        "callRepeatSeconds": 1.0,
+        "repathSeconds": 0.25
+      },
+      "search": { "radius": 4, "nearest": 1, "lookSeconds": 2.5, "lookDegrees": 100 },
       "meleeDamage": 25,
+      "melee": { "reach": 1.3, "standDistance": 1.04, "arcDegrees": 90, "windupSeconds": 0.5, "repeatSeconds": 1.2 },
       "body": { "radius": 0.3, "height": 1.8, "stepHeight": 0.3, "shadowWidth": 0.4 },
       "turnDegreesPerSecond": 240,
       "walkWithinDegrees": 60,
@@ -37,5 +46,6 @@
         "offset": { "up": 1.2, "forward": 0.18, "right": 0.22 }
       }
     }
-  }
+  },
+  "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2, "failWhenSeenBy": 3 }
 }
