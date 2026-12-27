@@ -20,11 +20,11 @@ data/
 
 ## 0. app.json
 
-Window, free camera and drawing settings (see D-016). Colours are linear, 0 to 1. `level` is a path inside `data/`. `fovDegrees` is the vertical field of view. `metresPerTile` is how far a material texture stretches before repeating.
+Window, free camera, drawing and flicker settings (see D-016). Colours are linear, 0 to 1. `level` is a path inside `data/`. `fovDegrees` is the vertical field of view. `metresPerTile` is how far a material texture stretches before repeating.
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "level": "missions/greybox.json",
   "camera": {
@@ -40,10 +40,20 @@ Window, free camera and drawing settings (see D-016). Colours are linear, 0 to 1
     "specular": 0.12,
     "shininess": 32,
     "textureSeed": 1001,
-    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5 }
-  }
+    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5 },
+    "shadows": {
+      "spotMapSize": 1024,
+      "pointMapSize": 512,
+      "depthBias": 0.015,
+      "normalOffsetTexels": 1.5,
+      "pcfRadiusTexels": 1.2
+    }
+  },
+  "flicker": { "minSeconds": 0.04, "maxSeconds": 0.18 }
 }
 ```
+
+`spotMapSize` and `pointMapSize` are the width in pixels of a flat shadow map and of one cube map face. `depthBias` (metres) and `normalOffsetTexels` keep a surface from shadowing itself: raise them if speckles appear, lower them if shadows detach from objects. `pcfRadiusTexels` softens shadow edges. `flicker` is how long a flickering lamp holds one brightness.
 
 ## 1. player.json
 
@@ -244,12 +254,14 @@ One file per mission. Geometry is made of primitives so levels can be written by
 Field notes
 - `floors` give each floor a name and a base height. The briefing screen reads them to draw the building section.
 - `geometry.type`: `box`, `stairs`, `ramp`. Positions are the centre of a box. Materials: `concrete`, `carpet`, `metal`, `glass`.
-- `lights.type`: `point`, `spot`. `switch` links a light to a switch. `flicker` is 0 to 1.
+- `lights.type`: `point`, `spot`. `castsShadow` (optional) is true unless given. `flicker` (optional) is 0 to 1: the share of brightness a flickering lamp can lose. At most 16 lights are drawn.
+- `switches`: `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023). The whole `switches` list is optional.
+- `seed` (optional, 1 if absent) seeds the random numbers of the level, such as flicker.
 - `route.loop`: `loop` (back to the first point), `pingpong` (reverse at the end), `once`.
 - `doors`: `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` and `keycard` are not read yet. The whole `doors` list is optional.
 - `lights`: `range` is where the light fades to zero. `coneDegrees` (spot lights) is the full cone angle. `dir` may have any length.
 - `entryPoints.facingDegrees` (optional) is the direction faced on arrival, measured like `lookDegrees`. The first entry point is the start position for now (D-019).
-- Loaded so far: `id`, `name`, `ambientLight`, box `geometry`, `doors`, `lights` (position, direction, colour, intensity, range, cone) and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
+- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
 - `lookDegrees`: the direction the guard faces while waiting. 0 degrees is +Z, increasing clockwise seen from above.
 - `entryPoints.requires`: gadgets or items needed. The briefing screen greys out an entry whose requirements are not met.
 - `objectives.type`: `reachArea`, `collect`, `neverDetected`, `noHarm`, `collectOnly`, `escape`.

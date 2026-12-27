@@ -12,6 +12,9 @@ struct FrameStats {
     double updateMs = 0.0;
     int drawCalls = 0;
     int lightCount = 0;
+    int shadowedLights = 0;
+    int shadowMapsDrawn = 0; // this frame
+    std::string shadowView;  // which shadow map is on screen
     float position[3] = {};
     float yawDegrees = 0.0f;
     float pitchDegrees = 0.0f;

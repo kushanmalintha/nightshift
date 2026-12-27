@@ -90,9 +90,49 @@ public:
         light.color = readVec3(item, "color", 0.0, 1.0);
         light.intensity = readFloat(item, "intensity", 0.0, 100.0);
         light.range = readFloat(item, "range", 0.1, 1000.0);
-        item.ignore({"castsShadow", "switch", "flicker"});
+        if (item.has("castsShadow")) {
+            light.castsShadow = item.boolean("castsShadow");
+        }
+        if (item.has("flicker")) {
+            light.flicker = readFloat(item, "flicker", 0.0, 1.0);
+        }
+        if (item.has("switch")) {
+            switchReferences_.push_back(item.string("switch"));
+        }
         item.finish();
         return light;
+    }
+
+    // Lights must be read first, so that "controls" can be resolved.
+    void readSwitch(core::JsonObject& item, Level& level) {
+        Switch wallSwitch;
+        wallSwitch.id = readId(item);
+        wallSwitch.position = readPosition(item);
+        for (const std::string& name : item.strings("controls")) {
+            std::size_t index = 0;
+            while (index < level.lights.size() && level.lights[index].id != name) {
+                ++index;
+            }
+            if (index == level.lights.size()) {
+                fail(std::format("{}: controls unknown light \"{}\"", wallSwitch.id, name));
+            }
+            wallSwitch.lights.push_back(index);
+        }
+        item.finish();
+        level.switches.push_back(std::move(wallSwitch));
+    }
+
+    // Every "switch" named by a light must exist.
+    void checkSwitchReferences(const Level& level) const {
+        for (const std::string& name : switchReferences_) {
+            bool found = false;
+            for (const Switch& wallSwitch : level.switches) {
+                found = found || wallSwitch.id == name;
+            }
+            if (!found) {
+                fail(std::format("a light names unknown switch \"{}\"", name));
+            }
+        }
     }
 
     EntryPoint readEntryPoint(core::JsonObject& item) {
@@ -124,6 +164,7 @@ private:
     const std::string& file_;
     std::vector<std::string>& warnings_;
     std::set<std::string> ids_;
+    std::vector<std::string> switchReferences_;
 };
 
 } // namespace
@@ -151,6 +192,15 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     for (core::JsonObject& item : root.objects("lights")) {
         level.lights.push_back(loader.readLight(item));
     }
+    if (root.has("switches")) {
+        for (core::JsonObject& item : root.objects("switches")) {
+            loader.readSwitch(item, level);
+        }
+    }
+    loader.checkSwitchReferences(level);
+    if (root.has("seed")) {
+        level.seed = static_cast<std::uint64_t>(root.integer("seed", 0, 1000000000));
+    }
     for (core::JsonObject& item : root.objects("entryPoints")) {
         level.entryPoints.push_back(loader.readEntryPoint(item));
     }
@@ -159,7 +209,7 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     }
 
     // Parts of the format that later milestones read.
-    root.ignore({"description", "seed", "floors", "switches", "props", "terminals",
+    root.ignore({"description", "floors", "props", "terminals",
                  "guards", "cameras", "objectives", "checkpoints", "zones"});
     root.finish();
     return level;

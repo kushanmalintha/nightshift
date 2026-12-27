@@ -66,15 +66,21 @@
     {"id": "d_office", "pos": [1.0, 1.1, 1.5], "size": [1.4, 2.2, 0.15], "locked": false},
     {"id": "d_exit", "pos": [12, 1.1, 0.0], "size": [0.15, 2.2, 1.4], "locked": true}
   ],
+  "switches": [
+    {"id": "sw_corridor", "pos": [-9.6, 1.25, -1.35], "controls": ["l_corridor_west", "l_corridor_mid", "l_corridor_east"]},
+    {"id": "sw_store", "pos": [-6.3, 1.25, -1.65], "controls": ["l_store"]},
+    {"id": "sw_server", "pos": [5.7, 1.25, -1.65], "controls": ["l_server_a", "l_server_b"]},
+    {"id": "sw_office", "pos": [2.2, 1.25, 1.65], "controls": ["l_office_west", "l_office_east"]}
+  ],
   "lights": [
-    {"id": "l_corridor_west", "type": "spot", "pos": [-8.0, 2.85, 0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.0, "range": 8, "coneDegrees": 130},
-    {"id": "l_corridor_mid", "type": "spot", "pos": [0.0, 2.85, 0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.0, "range": 8, "coneDegrees": 130},
-    {"id": "l_corridor_east", "type": "spot", "pos": [8.0, 2.85, 0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.0, "range": 8, "coneDegrees": 130},
-    {"id": "l_store", "type": "point", "pos": [-7.5, 2.6, -5.5], "color": [1.0, 0.82, 0.58], "intensity": 2.0, "range": 8},
-    {"id": "l_server_a", "type": "point", "pos": [2.7, 2.6, -4.0], "color": [0.6, 0.75, 1.0], "intensity": 1.8, "range": 8},
-    {"id": "l_server_b", "type": "point", "pos": [8.0, 2.6, -8.5], "color": [0.6, 0.75, 1.0], "intensity": 1.5, "range": 7},
-    {"id": "l_office_west", "type": "spot", "pos": [-3.0, 2.85, 5.0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.2, "range": 8, "coneDegrees": 140},
-    {"id": "l_office_east", "type": "spot", "pos": [3.8, 2.85, 5.5], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.2, "range": 8, "coneDegrees": 140}
+    {"id": "l_corridor_west", "type": "spot", "pos": [-8.0, 2.85, 0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.0, "range": 8, "coneDegrees": 130, "castsShadow": true},
+    {"id": "l_corridor_mid", "type": "spot", "pos": [0.0, 2.85, 0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.0, "range": 8, "coneDegrees": 130, "castsShadow": true},
+    {"id": "l_corridor_east", "type": "spot", "pos": [8.0, 2.85, 0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.0, "range": 8, "coneDegrees": 130, "castsShadow": true},
+    {"id": "l_store", "type": "point", "pos": [-7.5, 2.6, -5.5], "color": [1.0, 0.82, 0.58], "intensity": 2.0, "range": 8, "castsShadow": true},
+    {"id": "l_server_a", "type": "point", "pos": [2.7, 2.6, -4.0], "color": [0.6, 0.75, 1.0], "intensity": 1.8, "range": 8, "castsShadow": true},
+    {"id": "l_server_b", "type": "point", "pos": [8.0, 2.6, -8.5], "color": [0.6, 0.75, 1.0], "intensity": 1.5, "range": 7, "castsShadow": true, "flicker": 0.7},
+    {"id": "l_office_west", "type": "spot", "pos": [-3.0, 2.85, 5.0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.2, "range": 8, "coneDegrees": 140, "castsShadow": true},
+    {"id": "l_office_east", "type": "spot", "pos": [3.8, 2.85, 5.5], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.2, "range": 8, "coneDegrees": 140, "castsShadow": true}
   ],
   "entryPoints": [
     {"id": "e1", "name": "West end of the corridor", "pos": [-10.8, 0, 0], "facingDegrees": 270}

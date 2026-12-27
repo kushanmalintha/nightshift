@@ -16,9 +16,9 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 3) {
+    if (const int version = root.integer("version", 0, 1000000); version != 4) {
         throw core::ConfigError(
-            std::format("{}: version: expected 3, found {}", fileName, version));
+            std::format("{}: version: expected 4, found {}", fileName, version));
     }
 
     AppConfig config;
@@ -54,7 +54,21 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
         config.render.metresPerTile[i] = readFloat(tiles, names[i], 0.1, 100.0);
     }
     tiles.finish();
+
+    auto shadows = renderer.object("shadows");
+    config.render.shadows.spotMapSize = shadows.integer("spotMapSize", 64, 4096);
+    config.render.shadows.pointMapSize = shadows.integer("pointMapSize", 64, 2048);
+    config.render.shadows.depthBias = readFloat(shadows, "depthBias", 0.0, 0.5);
+    config.render.shadows.normalOffsetTexels =
+        readFloat(shadows, "normalOffsetTexels", 0.0, 10.0);
+    config.render.shadows.pcfRadiusTexels = readFloat(shadows, "pcfRadiusTexels", 0.0, 5.0);
+    shadows.finish();
     renderer.finish();
+
+    auto flicker = root.object("flicker");
+    config.flicker.minSeconds = readFloat(flicker, "minSeconds", 0.01, 5.0);
+    config.flicker.maxSeconds = readFloat(flicker, "maxSeconds", 0.01, 5.0);
+    flicker.finish();
 
     root.finish();
     return config;

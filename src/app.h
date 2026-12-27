@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ns {
 
@@ -23,6 +24,7 @@ struct RunOptions {
     std::optional<std::filesystem::path> screenshot;  // saved from the last of those frames
     std::optional<std::filesystem::path> level;       // replaces the level named in app.json
     bool captureMouse = true;                         // capture the cursor at startup
+    bool vsync = true;                                // false to measure performance
 };
 
 // Owns the window and the systems, and runs the main loop.
@@ -38,10 +40,12 @@ public:
 private:
     void handleInput();
     void tick(float stepSeconds);
-    void useDoor();
+    void interact();
     game::PlayerInput readPlayerInput() const;
     game::MoveInput readFlyInput() const;
-    std::string doorPrompt() const;
+    std::string prompt() const;
+    std::string shadowViewName() const;
+    std::vector<world::Box> movingBoxes(float alpha) const;
     render::CameraView buildView(float alpha, float aspect) const;
     void saveScreenshot(const std::filesystem::path& path, platform::Size size);
 
@@ -63,6 +67,7 @@ private:
     // Key presses wait here until a tick uses them: some frames run no tick.
     bool jumpRequested_ = false;
     bool useRequested_ = false;
+    std::optional<std::size_t> shadowView_; // light whose shadow map is on screen
     bool showOverlay_ = true;
     bool screenshotRequested_ = false;
 };

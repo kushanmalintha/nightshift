@@ -144,7 +144,7 @@ Consequences: Looking has no added delay. Game logic that depends on the view di
 
 ## D-018: Unshadowed lighting until M4
 Date: 2026-12-27
-Status: Accepted
+Status: Superseded by D-022
 Context: The greybox needs light before shadow maps exist.
 Decision: One forward pass over up to 16 point and spot lights, without shadows. A light fades to zero at its `range`.
 Alternatives: Build shadow maps now (that is M4).
@@ -172,4 +172,19 @@ Context: Collision uses axis-aligned boxes, which cannot describe a swinging doo
 Decision: A door slides sideways along its width, towards +X or +Z, into the wall next to it. A closing door that would hit the player opens again.
 Alternatives: Swinging doors with rotated boxes.
 Consequences: Level makers need a wall at least a door wide on the +X or +Z side of a doorway.
+
+## D-022: Every lamp casts shadows, from cached shadow maps
+Date: 2026-12-27
+Status: Accepted
+Context: The documents allowed 4 shadow-casting lights per frame, but the greybox already has 8 lamps and Mission 1 will have more. A lamp without a shadow lights the next room through the wall.
+Decision: Each of the 16 possible lamps with `castsShadow` keeps its own shadow map. A map is drawn when the level loads, and again only when a door or other moving box changes within the lamp's range. Spot lamps with a cone up to 150 degrees use a flat map; point lamps and wider spots use a cube map. The main pass is a single forward pass that samples all maps.
+Alternatives: Shadows for only the 4 most important lamps (light leaks through walls, and shadows change as the player moves); redraw every map every frame.
+Consequences: Replaces the limit of 4. Video memory grows with the number of lamps (about 100 MB for 16 cube maps at 512). Guards and other things that move every frame will need their own handling, or the maps near them are redrawn every frame (decide in M6). Range alone decides which maps to redraw, so some maps behind walls are redrawn without need.
+
+## D-023: Switches and flicker
+Date: 2026-12-27
+Status: Accepted
+Context: M4 needs lamps that turn off and on and lamps that flicker.
+Decision: A wall switch lists the lamps it controls. Using it turns them all off if any is on, otherwise all on. A flickering lamp picks a new brightness between `1 - flicker` and 1 at random intervals, from its own random stream seeded by the level `seed`. Switching and flicker change brightness only, so no shadow map is redrawn.
+Consequences: Flicker repeats exactly for the same level and ticks. The visibility function (D-009) must use the same current brightness as the renderer.
 

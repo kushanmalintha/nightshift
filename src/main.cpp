@@ -20,10 +20,15 @@ namespace {
 // --screenshot <file>   save the last of those frames as a PNG
 // --level <file>        load this level instead of the one in data/app.json
 // --no-capture          leave the mouse free at startup
+// --no-vsync            draw as fast as possible, to measure performance
 ns::RunOptions parseArguments(int argc, char** argv) {
     ns::RunOptions options;
     for (int i = 1; i < argc; ++i) {
         const std::string_view name = argv[i];
+        if (name == "--no-vsync") {
+            options.vsync = false;
+            continue;
+        }
         if (name == "--no-capture") {
             options.captureMouse = false;
             continue;
@@ -78,7 +83,8 @@ int main(int argc, char** argv) {
 
         std::vector<std::string> warnings;
         const auto json = ns::core::loadJsonFile(root / "data" / "app.json");
-        const auto config = ns::game::parseAppConfig(json, "data/app.json", warnings);
+        auto config = ns::game::parseAppConfig(json, "data/app.json", warnings);
+        config.window.vsync = config.window.vsync && options.vsync;
         const std::filesystem::path levelPath =
             options.level ? *options.level : root / "data" / config.level;
         const auto levelJson = ns::core::loadJsonFile(levelPath);

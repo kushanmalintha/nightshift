@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/rng.h"
 #include "world/collision.h"
 #include "world/level.h"
 
@@ -13,23 +14,36 @@ namespace ns::world {
 enum class DoorState { Closed, Opening, Open, Closing };
 enum class DoorUse { Opening, Closing, Locked };
 
-// The changing state of a loaded level: what is solid, and the doors.
+// How long a flickering lamp holds one brightness.
+struct FlickerSettings {
+    float minSeconds = 0.05f;
+    float maxSeconds = 0.15f;
+};
+
+// The changing state of a loaded level: what is solid, the doors and the lamps.
 class World {
 public:
-    World(const Level& level, float doorOpenSeconds);
+    World(const Level& level, float doorOpenSeconds, const FlickerSettings& flicker = {});
 
     // Every solid box right now, doors included.
     std::span<const Aabb> solids() const { return solids_; }
 
-    // Moves the doors. A closing door that would hit blocker opens again.
+    // Moves the doors and flickers the lamps. A closing door that would hit blocker opens
+    // again.
     void update(float stepSeconds, const Capsule& blocker);
 
     // The door looked at within reach, unless something solid is in front of it. An open
     // door is found by looking into its doorway.
     std::optional<std::size_t> doorInView(const glm::vec3& origin, const glm::vec3& direction,
                                           float reach) const;
+    // The same for light switches.
+    std::optional<std::size_t> switchInView(const glm::vec3& origin, const glm::vec3& direction,
+                                            float reach) const;
 
     DoorUse useDoor(std::size_t index);
+
+    // Turns the switch's lamps off if any is on, otherwise on. Returns whether they are now on.
+    bool useSwitch(std::size_t index);
 
     std::size_t doorCount() const { return doors_.size(); }
     const Door& door(std::size_t index) const { return doors_[index].definition; }
@@ -38,6 +52,16 @@ public:
     // Where the door is drawn; alpha runs from the previous tick (0) to the current one (1).
     Box doorBox(std::size_t index, float alpha) const;
 
+    std::size_t switchCount() const { return switches_.size(); }
+    Box switchBox(std::size_t index) const;
+    bool switchOn(std::size_t index) const; // any of its lamps is on
+
+    bool lightOn(std::size_t index) const { return lights_[index].on; }
+
+    // Brightness of each lamp this tick: 0 when off, otherwise up to 1 (less while
+    // flickering). Both the renderer and the visibility value use this.
+    std::span<const float> lightLevels() const { return levels_; }
+
 private:
     struct DoorRuntime {
         Door definition;
@@ -45,13 +69,25 @@ private:
         float open = 0.0f; // 0 closed, 1 fully open
         float previousOpen = 0.0f;
     };
+    struct LampRuntime {
+        float flicker = 0.0f; // 0 steady, 1 can go dark
+        bool on = true;
+        float brightness = 1.0f;
+        float holdSeconds = 0.0f; // until the next flicker change
+        core::Rng rng;
+    };
 
     static glm::vec3 doorCentre(const Door& door, float open);
+    float nearestWall(const glm::vec3& origin, const glm::vec3& direction, float reach) const;
 
     std::vector<Aabb> solids_; // static boxes first, then one per door
     std::size_t staticCount_ = 0;
     std::vector<DoorRuntime> doors_;
+    std::vector<Switch> switches_;
+    std::vector<LampRuntime> lights_;
+    std::vector<float> levels_;
     float openSeconds_;
+    FlickerSettings flicker_;
 };
 
 } // namespace ns::world

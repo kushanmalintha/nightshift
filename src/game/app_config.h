@@ -2,6 +2,7 @@
 
 #include "game/look.h"
 #include "render/renderer.h"
+#include "world/world.h"
 
 #include <nlohmann/json.hpp>
 
@@ -23,6 +24,7 @@ struct AppConfig {
     std::string level; // path inside data/
     CameraSettings camera;
     render::RenderSettings render;
+    world::FlickerSettings flicker;
 };
 
 // Throws core::ConfigError for missing or wrongly typed fields. Appends warnings for

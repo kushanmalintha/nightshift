@@ -65,6 +65,8 @@ nightshift_add_module(render
         src/render/procedural_texture.cpp
         src/render/renderer.cpp
         src/render/shader.cpp
+        src/render/shadow.cpp
+        src/render/shadow_maps.cpp
     DEPENDS nightshift_core nightshift_world glad::glad glm::glm
     PRIVATE_DEPENDS nightshift_platform
 )

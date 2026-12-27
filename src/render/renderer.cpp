@@ -43,7 +43,8 @@ void setAttribute(GLuint vertexArray, GLuint index, GLint components, std::size_
 
 Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSettings& settings)
     : settings_(settings),
-      litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag") {
+      litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag"),
+      shadowMaps_(shaderDirectory, settings.shadows) {
     std::string error;
     if (!litShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
@@ -97,15 +98,28 @@ void Renderer::setLevel(const world::Level& level) {
         lights_.resize(maxLights);
     }
     ambient_ = level.ambientLight;
+    shadowMaps_.setLights(lights_);
+    shadowCache_.reset(lights_);
 }
 
-int Renderer::draw(const CameraView& camera, std::span<const world::Box> movingBoxes, int width,
-                   int height) {
+Renderer::FrameCounts Renderer::draw(const CameraView& camera,
+                                     std::span<const world::Box> movingBoxes,
+                                     std::span<const float> lightLevels, int width, int height) {
     std::array<MeshData, world::materialCount> moving;
     for (const world::Box& box : movingBoxes) {
         const auto material = static_cast<std::size_t>(box.material);
         appendBox(moving[material], box.center, box.size, settings_.metresPerTile[material],
                   box.center);
+    }
+    for (std::size_t i = 0; i < movingBatches_.size(); ++i) {
+        upload(movingBatches_[i], moving[i]);
+    }
+
+    FrameCounts counts;
+    const std::vector<std::size_t> stale = shadowCache_.update(movingBoxes);
+    if (!stale.empty()) {
+        shadowMaps_.render(stale, [this] { drawGeometry(); });
+        counts.shadowMapsDrawn = static_cast<int>(stale.size());
     }
 
     glViewport(0, 0, width, height);
@@ -125,28 +139,50 @@ int Renderer::draw(const CameraView& camera, std::span<const world::Box> movingB
     glProgramUniform1f(program, location("uAmbient"), ambient_);
     glProgramUniform1f(program, location("uSpecular"), settings_.specular);
     glProgramUniform1f(program, location("uShininess"), settings_.shininess);
-    uploadLights();
+    glProgramUniform1f(program, location("uDepthBias"), settings_.shadows.depthBias);
+    glProgramUniform1f(program, location("uNormalOffsetTexels"),
+                       settings_.shadows.normalOffsetTexels);
+    glProgramUniform1f(program, location("uPcfRadiusTexels"), settings_.shadows.pcfRadiusTexels);
+    uploadLights(lightLevels);
 
     glUseProgram(program);
-    int drawCalls = 0;
-    const auto drawBatch = [&drawCalls](const Batch& batch) {
-        if (batch.indexCount == 0) {
-            return;
-        }
-        glBindVertexArray(batch.vertexArray.get());
-        glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
-        ++drawCalls;
-    };
+    shadowMaps_.bind(1, 2);
     for (std::size_t i = 0; i < textures_.size(); ++i) {
-        upload(movingBatches_[i], moving[i]);
         glBindTextureUnit(0, textures_[i].get());
-        drawBatch(staticBatches_[i]);
-        drawBatch(movingBatches_[i]);
+        for (const Batch* batch : {&staticBatches_[i], &movingBatches_[i]}) {
+            if (batch->indexCount == 0) {
+                continue;
+            }
+            glBindVertexArray(batch->vertexArray.get());
+            glDrawElements(GL_TRIANGLES, batch->indexCount, GL_UNSIGNED_INT, nullptr);
+            ++counts.drawCalls;
+        }
     }
-    return drawCalls;
+    return counts;
 }
 
-void Renderer::uploadLights() const {
+void Renderer::drawGeometry() const {
+    for (const auto* batches : {&staticBatches_, &movingBatches_}) {
+        for (const Batch& batch : *batches) {
+            if (batch.indexCount == 0) {
+                continue;
+            }
+            glBindVertexArray(batch.vertexArray.get());
+            glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
+        }
+    }
+}
+
+void Renderer::drawShadowDebug(std::size_t light, int width, int height) const {
+    shadowMaps_.drawDebug(light, width, height);
+}
+
+int Renderer::shadowedLightCount() const {
+    return static_cast<int>(std::count_if(lights_.begin(), lights_.end(),
+                                          [](const world::Light& l) { return l.castsShadow; }));
+}
+
+void Renderer::uploadLights(std::span<const float> lightLevels) const {
     const GLuint program = litShader_.id();
     glProgramUniform1i(program, glGetUniformLocation(program, "uLightCount"), lightCount());
 
@@ -165,18 +201,30 @@ void Renderer::uploadLights() const {
             cosInner = glm::cos(half * 0.8f); // the outer fifth of the cone fades out
         }
 
-        const glm::vec3 color = light.color * light.intensity;
+        const float level = i < lightLevels.size() ? lightLevels[i] : 1.0f;
+        const glm::vec3 color = light.color * light.intensity * level;
         glProgramUniform3fv(program, location("position"), 1, glm::value_ptr(light.position));
         glProgramUniform3fv(program, location("direction"), 1, glm::value_ptr(light.direction));
         glProgramUniform3fv(program, location("color"), 1, glm::value_ptr(color));
         glProgramUniform1f(program, location("range"), light.range);
         glProgramUniform1f(program, location("cosOuter"), cosOuter);
         glProgramUniform1f(program, location("cosInner"), cosInner);
+
+        const ShadowSlot& slot = shadowMaps_.slot(i);
+        glProgramUniform1i(program, location("shadowKind"), static_cast<int>(slot.kind));
+        glProgramUniform1i(program, location("shadowLayer"), slot.layer);
+        glProgramUniform1f(program, location("texelAtOneMetre"), slot.texelAtOneMetre);
+        glProgramUniformMatrix4fv(program, location("shadowMatrix"), 1, GL_FALSE,
+                                  glm::value_ptr(slot.matrix));
     }
 }
 
 bool Renderer::reloadShaders(std::string& error) {
-    return litShader_.reload(error);
+    if (!litShader_.reload(error) || !shadowMaps_.reloadShaders(error)) {
+        return false;
+    }
+    shadowCache_.reset(lights_); // the depth shader may have changed
+    return true;
 }
 
 std::vector<std::uint8_t> Renderer::readPixelsRgb(int width, int height) {

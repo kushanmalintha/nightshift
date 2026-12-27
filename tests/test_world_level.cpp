@@ -116,3 +116,27 @@ TEST_CASE("the shipped greybox loads without warnings") {
     CHECK_FALSE(level.lights.empty());
     CHECK(level.lights.size() <= 16);
 }
+
+TEST_CASE("switches and light settings load, and references must resolve") {
+    auto json = smallLevel();
+    json["switches"] = {{{"id", "sw"}, {"pos", {0, 1, 0}}, {"controls", {"lamp"}}}};
+    json["lights"][0]["switch"] = "sw";
+    json["lights"][0]["castsShadow"] = false;
+    json["lights"][0]["flicker"] = 0.5;
+
+    std::vector<std::string> warnings;
+    const auto level = parseLevel(json, "test.json", warnings);
+    CHECK(warnings.empty());
+    REQUIRE(level.switches.size() == 1);
+    CHECK(level.switches[0].lights == std::vector<std::size_t>{0});
+    CHECK_FALSE(level.lights[0].castsShadow);
+    CHECK(level.lights[0].flicker == doctest::Approx(0.5f));
+
+    auto badControl = json;
+    badControl["switches"][0]["controls"] = {"nothing"};
+    CHECK(errorFor(badControl) == "test.json: sw: controls unknown light \"nothing\"");
+
+    auto badSwitch = json;
+    badSwitch["lights"][0]["switch"] = "gone";
+    CHECK(errorFor(badSwitch) == "test.json: a light names unknown switch \"gone\"");
+}

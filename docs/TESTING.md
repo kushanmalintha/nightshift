@@ -24,7 +24,7 @@ Rules
 |---|---|
 | core | Math helpers, RNG repeatability, event bus delivery, JSON config loading and errors |
 | world | Raycasts against boxes, capsule sliding, step-up, crouch blocked by ceiling, door open and locked states, navigation grid generation, A* shortest path, path blocked by a locked door |
-| render (logic only) | Light selection (which 4 lights cast shadows), mesh generation counts, visibility function |
+| render (logic only) | Shadow matrices, which shadow maps need redrawing, mesh generation counts, visibility function |
 | ai | Vision cone and range, close awareness at 3 m, detection speed versus visibility, noise radius with walls and doors, every alert state transition and timer |
 | game | Inventory limits, takedown rules (from behind only), dart effects, lockpick timing by tier, objective completion, checkpoint restore, difficulty multipliers |
 | ui | Meter band mapping, noise bar mapping (pure functions) |
@@ -66,11 +66,11 @@ Headless mode: `nightshift --headless --scenario <file> --seed <n>` runs a scena
 | Ctrl+R | Reload shaders from `shaders/` |
 | Esc | Free the mouse, then quit (until there is a pause menu) |
 
-Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F5, F9, Ctrl+R and Esc exist.
+Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F5, F6, F9, Ctrl+R and Esc exist. F6 shows the shadow map of one lamp at a time, then turns off.
 
-Player controls: mouse to look, W A S D to move, left Shift to run, Space to jump, C or left Ctrl (held) to crouch, E to use a door. Click to capture the mouse again. In the F5 free camera, Space and C fly up and down and Shift is faster.
+Player controls: mouse to look, W A S D to move, left Shift to run, Space to jump, C or left Ctrl (held) to crouch, E to use a door or a light switch. Click to capture the mouse again. In the F5 free camera, Space and C fly up and down and Shift is faster.
 
-To check rendering without pressing keys: `nightshift --frames 300 --screenshot shot.png` draws 300 frames, saves the last one and exits. The exit code is non-zero if OpenGL reported an error (debug builds). `--level <file>` loads another level and `--no-capture` leaves the mouse free.
+To check rendering without pressing keys: `nightshift --frames 300 --screenshot shot.png` draws 300 frames, saves the last one and exits. The exit code is non-zero if OpenGL reported an error (debug builds). `--level <file>` loads another level, `--no-capture` leaves the mouse free and `--no-vsync` removes the frame rate cap, for speed measurements. The log reports the frame rate and the number of shadow maps drawn.
 
 ## 3. Reporting a visual bug
 

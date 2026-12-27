@@ -69,8 +69,8 @@ Window and OpenGL context (GLFW), keyboard, mouse and gamepad state, high-resolu
 Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fixed timestep, PNG encoding, event bus (typed, synchronous), small utilities (handle types, ring buffers). Everything here is unit tested.
 
 ### render
-- Forward renderer with one pass per shadow-casting light, then a main pass.
-- Shadow maps: spot lights use a 2D depth map. Point lights use a cube map. At most 4 shadow-casting lights per frame, chosen by distance and intensity. Percentage-closer filtering.
+- Forward renderer: shadow maps are drawn first, then one main pass over up to 16 lights.
+- Shadow maps: spot lights use a 2D depth map. Point lights use a cube map. Every shadow-casting light keeps its map, redrawn only when something within its range moves (D-022). Percentage-closer filtering.
 - Meshes are built in code (box, plane, cylinder, capsule, blocky humanoid). Batching by material.
 - Procedural textures are generated at startup (noise, stripes, panels) and uploaded once.
 - 2D batch renderer and bitmap font for the HUD.
@@ -149,7 +149,7 @@ game state   ->  ui (HUD) and render (interpolated transforms)
 
 - 60 fps at 1080p on a mid-range GPU. Frame budget 16.6 ms.
 - Update tick under 3 ms. Render under 10 ms.
-- At most 4 shadow-casting lights per frame, 16 guards, 12 cameras.
+- At most 16 lights, 16 guards, 12 cameras.
 - Profile with Tracy (optional) before optimising. Do not optimise without a measurement.
 
 ## 9. Determinism

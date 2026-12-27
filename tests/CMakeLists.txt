@@ -14,10 +14,12 @@ add_executable(nightshift_tests
     test_game_player.cpp
     test_platform_files.cpp
     test_render_mesh.cpp
+    test_render_shadow.cpp
     test_render_texture.cpp
     test_world_collision.cpp
     test_world_doors.cpp
     test_world_level.cpp
+    test_world_lights.cpp
 )
 target_link_libraries(nightshift_tests PRIVATE
     nightshift_options

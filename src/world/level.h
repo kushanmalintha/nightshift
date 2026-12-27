@@ -3,6 +3,8 @@
 #include <glm/vec3.hpp>
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,13 @@ struct Door {
     bool locked = false;
 };
 
+// A wall switch for one or more lamps.
+struct Switch {
+    std::string id;
+    glm::vec3 position{};
+    std::vector<std::size_t> lights; // indices into Level::lights
+};
+
 enum class LightType { Point, Spot };
 
 struct Light {
@@ -39,6 +48,8 @@ struct Light {
     float intensity = 1.0f;
     float range = 1.0f;
     float coneDegrees = 360.0f; // spot lights only, full angle
+    bool castsShadow = true;
+    float flicker = 0.0f; // 0 steady, 1 can go dark
 };
 
 struct EntryPoint {
@@ -52,10 +63,12 @@ struct EntryPoint {
 struct Level {
     std::string id;
     std::string name;
+    std::uint64_t seed = 1;
     float ambientLight = 0.0f;
     std::vector<Box> boxes;
     std::vector<Door> doors;
     std::vector<Light> lights;
+    std::vector<Switch> switches;
     std::vector<EntryPoint> entryPoints; // at least one
 };
 

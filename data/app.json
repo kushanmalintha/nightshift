@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "level": "missions/greybox.json",
   "camera": {
@@ -15,6 +15,14 @@
     "specular": 0.12,
     "shininess": 32,
     "textureSeed": 1001,
-    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5 }
-  }
+    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5 },
+    "shadows": {
+      "spotMapSize": 1024,
+      "pointMapSize": 512,
+      "depthBias": 0.015,
+      "normalOffsetTexels": 1.5,
+      "pcfRadiusTexels": 1.2
+    }
+  },
+  "flicker": { "minSeconds": 0.04, "maxSeconds": 0.18 }
 }

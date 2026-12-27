@@ -54,6 +54,15 @@ struct ProgramTraits {
     static void destroy(GLuint id) { glDeleteProgram(id); }
 };
 
+struct FramebufferTraits {
+    static void destroy(GLuint id) { glDeleteFramebuffers(1, &id); }
+};
+struct SamplerTraits {
+    static void destroy(GLuint id) { glDeleteSamplers(1, &id); }
+};
+
+using Framebuffer = GlHandle<FramebufferTraits>;
+using Sampler = GlHandle<SamplerTraits>;
 using Buffer = GlHandle<BufferTraits>;
 using VertexArray = GlHandle<VertexArrayTraits>;
 using Texture = GlHandle<TextureTraits>;

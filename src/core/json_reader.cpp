@@ -82,6 +82,15 @@ std::string JsonObject::string(std::string_view key) {
     return value.get<std::string>();
 }
 
+std::vector<std::string> JsonObject::strings(std::string_view key) {
+    const auto& value = require(key);
+    if (!value.is_array() ||
+        !std::all_of(value.begin(), value.end(), [](const auto& v) { return v.is_string(); })) {
+        fail(fieldName(key), "expected an array of strings");
+    }
+    return value.get<std::vector<std::string>>();
+}
+
 std::array<float, 3> JsonObject::vec3(std::string_view key, double min, double max) {
     const auto& value = require(key);
     if (!value.is_array() || value.size() != 3 ||

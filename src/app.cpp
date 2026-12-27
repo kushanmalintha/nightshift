@@ -38,7 +38,7 @@ App::App(core::Logger& log, const game::AppConfig& config, const game::PlayerCon
       playerConfig_(playerConfig),
       root_(root),
       window_(windowDesc(config.window)),
-      world_(level, playerConfig.doorOpenSeconds),
+      world_(level, playerConfig.doorOpenSeconds, config.flicker),
       player_(playerAtEntry(playerConfig, level.entryPoints.front())) {
     render::loadGl(&platform::Window::getGlProcAddress);
     log_.info("Graphics: {}", render::describeGl());
@@ -62,6 +62,8 @@ int App::run(const RunOptions& options) {
     core::FixedTimestep timestep;
     ui::FrameStats stats;
     stats.lightCount = renderer_->lightCount();
+    stats.shadowedLights = renderer_->shadowedLightCount();
+    int shadowMapsDrawn = 0;
     window_.setCursorCaptured(options.captureMouse && !options.maxFrames);
 
     const double start = window_.time();
@@ -97,12 +99,16 @@ int App::run(const RunOptions& options) {
 
         const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
         const auto alpha = static_cast<float>(timestep.alpha());
-        std::vector<world::Box> doors;
-        for (std::size_t i = 0; i < world_.doorCount(); ++i) {
-            doors.push_back(world_.doorBox(i, alpha));
-        }
         const render::CameraView view = buildView(alpha, aspect);
-        stats.drawCalls = renderer_->draw(view, doors, size.width, size.height);
+        const auto counts = renderer_->draw(view, movingBoxes(alpha), world_.lightLevels(),
+                                            size.width, size.height);
+        stats.drawCalls = counts.drawCalls;
+        stats.shadowMapsDrawn = counts.shadowMapsDrawn;
+        shadowMapsDrawn += counts.shadowMapsDrawn;
+        if (shadowView_) {
+            renderer_->drawShadowDebug(*shadowView_, size.width, size.height);
+        }
+        stats.shadowView = shadowViewName();
 
         const game::Look& look = freeCamera_ ? freeCamera_->look() : player_.look();
         const glm::vec3 position = freeCamera_ ? view.position : player_.feet();
@@ -115,7 +121,7 @@ int App::run(const RunOptions& options) {
                      : !player_.onGround() ? "in the air"
                      : player_.crouched()  ? "crouched"
                                            : "standing";
-        stats.prompt = doorPrompt();
+        stats.prompt = prompt();
         if (overlay_ && showOverlay_) {
             overlay_->draw(stats);
         }
@@ -156,6 +162,7 @@ int App::run(const RunOptions& options) {
         log_.info("Drew {} frames in {:.2f} s ({:.1f} fps)", totalFrames, seconds,
                   totalFrames / seconds);
     }
+    log_.info("Shadow maps drawn: {}", shadowMapsDrawn);
     const glm::vec3 feet = player_.feet();
     log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}", feet.x, feet.y, feet.z,
               player_.look().yawDegrees(), player_.crouched() ? "crouched" : "standing");
@@ -206,6 +213,14 @@ void App::handleInput() {
     if (window_.wasPressed(Key::F1)) {
         showOverlay_ = !showOverlay_;
     }
+    if (window_.wasPressed(Key::F6)) { // off, then each light in turn
+        const std::size_t next = shadowView_ ? *shadowView_ + 1 : 0;
+        if (next < static_cast<std::size_t>(renderer_->lightCount())) {
+            shadowView_ = next;
+        } else {
+            shadowView_.reset();
+        }
+    }
     const bool control = window_.isDown(Key::LeftControl) || window_.isDown(Key::RightControl);
     if (control && window_.wasPressed(Key::R)) {
         std::string error;
@@ -225,30 +240,39 @@ void App::tick(float stepSeconds) {
         player_.update(readPlayerInput(), world_.solids(), stepSeconds);
         jumpRequested_ = false;
         if (useRequested_) {
-            useDoor();
+            interact();
             useRequested_ = false;
         }
     }
     world_.update(stepSeconds, player_.capsule());
 }
 
-void App::useDoor() {
-    const auto door = world_.doorInView(player_.eyePosition(1.0f), player_.look().direction(),
-                                        playerConfig_.interactReach);
-    if (!door) {
+void App::interact() {
+    const glm::vec3 eye = player_.eyePosition(1.0f);
+    const glm::vec3 direction = player_.look().direction();
+
+    if (const auto wall = world_.switchInView(eye, direction, playerConfig_.interactReach)) {
+        world_.useSwitch(*wall);
         return;
     }
-    if (world_.useDoor(*door) == world::DoorUse::Locked) {
-        log_.info("Door {} is locked", world_.door(*door).id);
+    if (const auto door = world_.doorInView(eye, direction, playerConfig_.interactReach)) {
+        if (world_.useDoor(*door) == world::DoorUse::Locked) {
+            log_.info("Door {} is locked", world_.door(*door).id);
+        }
     }
 }
 
-std::string App::doorPrompt() const {
+std::string App::prompt() const {
     if (freeCamera_) {
         return {};
     }
-    const auto door = world_.doorInView(player_.eyePosition(1.0f), player_.look().direction(),
-                                        playerConfig_.interactReach);
+    const glm::vec3 eye = player_.eyePosition(1.0f);
+    const glm::vec3 direction = player_.look().direction();
+
+    if (const auto wall = world_.switchInView(eye, direction, playerConfig_.interactReach)) {
+        return world_.switchOn(*wall) ? "E: lights off" : "E: lights on";
+    }
+    const auto door = world_.doorInView(eye, direction, playerConfig_.interactReach);
     if (!door) {
         return {};
     }
@@ -258,6 +282,28 @@ std::string App::doorPrompt() const {
     const world::DoorState state = world_.doorState(*door);
     const bool open = state == world::DoorState::Open || state == world::DoorState::Opening;
     return open ? "E: close door" : "E: open door";
+}
+
+std::string App::shadowViewName() const {
+    if (!shadowView_) {
+        return {};
+    }
+    const world::Light& light = renderer_->light(*shadowView_);
+    const char* kind = !light.castsShadow             ? "no shadow"
+                       : render::needsCubeMap(light) ? "cube map"
+                                                     : "flat map";
+    return std::format("F6: {} ({})", light.id, kind);
+}
+
+std::vector<world::Box> App::movingBoxes(float alpha) const {
+    std::vector<world::Box> boxes;
+    for (std::size_t i = 0; i < world_.doorCount(); ++i) {
+        boxes.push_back(world_.doorBox(i, alpha));
+    }
+    for (std::size_t i = 0; i < world_.switchCount(); ++i) {
+        boxes.push_back(world_.switchBox(i));
+    }
+    return boxes;
 }
 
 game::PlayerInput App::readPlayerInput() const {
