@@ -4,18 +4,18 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M3: Collision and player movement**
-- State: not started (M2 complete)
+- Current milestone: **M4: Shadow-mapped lighting**
+- State: not started (M3 complete)
 - Last updated: 2026-12-27
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 42 of 42 pass in debug and release
+- Tests: 66 of 66 pass in debug and release
 
 ## Milestone checklist
 
 - [x] M0 Project setup
 - [x] M1 Window and a lit cube
 - [x] M2 First-person camera and greybox world
-- [ ] M3 Collision and player movement
+- [x] M3 Collision and player movement
 - [ ] M4 Shadow-mapped lighting
 - [ ] M5 Visibility meter
 - [ ] M6 Patrolling guard
@@ -34,7 +34,7 @@ Nothing yet.
 
 ## Next step
 
-Start M3. Capsule versus box collision with sliding, step-up of 0.3 m, gravity, jump and crouch, doors, and `data/player.json` for the movement numbers.
+Start M4. Spot light shadow maps and point light cube maps, up to 4 shadow-casting lights, PCF, light on/off and flicker, and the F6 shadow map viewer.
 
 ## Known issues
 
@@ -44,7 +44,9 @@ Start M3. Capsule versus box collision with sliding, step-up of 0.3 m, gravity, 
 | K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Open |
 | K-003 | The picture freezes while the window edge is being dragged (Windows blocks the event loop). | Drag the window border | low | Open |
 | K-004 | Light passes through walls and furniture because there are no shadows yet (D-018). | Look at the server room ceiling | low | Fix in M4 |
-| K-005 | The free camera flies through walls. | Walk into a wall | low | Fix in M3 |
+| K-006 | `stairs` and `ramp` level geometry are not loaded. Steps are built from boxes. | Use `type: stairs` | medium | Needed by M10 |
+| K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fix with the HUD (M5, M9) |
+| K-008 | No fall damage yet. | Fall from a height | low | With health (M8) |
 
 ## Open questions
 
@@ -54,6 +56,15 @@ Start M3. Capsule versus box collision with sliding, step-up of 0.3 m, gravity, 
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-27: M3 Collision and player movement
+- Capsule collision in `world` (slide, step up 0.3 m, gravity, jump, crouch with headroom check), sliding doors with a locked state.
+- `Player` in `game` with speeds from `data/player.json`. The free camera is now on F5.
+- Greybox gained four doors (one locked), steps, a jump block and a duct to crouch under.
+- Tests found a snag where wall pieces meet; fixed by resolving the deepest overlap first.
+- Checked in the running game by key messages: open a door, walk through, climb the steps, crouch, free camera and back. Mouse look still not checked by automation.
+- Decisions D-020 and D-021.
+- Next: begin M4.
 
 ### 2026-12-27: M2 First-person camera and greybox world
 - Free camera with mouse look and WASD (the M1 cube scene is gone).

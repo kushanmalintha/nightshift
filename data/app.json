@@ -1,10 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "level": "missions/greybox.json",
   "camera": {
     "fovDegrees": 70,
-    "eyeHeight": 1.65,
     "mouseDegreesPerCount": 0.08,
     "invertY": false,
     "pitchLimitDegrees": 89,

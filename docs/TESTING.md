@@ -66,9 +66,9 @@ Headless mode: `nightshift --headless --scenario <file> --seed <n>` runs a scena
 | Ctrl+R | Reload shaders from `shaders/` |
 | Esc | Free the mouse, then quit (until there is a pause menu) |
 
-Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F9, Ctrl+R and Esc exist.
+Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F5, F9, Ctrl+R and Esc exist.
 
-Free camera (until the player arrives in M3): mouse to look, W A S D to move, Space and C for up and down, left Shift to move faster. Click to capture the mouse again.
+Player controls: mouse to look, W A S D to move, left Shift to run, Space to jump, C or left Ctrl (held) to crouch, E to use a door. Click to capture the mouse again. In the F5 free camera, Space and C fly up and down and Shift is faster.
 
 To check rendering without pressing keys: `nightshift --frames 300 --screenshot shot.png` draws 300 frames, saves the last one and exits. The exit code is non-zero if OpenGL reported an error (debug builds). `--level <file>` loads another level and `--no-capture` leaves the mouse free.
 

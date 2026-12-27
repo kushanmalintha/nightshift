@@ -60,6 +60,17 @@ public:
         level.boxes.push_back(std::move(box));
     }
 
+    Door readDoor(core::JsonObject& item) {
+        Door door;
+        door.id = readId(item);
+        door.center = readPosition(item);
+        door.size = readVec3(item, "size", 0.01, maxCoordinate);
+        door.locked = item.boolean("locked");
+        item.ignore({"lockTier", "keycard"});
+        item.finish();
+        return door;
+    }
+
     Light readLight(core::JsonObject& item) {
         Light light;
         light.id = readId(item);
@@ -132,6 +143,11 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     for (core::JsonObject& item : root.objects("geometry")) {
         loader.readGeometry(item, level);
     }
+    if (root.has("doors")) {
+        for (core::JsonObject& item : root.objects("doors")) {
+            level.doors.push_back(loader.readDoor(item));
+        }
+    }
     for (core::JsonObject& item : root.objects("lights")) {
         level.lights.push_back(loader.readLight(item));
     }
@@ -143,7 +159,7 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     }
 
     // Parts of the format that later milestones read.
-    root.ignore({"description", "seed", "floors", "doors", "switches", "props", "terminals",
+    root.ignore({"description", "seed", "floors", "switches", "props", "terminals",
                  "guards", "cameras", "objectives", "checkpoints", "zones"});
     root.finish();
     return level;

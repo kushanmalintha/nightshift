@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 struct GLFWwindow;
 
 namespace ns::ui {
@@ -13,6 +15,8 @@ struct FrameStats {
     float position[3] = {};
     float yawDegrees = 0.0f;
     float pitchDegrees = 0.0f;
+    const char* mode = "";   // standing, crouched, in the air, free camera
+    std::string prompt;      // what E would do
 };
 
 // The Dear ImGui debug panel. The window and its OpenGL context must outlive this object.

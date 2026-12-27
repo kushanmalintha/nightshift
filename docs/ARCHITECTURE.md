@@ -79,7 +79,7 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 
 ### world
 - Level loading from JSON into a scene: static boxes, doors, lights, props, guards' routes, entry points, triggers.
-- Collision geometry: axis-aligned boxes plus simple ramps and stairs. Spatial grid for broadphase.
+- Collision geometry: axis-aligned boxes (ramps, stairs geometry and the spatial grid for broadphase are still to come).
 - Raycasts and capsule sweeps used by the player, guards, and the visibility system.
 - Navigation grid (0.5 m cells) generated from the geometry at load time. A* with path smoothing. Doors are nodes that can be opened or locked.
 - Light data (position, colour, intensity, range, cone, shadow flag, on/off state).

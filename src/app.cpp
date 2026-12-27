@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <format>
 #include <string>
+#include <vector>
 
 namespace ns {
 namespace {
@@ -24,20 +25,21 @@ platform::WindowDesc windowDesc(const game::WindowConfig& config) {
     return {config.width, config.height, config.title, config.vsync, debugBuild};
 }
 
-game::FreeCamera cameraAtEntry(const game::CameraSettings& settings,
-                               const world::EntryPoint& entry) {
-    return {settings, entry.position + glm::vec3(0, settings.eyeHeight, 0), entry.facingDegrees};
+game::Player playerAtEntry(const game::PlayerConfig& config, const world::EntryPoint& entry) {
+    return {config, entry.position, entry.facingDegrees};
 }
 
 } // namespace
 
-App::App(core::Logger& log, const game::AppConfig& config, const world::Level& level,
-         const std::filesystem::path& root)
+App::App(core::Logger& log, const game::AppConfig& config, const game::PlayerConfig& playerConfig,
+         const world::Level& level, const std::filesystem::path& root)
     : log_(log),
       config_(config),
+      playerConfig_(playerConfig),
       root_(root),
       window_(windowDesc(config.window)),
-      camera_(cameraAtEntry(config.camera, level.entryPoints.front())) {
+      world_(level, playerConfig.doorOpenSeconds),
+      player_(playerAtEntry(playerConfig, level.entryPoints.front())) {
     render::loadGl(&platform::Window::getGlProcAddress);
     log_.info("Graphics: {}", render::describeGl());
 
@@ -46,8 +48,8 @@ App::App(core::Logger& log, const game::AppConfig& config, const world::Level& l
     }
     renderer_.emplace(root_ / "shaders", config_.render);
     renderer_->setLevel(level);
-    log_.info("Level \"{}\": {} boxes, {} lights", level.name, level.boxes.size(),
-              level.lights.size());
+    log_.info("Level \"{}\": {} boxes, {} doors, {} lights", level.name, level.boxes.size(),
+              level.doors.size(), level.lights.size());
     if (level.lights.size() > render::maxLights) {
         log_.warn("Only the first {} lights are used", render::maxLights);
     }
@@ -84,9 +86,8 @@ int App::run(const RunOptions& options) {
         previousTime = now;
 
         const auto updateStart = std::chrono::steady_clock::now();
-        const game::MoveInput movement = readMovement();
         for (int i = 0; i < ticks; ++i) {
-            camera_.update(movement, static_cast<float>(timestep.step()));
+            tick(static_cast<float>(timestep.step()));
         }
         if (ticks > 0) {
             const std::chrono::duration<double, std::milli> elapsed =
@@ -96,13 +97,25 @@ int App::run(const RunOptions& options) {
 
         const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
         const auto alpha = static_cast<float>(timestep.alpha());
-        stats.drawCalls = renderer_->draw(buildView(alpha, aspect), size.width, size.height);
-        const glm::vec3 position = camera_.position(alpha);
+        std::vector<world::Box> doors;
+        for (std::size_t i = 0; i < world_.doorCount(); ++i) {
+            doors.push_back(world_.doorBox(i, alpha));
+        }
+        const render::CameraView view = buildView(alpha, aspect);
+        stats.drawCalls = renderer_->draw(view, doors, size.width, size.height);
+
+        const game::Look& look = freeCamera_ ? freeCamera_->look() : player_.look();
+        const glm::vec3 position = freeCamera_ ? view.position : player_.feet();
         stats.position[0] = position.x;
         stats.position[1] = position.y;
         stats.position[2] = position.z;
-        stats.yawDegrees = camera_.yawDegrees();
-        stats.pitchDegrees = camera_.pitchDegrees();
+        stats.yawDegrees = look.yawDegrees();
+        stats.pitchDegrees = look.pitchDegrees();
+        stats.mode = freeCamera_            ? "free camera"
+                     : !player_.onGround() ? "in the air"
+                     : player_.crouched()  ? "crouched"
+                                           : "standing";
+        stats.prompt = doorPrompt();
         if (overlay_ && showOverlay_) {
             overlay_->draw(stats);
         }
@@ -143,9 +156,9 @@ int App::run(const RunOptions& options) {
         log_.info("Drew {} frames in {:.2f} s ({:.1f} fps)", totalFrames, seconds,
                   totalFrames / seconds);
     }
-    const glm::vec3 end = camera_.position(1.0f);
-    log_.info("Camera at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, pitch {:.0f}", end.x, end.y, end.z,
-              camera_.yawDegrees(), camera_.pitchDegrees());
+    const glm::vec3 feet = player_.feet();
+    log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}", feet.x, feet.y, feet.z,
+              player_.look().yawDegrees(), player_.crouched() ? "crouched" : "standing");
     const int glErrors = glDebug_ ? glDebug_->errorCount() : 0;
     if (glDebug_) {
         log_.info("OpenGL errors: {}", glErrors);
@@ -169,7 +182,20 @@ void App::handleInput() {
         window_.setCursorCaptured(true);
     }
     const platform::MouseDelta mouse = window_.mouseDelta();
-    camera_.look(mouse.x, mouse.y);
+    if (freeCamera_) {
+        freeCamera_->turn(mouse.x, mouse.y);
+    } else {
+        player_.turn(config_.camera, mouse.x, mouse.y);
+        jumpRequested_ = jumpRequested_ || window_.wasPressed(Key::Space);
+        useRequested_ = useRequested_ || window_.wasPressed(Key::E);
+    }
+    if (debugBuild && window_.wasPressed(Key::F5)) {
+        if (freeCamera_) {
+            freeCamera_.reset();
+        } else {
+            freeCamera_.emplace(config_.camera, player_.eyePosition(1.0f), player_.look());
+        }
+    }
 
     if (window_.wasPressed(Key::F9)) {
         screenshotRequested_ = true;
@@ -191,7 +217,57 @@ void App::handleInput() {
     }
 }
 
-game::MoveInput App::readMovement() const {
+void App::tick(float stepSeconds) {
+    // Order from docs/ARCHITECTURE.md: player, then interactions, then the world.
+    if (freeCamera_) {
+        freeCamera_->update(readFlyInput(), stepSeconds);
+    } else {
+        player_.update(readPlayerInput(), world_.solids(), stepSeconds);
+        jumpRequested_ = false;
+        if (useRequested_) {
+            useDoor();
+            useRequested_ = false;
+        }
+    }
+    world_.update(stepSeconds, player_.capsule());
+}
+
+void App::useDoor() {
+    const auto door = world_.doorInView(player_.eyePosition(1.0f), player_.look().direction(),
+                                        playerConfig_.interactReach);
+    if (!door) {
+        return;
+    }
+    if (world_.useDoor(*door) == world::DoorUse::Locked) {
+        log_.info("Door {} is locked", world_.door(*door).id);
+    }
+}
+
+std::string App::doorPrompt() const {
+    if (freeCamera_) {
+        return {};
+    }
+    const auto door = world_.doorInView(player_.eyePosition(1.0f), player_.look().direction(),
+                                        playerConfig_.interactReach);
+    if (!door) {
+        return {};
+    }
+    if (world_.door(*door).locked) {
+        return "Door is locked";
+    }
+    const world::DoorState state = world_.doorState(*door);
+    const bool open = state == world::DoorState::Open || state == world::DoorState::Opening;
+    return open ? "E: close door" : "E: open door";
+}
+
+game::PlayerInput App::readPlayerInput() const {
+    using platform::Key;
+    const game::MoveInput move = readFlyInput();
+    const bool crouch = window_.isDown(Key::C) || window_.isDown(Key::LeftControl);
+    return {move.forward, move.right, window_.isDown(Key::LeftShift), crouch, jumpRequested_};
+}
+
+game::MoveInput App::readFlyInput() const {
     using platform::Key;
     const auto axis = [this](Key positive, Key negative) {
         return (window_.isDown(positive) ? 1.0f : 0.0f) - (window_.isDown(negative) ? 1.0f : 0.0f);
@@ -203,9 +279,11 @@ game::MoveInput App::readMovement() const {
 render::CameraView App::buildView(float alpha, float aspect) const {
     constexpr float nearPlane = 0.05f;
     constexpr float farPlane = 200.0f;
-    return {camera_.viewMatrix(alpha),
+    const glm::vec3 eye = freeCamera_ ? freeCamera_->position(alpha) : player_.eyePosition(alpha);
+    const game::Look& look = freeCamera_ ? freeCamera_->look() : player_.look();
+    return {glm::lookAt(eye, eye + look.direction(), glm::vec3(0, 1, 0)),
             glm::perspective(glm::radians(config_.camera.fovDegrees), aspect, nearPlane, farPlane),
-            camera_.position(alpha)};
+            eye};
 }
 
 void App::saveScreenshot(const std::filesystem::path& path, platform::Size size) {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "game/free_camera.h"
+#include "game/look.h"
 #include "render/renderer.h"
 
 #include <nlohmann/json.hpp>

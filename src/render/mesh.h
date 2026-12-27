@@ -20,9 +20,10 @@ struct MeshData {
     std::vector<std::uint32_t> indices;
 };
 
-// Adds a flat-shaded axis-aligned box. Texture coordinates come from world positions, so a
-// texture repeats every metresPerTile metres and lines up across neighbouring boxes.
+// Adds a flat-shaded axis-aligned box. Texture coordinates are positions measured from
+// textureOrigin, repeating every metresPerTile metres. Static geometry uses the world origin
+// so textures line up across boxes; a moving box passes its centre so they move with it.
 void appendBox(MeshData& mesh, const glm::vec3& center, const glm::vec3& size,
-               float metresPerTile);
+               float metresPerTile, const glm::vec3& textureOrigin = glm::vec3(0.0f));
 
 } // namespace ns::render

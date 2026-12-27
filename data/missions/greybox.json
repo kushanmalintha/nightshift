@@ -22,7 +22,9 @@
     {"id": "corridor_south_lintel0", "type": "box", "pos": [1.0, 2.6, 1.5], "size": [1.4, 0.8, 0.3], "material": "concrete"},
     {"id": "corridor_south_1", "type": "box", "pos": [6.925, 1.5, 1.5], "size": [10.45, 3.0, 0.3], "material": "concrete"},
     {"id": "corridor_west", "type": "box", "pos": [-12.0, 1.5, 0.0], "size": [0.3, 3.0, 2.7], "material": "concrete"},
-    {"id": "corridor_east", "type": "box", "pos": [12.0, 1.5, 0.0], "size": [0.3, 3.0, 2.7], "material": "concrete"},
+    {"id": "corridor_east_0", "type": "box", "pos": [12.0, 1.5, -1.025], "size": [0.3, 3.0, 0.65], "material": "concrete"},
+    {"id": "corridor_east_lintel0", "type": "box", "pos": [12.0, 2.6, 0.0], "size": [0.3, 0.8, 1.4], "material": "concrete"},
+    {"id": "corridor_east_1", "type": "box", "pos": [12.0, 1.5, 1.025], "size": [0.3, 3.0, 0.65], "material": "concrete"},
     {"id": "store_west", "type": "box", "pos": [-12.0, 1.5, -5.5], "size": [0.3, 3.0, 7.7], "material": "concrete"},
     {"id": "store_east", "type": "box", "pos": [-3.0, 1.5, -5.5], "size": [0.3, 3.0, 7.7], "material": "concrete"},
     {"id": "store_north_0", "type": "box", "pos": [-7.5, 1.5, -9.5], "size": [9.3, 3.0, 0.3], "material": "concrete"},
@@ -50,7 +52,19 @@
     {"id": "desk_3_left", "type": "box", "pos": [3.54, 0.36, 6.45], "size": [0.08, 0.72, 0.9], "material": "metal"},
     {"id": "desk_3_right", "type": "box", "pos": [5.26, 0.36, 6.45], "size": [0.08, 0.72, 0.9], "material": "metal"},
     {"id": "office_pillar", "type": "box", "pos": [0.7, 1.5, 5.5], "size": [0.6, 3.0, 0.6], "material": "concrete"},
-    {"id": "office_partition", "type": "box", "pos": [5.7, 0.8, 5.5], "size": [0.2, 1.6, 5.0], "material": "glass"}
+    {"id": "office_partition", "type": "box", "pos": [5.7, 0.8, 5.5], "size": [0.2, 1.6, 5.0], "material": "glass"},
+    {"id": "platform", "type": "box", "pos": [-11.125, 0.5, -6.0], "size": [1.45, 1.0, 2.0], "material": "concrete"},
+    {"id": "step_1", "type": "box", "pos": [-10.225, 0.375, -6.0], "size": [0.35, 0.75, 2.0], "material": "concrete"},
+    {"id": "step_2", "type": "box", "pos": [-9.875, 0.25, -6.0], "size": [0.35, 0.5, 2.0], "material": "concrete"},
+    {"id": "step_3", "type": "box", "pos": [-9.525, 0.125, -6.0], "size": [0.35, 0.25, 2.0], "material": "concrete"},
+    {"id": "jump_block", "type": "box", "pos": [-6.9, 0.3, -5.5], "size": [1.0, 0.6, 1.0], "material": "metal"},
+    {"id": "duct", "type": "box", "pos": [9.8, 1.6, 0.0], "size": [0.8, 0.6, 2.7], "material": "metal"}
+  ],
+  "doors": [
+    {"id": "d_store", "pos": [-7.5, 1.1, -1.5], "size": [1.4, 2.2, 0.15], "locked": false},
+    {"id": "d_server", "pos": [4.5, 1.1, -1.5], "size": [1.4, 2.2, 0.15], "locked": false},
+    {"id": "d_office", "pos": [1.0, 1.1, 1.5], "size": [1.4, 2.2, 0.15], "locked": false},
+    {"id": "d_exit", "pos": [12, 1.1, 0.0], "size": [0.15, 2.2, 1.4], "locked": true}
   ],
   "lights": [
     {"id": "l_corridor_west", "type": "spot", "pos": [-8.0, 2.85, 0], "dir": [0, -1, 0], "color": [1.0, 0.82, 0.58], "intensity": 3.0, "range": 8, "coneDegrees": 130},

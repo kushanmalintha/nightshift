@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/gl_handle.h"
+#include "render/mesh.h"
 #include "render/shader.h"
 #include "world/level.h"
 
@@ -10,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -40,8 +42,10 @@ public:
     // Builds the static meshes, one per material, and remembers the lights.
     void setLevel(const world::Level& level);
 
-    // Draws into the back buffer and returns the number of draw calls.
-    int draw(const CameraView& camera, int width, int height);
+    // Draws the level and the boxes that move (doors) into the back buffer.
+    // Returns the number of draw calls.
+    int draw(const CameraView& camera, std::span<const world::Box> movingBoxes, int width,
+             int height);
 
     [[nodiscard]] bool reloadShaders(std::string& error);
 
@@ -55,15 +59,18 @@ private:
         VertexArray vertexArray;
         Buffer vertices;
         Buffer indices;
-        Texture texture;
         GLsizei indexCount = 0;
     };
+
+    static void upload(Batch& batch, const MeshData& mesh);
 
     void uploadLights() const;
 
     RenderSettings settings_;
     ShaderProgram litShader_;
-    std::array<Batch, world::materialCount> batches_;
+    std::array<Texture, world::materialCount> textures_;
+    std::array<Batch, world::materialCount> staticBatches_;
+    std::array<Batch, world::materialCount> movingBatches_; // rebuilt every frame
     std::vector<world::Light> lights_;
     float ambient_ = 0.0f;
 };

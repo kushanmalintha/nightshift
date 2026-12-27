@@ -84,11 +84,14 @@ int main(int argc, char** argv) {
         const auto levelJson = ns::core::loadJsonFile(levelPath);
         const auto level =
             ns::world::parseLevel(levelJson, levelPath.generic_string(), warnings);
+        const auto playerJson = ns::core::loadJsonFile(root / "data" / "player.json");
+        const auto player =
+            ns::game::parsePlayerConfig(playerJson, "data/player.json", warnings);
         for (const std::string& warning : warnings) {
             log.warn("{}", warning);
         }
 
-        ns::App app(log, config, level, root);
+        ns::App app(log, config, player, level, root);
         const int result = app.run(options);
         log.info("NIGHTSHIFT closing");
         return result;

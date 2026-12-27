@@ -1,0 +1,53 @@
+#pragma once
+
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include <optional>
+#include <span>
+
+namespace ns::world {
+
+// An axis-aligned solid.
+struct Aabb {
+    glm::vec3 min{};
+    glm::vec3 max{};
+
+    static Aabb fromCenter(const glm::vec3& center, const glm::vec3& size) {
+        return {center - size * 0.5f, center + size * 0.5f};
+    }
+};
+
+// An upright capsule. height includes both rounded ends and is at least twice the radius.
+struct Capsule {
+    glm::vec3 feet{};
+    float radius = 0.0f;
+    float height = 0.0f;
+};
+
+// True if they intersect. Touching does not count.
+bool overlaps(const Capsule& capsule, const Aabb& box);
+bool overlapsAny(const Capsule& capsule, std::span<const Aabb> boxes);
+
+// Distance along a unit direction to the box, or nothing if the ray misses it.
+std::optional<float> raycast(const Aabb& box, const glm::vec3& origin, const glm::vec3& direction);
+
+// A walking character. feet is the lowest point of its capsule.
+struct Body {
+    glm::vec3 feet{};
+    float velocityY = 0.0f;
+    bool onGround = false;
+};
+
+struct BodyShape {
+    float radius = 0.0f;
+    float height = 0.0f;
+    float stepHeight = 0.0f; // ledges up to this high are walked onto
+};
+
+// Moves a body for one tick: slides along walls, steps up and down, falls under gravity.
+// move is the wanted horizontal displacement as (x, z).
+void moveBody(Body& body, const BodyShape& shape, const glm::vec2& move, float gravity,
+              float stepSeconds, std::span<const Aabb> solids);
+
+} // namespace ns::world

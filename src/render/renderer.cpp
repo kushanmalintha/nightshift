@@ -48,40 +48,22 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
     if (!litShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
     }
-    for (std::size_t i = 0; i < batches_.size(); ++i) {
-        batches_[i].texture = uploadTexture(makeMaterialTexture(
-            static_cast<world::Material>(i), textureSize, settings_.textureSeed));
+    for (std::size_t i = 0; i < textures_.size(); ++i) {
+        textures_[i] = uploadTexture(makeMaterialTexture(static_cast<world::Material>(i),
+                                                         textureSize, settings_.textureSeed));
     }
 }
 
-void Renderer::setLevel(const world::Level& level) {
-    std::array<MeshData, world::materialCount> meshes;
-    for (const world::Box& box : level.boxes) {
-        const auto material = static_cast<std::size_t>(box.material);
-        appendBox(meshes[material], box.center, box.size, settings_.metresPerTile[material]);
+void Renderer::upload(Batch& batch, const MeshData& mesh) {
+    batch.indexCount = static_cast<GLsizei>(mesh.indices.size());
+    if (mesh.indices.empty()) {
+        return;
     }
-
-    for (std::size_t i = 0; i < batches_.size(); ++i) {
-        Batch& batch = batches_[i];
-        const MeshData& mesh = meshes[i];
-        batch.indexCount = static_cast<GLsizei>(mesh.indices.size());
-        if (mesh.indices.empty()) {
-            batch.vertexArray = VertexArray();
-            batch.vertices = Buffer();
-            batch.indices = Buffer();
-            continue;
-        }
-
+    if (batch.vertexArray.get() == 0) {
         GLuint buffers[2] = {};
         glCreateBuffers(2, buffers);
         batch.vertices = Buffer(buffers[0]);
         batch.indices = Buffer(buffers[1]);
-        glNamedBufferStorage(buffers[0],
-                             static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(Vertex)),
-                             mesh.vertices.data(), 0);
-        glNamedBufferStorage(buffers[1],
-                             static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(std::uint32_t)),
-                             mesh.indices.data(), 0);
 
         GLuint vertexArray = 0;
         glCreateVertexArrays(1, &vertexArray);
@@ -92,6 +74,23 @@ void Renderer::setLevel(const world::Level& level) {
         setAttribute(vertexArray, 1, 3, offsetof(Vertex, normal));
         setAttribute(vertexArray, 2, 2, offsetof(Vertex, uv));
     }
+    glNamedBufferData(batch.vertices.get(),
+                      static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(Vertex)),
+                      mesh.vertices.data(), GL_DYNAMIC_DRAW);
+    glNamedBufferData(batch.indices.get(),
+                      static_cast<GLsizeiptr>(mesh.indices.size() * sizeof(std::uint32_t)),
+                      mesh.indices.data(), GL_DYNAMIC_DRAW);
+}
+
+void Renderer::setLevel(const world::Level& level) {
+    std::array<MeshData, world::materialCount> meshes;
+    for (const world::Box& box : level.boxes) {
+        const auto material = static_cast<std::size_t>(box.material);
+        appendBox(meshes[material], box.center, box.size, settings_.metresPerTile[material]);
+    }
+    for (std::size_t i = 0; i < staticBatches_.size(); ++i) {
+        upload(staticBatches_[i], meshes[i]);
+    }
 
     lights_ = level.lights;
     if (lights_.size() > maxLights) {
@@ -100,7 +99,15 @@ void Renderer::setLevel(const world::Level& level) {
     ambient_ = level.ambientLight;
 }
 
-int Renderer::draw(const CameraView& camera, int width, int height) {
+int Renderer::draw(const CameraView& camera, std::span<const world::Box> movingBoxes, int width,
+                   int height) {
+    std::array<MeshData, world::materialCount> moving;
+    for (const world::Box& box : movingBoxes) {
+        const auto material = static_cast<std::size_t>(box.material);
+        appendBox(moving[material], box.center, box.size, settings_.metresPerTile[material],
+                  box.center);
+    }
+
     glViewport(0, 0, width, height);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -122,14 +129,19 @@ int Renderer::draw(const CameraView& camera, int width, int height) {
 
     glUseProgram(program);
     int drawCalls = 0;
-    for (const Batch& batch : batches_) {
+    const auto drawBatch = [&drawCalls](const Batch& batch) {
         if (batch.indexCount == 0) {
-            continue;
+            return;
         }
-        glBindTextureUnit(0, batch.texture.get());
         glBindVertexArray(batch.vertexArray.get());
         glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
         ++drawCalls;
+    };
+    for (std::size_t i = 0; i < textures_.size(); ++i) {
+        upload(movingBatches_[i], moving[i]);
+        glBindTextureUnit(0, textures_[i].get());
+        drawBatch(staticBatches_[i]);
+        drawBatch(movingBatches_[i]);
     }
     return drawCalls;
 }

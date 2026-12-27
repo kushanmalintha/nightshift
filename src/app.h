@@ -3,15 +3,18 @@
 #include "core/log.h"
 #include "game/app_config.h"
 #include "game/free_camera.h"
+#include "game/player.h"
 #include "platform/window.h"
 #include "render/gl_context.h"
 #include "render/renderer.h"
 #include "ui/debug_overlay.h"
 #include "world/level.h"
+#include "world/world.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 
 namespace ns {
 
@@ -26,20 +29,25 @@ struct RunOptions {
 class App {
 public:
     // Throws std::runtime_error if the window or renderer cannot be created.
-    App(core::Logger& log, const game::AppConfig& config, const world::Level& level,
-        const std::filesystem::path& root);
+    App(core::Logger& log, const game::AppConfig& config, const game::PlayerConfig& playerConfig,
+        const world::Level& level, const std::filesystem::path& root);
 
     // Returns the process exit code.
     int run(const RunOptions& options);
 
 private:
     void handleInput();
-    game::MoveInput readMovement() const;
+    void tick(float stepSeconds);
+    void useDoor();
+    game::PlayerInput readPlayerInput() const;
+    game::MoveInput readFlyInput() const;
+    std::string doorPrompt() const;
     render::CameraView buildView(float alpha, float aspect) const;
     void saveScreenshot(const std::filesystem::path& path, platform::Size size);
 
     core::Logger& log_;
     game::AppConfig config_;
+    game::PlayerConfig playerConfig_;
     std::filesystem::path root_;
 
     // Declaration order matters: everything below needs the window's OpenGL context,
@@ -49,7 +57,12 @@ private:
     std::optional<render::Renderer> renderer_;
     std::optional<ui::DebugOverlay> overlay_;
 
-    game::FreeCamera camera_;
+    world::World world_;
+    game::Player player_;
+    std::optional<game::FreeCamera> freeCamera_; // while set, the player is frozen
+    // Key presses wait here until a tick uses them: some frames run no tick.
+    bool jumpRequested_ = false;
+    bool useRequested_ = false;
     bool showOverlay_ = true;
     bool screenshotRequested_ = false;
 };

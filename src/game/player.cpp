@@ -1,0 +1,115 @@
+#include "game/player.h"
+
+#include "core/json_reader.h"
+
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+
+namespace ns::game {
+
+PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fileName,
+                               std::vector<std::string>& warnings) {
+    core::JsonObject root(json, fileName, "", warnings);
+    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+        throw core::ConfigError(
+            std::format("{}: version: expected 1, found {}", fileName, version));
+    }
+
+    const auto read = [&root](const char* key, double min, double max) {
+        return static_cast<float>(root.number(key, min, max));
+    };
+    PlayerConfig config;
+    config.walkSpeed = read("walkSpeed", 0.1, 20.0);
+    config.runSpeed = read("runSpeed", 0.1, 20.0);
+    config.crouchSpeed = read("crouchSpeed", 0.1, 20.0);
+    config.capsuleRadius = read("capsuleRadius", 0.1, 1.0);
+    config.heightStanding = read("heightStanding", 0.5, 3.0);
+    config.heightCrouched = read("heightCrouched", 0.3, 3.0);
+    config.eyeHeightStanding = read("eyeHeightStanding", 0.2, 3.0);
+    config.eyeHeightCrouched = read("eyeHeightCrouched", 0.2, 3.0);
+    config.crouchTransitionSeconds = read("crouchTransitionSeconds", 0.01, 2.0);
+    config.stepHeight = read("stepHeight", 0.0, 1.0);
+    config.jumpSpeed = read("jumpSpeed", 0.0, 20.0);
+    config.gravity = read("gravity", 0.1, 100.0);
+    config.interactReach = read("interactReach", 0.1, 10.0);
+    config.doorOpenSeconds = read("doorOpenSeconds", 0.05, 10.0);
+
+    // Part of the format, used by later milestones.
+    root.ignore({"health", "healthStep", "healthRegenPerSecond", "fallDamageStartsAt",
+                 "fallLethalAt", "carryLimits", "profileCrouched", "profileStill"});
+    root.finish();
+
+    if (config.heightCrouched < config.capsuleRadius * 2.0f ||
+        config.heightCrouched > config.heightStanding ||
+        config.eyeHeightStanding > config.heightStanding ||
+        config.eyeHeightCrouched > config.heightCrouched) {
+        throw core::ConfigError(std::format(
+            "{}: heights must satisfy: 2 x capsuleRadius <= heightCrouched <= heightStanding, "
+            "and each eye height no higher than its body",
+            fileName));
+    }
+    return config;
+}
+
+Player::Player(const PlayerConfig& config, const glm::vec3& feet, float yawDegrees)
+    : config_(config),
+      body_{feet, 0.0f, true},
+      look_(yawDegrees),
+      eyeHeight_(config.eyeHeightStanding),
+      previousEye_(feet + glm::vec3(0, config.eyeHeightStanding, 0)) {}
+
+float Player::height() const {
+    return crouched_ ? config_.heightCrouched : config_.heightStanding;
+}
+
+world::Capsule Player::capsule() const {
+    return {body_.feet, config_.capsuleRadius, height()};
+}
+
+void Player::update(const PlayerInput& input, std::span<const world::Aabb> solids,
+                    float stepSeconds) {
+    previousEye_ = body_.feet + glm::vec3(0, eyeHeight_, 0);
+
+    if (input.crouch) {
+        crouched_ = true;
+    } else if (crouched_ &&
+               !world::overlapsAny(
+                   {body_.feet, config_.capsuleRadius, config_.heightStanding}, solids)) {
+        crouched_ = false; // stands up only when there is room
+    }
+
+    if (input.jump && body_.onGround && !crouched_) {
+        body_.velocityY = config_.jumpSpeed;
+        body_.onGround = false;
+    }
+
+    const float speed = crouched_   ? config_.crouchSpeed
+                        : input.run ? config_.runSpeed
+                                    : config_.walkSpeed;
+    const glm::vec3 forward = heading(look_.yawDegrees());
+    const glm::vec3 right = heading(look_.yawDegrees() + 90.0f);
+    glm::vec2 move = glm::vec2(forward.x, forward.z) * input.forward +
+                     glm::vec2(right.x, right.z) * input.right;
+    if (const float length = glm::length(move); length > 1.0f) {
+        move /= length; // diagonals are not faster
+    }
+
+    world::moveBody(body_, {config_.capsuleRadius, height(), config_.stepHeight},
+                    move * speed * stepSeconds, config_.gravity, stepSeconds, solids);
+
+    // The view glides between standing and crouched height.
+    const float target = crouched_ ? config_.eyeHeightCrouched : config_.eyeHeightStanding;
+    const float change = (config_.eyeHeightStanding - config_.eyeHeightCrouched) * stepSeconds /
+                         config_.crouchTransitionSeconds;
+    eyeHeight_ += std::clamp(target - eyeHeight_, -change, change);
+}
+
+glm::vec3 Player::eyePosition(float alpha) const {
+    return glm::mix(previousEye_, body_.feet + glm::vec3(0, eyeHeight_, 0), alpha);
+}
+
+} // namespace ns::game

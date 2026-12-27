@@ -157,3 +157,19 @@ Context: The level format had no start position.
 Decision: The camera starts at the first item of `entryPoints`, `eyeHeight` above it. Entry points gain an optional `facingDegrees`.
 Consequences: Every level needs at least one entry point. Choosing an entry point arrives with the briefing screen (M10).
 
+## D-020: How the capsule collides
+Date: 2026-12-27
+Status: Accepted
+Context: Capsule collision must slide along walls, step up ledges and stay predictable on edges.
+Decision: The player is a true upright capsule, resolved one axis group at a time. Walls push only horizontally, deepest overlap first. Floors and ceilings are found under or over the capsule, including its rounded ends. On the ground the body follows the floor up or down by at most `stepHeight`. Movement is split into sub-steps no longer than half the radius.
+Alternatives: Push out along the full contact normal (walking into ledges launches the player); a box or cylinder shape.
+Consequences: Standing on the very edge of a ledge sits slightly below its top. Every solid is tested on every move; add the spatial grid of D-006 when a measurement shows the need (likely with Mission 1).
+
+## D-021: Doors slide
+Date: 2026-12-27
+Status: Accepted
+Context: Collision uses axis-aligned boxes, which cannot describe a swinging door part way open.
+Decision: A door slides sideways along its width, towards +X or +Z, into the wall next to it. A closing door that would hit the player opens again.
+Alternatives: Swinging doors with rotated boxes.
+Consequences: Level makers need a wall at least a door wide on the +X or +Z side of a doorway.
+

@@ -1,0 +1,75 @@
+#pragma once
+
+#include "game/look.h"
+#include "world/collision.h"
+
+#include <nlohmann/json.hpp>
+
+#include <span>
+#include <string>
+#include <vector>
+
+namespace ns::game {
+
+// The parts of data/player.json used so far.
+struct PlayerConfig {
+    float walkSpeed = 0.0f;
+    float runSpeed = 0.0f;
+    float crouchSpeed = 0.0f;
+    float heightStanding = 0.0f;
+    float heightCrouched = 0.0f;
+    float eyeHeightStanding = 0.0f;
+    float eyeHeightCrouched = 0.0f;
+    float crouchTransitionSeconds = 0.0f;
+    float capsuleRadius = 0.0f;
+    float stepHeight = 0.0f;
+    float jumpSpeed = 0.0f;
+    float gravity = 0.0f;
+    float interactReach = 0.0f;
+    float doorOpenSeconds = 0.0f;
+};
+
+// Throws core::ConfigError for missing or unusable fields.
+PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fileName,
+                               std::vector<std::string>& warnings);
+
+// What the player asks for during one tick.
+struct PlayerInput {
+    float forward = 0.0f; // -1 to 1
+    float right = 0.0f;   // -1 to 1
+    bool run = false;
+    bool crouch = false;  // held
+    bool jump = false;    // pressed since the last tick
+};
+
+class Player {
+public:
+    Player(const PlayerConfig& config, const glm::vec3& feet, float yawDegrees);
+
+    // Applied at once, every frame.
+    void turn(const CameraSettings& settings, float dx, float dy) { look_.turn(settings, dx, dy); }
+
+    // One fixed tick: stance, jumping and movement against the solids.
+    void update(const PlayerInput& input, std::span<const world::Aabb> solids, float stepSeconds);
+
+    world::Capsule capsule() const;
+    const glm::vec3& feet() const { return body_.feet; }
+    bool onGround() const { return body_.onGround; }
+    bool crouched() const { return crouched_; }
+    const Look& look() const { return look_; }
+
+    // alpha is how far the frame is between the previous tick (0) and the current one (1).
+    glm::vec3 eyePosition(float alpha) const;
+
+private:
+    float height() const;
+
+    PlayerConfig config_;
+    world::Body body_;
+    Look look_;
+    bool crouched_ = false;
+    float eyeHeight_;
+    glm::vec3 previousEye_;
+};
+
+} // namespace ns::game

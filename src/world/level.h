@@ -20,6 +20,14 @@ struct Box {
     Material material = Material::Concrete;
 };
 
+// A sliding door. It moves sideways along its width when opened.
+struct Door {
+    std::string id;
+    glm::vec3 center{}; // when closed
+    glm::vec3 size{};
+    bool locked = false;
+};
+
 enum class LightType { Point, Spot };
 
 struct Light {
@@ -46,6 +54,7 @@ struct Level {
     std::string name;
     float ambientLight = 0.0f;
     std::vector<Box> boxes;
+    std::vector<Door> doors;
     std::vector<Light> lights;
     std::vector<EntryPoint> entryPoints; // at least one
 };

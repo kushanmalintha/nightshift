@@ -16,9 +16,9 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 2) {
+    if (const int version = root.integer("version", 0, 1000000); version != 3) {
         throw core::ConfigError(
-            std::format("{}: version: expected 2, found {}", fileName, version));
+            std::format("{}: version: expected 3, found {}", fileName, version));
     }
 
     AppConfig config;
@@ -33,7 +33,6 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
 
     auto camera = root.object("camera");
     config.camera.fovDegrees = readFloat(camera, "fovDegrees", 10.0, 150.0);
-    config.camera.eyeHeight = readFloat(camera, "eyeHeight", 0.1, 10.0);
     config.camera.mouseDegreesPerCount = readFloat(camera, "mouseDegreesPerCount", 0.001, 5.0);
     config.camera.invertY = camera.boolean("invertY");
     config.camera.pitchLimitDegrees = readFloat(camera, "pitchLimitDegrees", 0.0, 89.9);

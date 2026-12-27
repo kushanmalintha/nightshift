@@ -24,12 +24,11 @@ Window, free camera and drawing settings (see D-016). Colours are linear, 0 to 1
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "level": "missions/greybox.json",
   "camera": {
     "fovDegrees": 70,
-    "eyeHeight": 1.65,
     "mouseDegreesPerCount": 0.08,
     "invertY": false,
     "pitchLimitDegrees": 89,
@@ -57,11 +56,17 @@ Window, free camera and drawing settings (see D-016). Colours are linear, 0 to 1
   "walkSpeed": 3.5,
   "runSpeed": 6.0,
   "crouchSpeed": 1.8,
+  "capsuleRadius": 0.3,
+  "heightStanding": 1.8,
+  "heightCrouched": 1.15,
   "eyeHeightStanding": 1.65,
   "eyeHeightCrouched": 1.0,
-  "capsuleRadius": 0.3,
+  "crouchTransitionSeconds": 0.15,
   "stepHeight": 0.3,
   "jumpSpeed": 4.2,
+  "gravity": 9.81,
+  "interactReach": 2.0,
+  "doorOpenSeconds": 0.5,
   "fallDamageStartsAt": 4.0,
   "fallLethalAt": 12.0,
   "carryLimits": { "coins": 10, "lockpicks": 3, "smokeBombs": 2, "jammers": 1, "darts": 6 },
@@ -69,6 +74,8 @@ Window, free camera and drawing settings (see D-016). Colours are linear, 0 to 1
   "profileStill": 0.8
 }
 ```
+
+`heightStanding` and `heightCrouched` are the capsule heights, including both rounded ends. `gravity` is in m/s². `interactReach` is how far away a door can be used. The health, fall damage, carry limit and profile fields are not read yet.
 
 ## 2. noise.json
 
@@ -239,9 +246,10 @@ Field notes
 - `geometry.type`: `box`, `stairs`, `ramp`. Positions are the centre of a box. Materials: `concrete`, `carpet`, `metal`, `glass`.
 - `lights.type`: `point`, `spot`. `switch` links a light to a switch. `flicker` is 0 to 1.
 - `route.loop`: `loop` (back to the first point), `pingpong` (reverse at the end), `once`.
+- `doors`: `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` and `keycard` are not read yet. The whole `doors` list is optional.
 - `lights`: `range` is where the light fades to zero. `coneDegrees` (spot lights) is the full cone angle. `dir` may have any length.
 - `entryPoints.facingDegrees` (optional) is the direction faced on arrival, measured like `lookDegrees`. The first entry point is the start position for now (D-019).
-- Loaded so far: `id`, `name`, `ambientLight`, box `geometry`, `lights` (position, direction, colour, intensity, range, cone) and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
+- Loaded so far: `id`, `name`, `ambientLight`, box `geometry`, `doors`, `lights` (position, direction, colour, intensity, range, cone) and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
 - `lookDegrees`: the direction the guard faces while waiting. 0 degrees is +Z, increasing clockwise seen from above.
 - `entryPoints.requires`: gadgets or items needed. The briefing screen greys out an entry whose requirements are not met.
 - `objectives.type`: `reachArea`, `collect`, `neverDetected`, `noHarm`, `collectOnly`, `escape`.

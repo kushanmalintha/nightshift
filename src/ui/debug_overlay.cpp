@@ -43,12 +43,20 @@ void DebugOverlay::draw(const FrameStats& stats) {
         ImGui::Text("Update time %.3f ms", stats.updateMs);
         ImGui::Text("Draw calls  %d", stats.drawCalls);
         ImGui::Text("Lights      %d", stats.lightCount);
+        ImGui::Text("Mode        %s", stats.mode);
         ImGui::Text("Position    %.2f %.2f %.2f", stats.position[0], stats.position[1],
                     stats.position[2]);
         ImGui::Text("Yaw, pitch  %.0f, %.0f", stats.yawDegrees, stats.pitchDegrees);
         ImGui::Separator();
-        ImGui::TextUnformatted("WASD move, Shift faster\nSpace up, C down\nClick to look around\n"
-                               "Ctrl+R reload shaders\nF9 screenshot\nEsc free mouse, then quit");
+        ImGui::TextUnformatted("WASD move, Shift run, Space jump\n"
+                               "C or Ctrl crouch, E use door\n"
+                               "Click to look around\n"
+                               "F5 free camera, Ctrl+R reload shaders\n"
+                               "F9 screenshot, Esc free mouse, then quit");
+        if (!stats.prompt.empty()) {
+            ImGui::Separator();
+            ImGui::TextUnformatted(stats.prompt.c_str());
+        }
     }
     ImGui::End();
 
