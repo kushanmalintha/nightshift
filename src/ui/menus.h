@@ -1,0 +1,51 @@
+#pragma once
+
+#include "game/flow.h"
+#include "game/inventory.h"
+#include "game/progress.h"
+#include "render/canvas.h"
+#include "ui/hud_config.h"
+#include "world/level.h"
+
+#include <glm/vec2.hpp>
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace ns::ui {
+
+struct Rect {
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+
+    bool contains(const glm::vec2& at) const {
+        return at.x >= x && at.x < x + width && at.y >= y && at.y < y + height;
+    }
+};
+
+// What the menus show besides the flow itself.
+struct MenuContext {
+    const world::Level& level;
+    const game::SaveData& save;
+    const game::CarryLimits& carried;
+    const game::Debrief* debrief = nullptr; // of the mission just finished
+};
+
+// Draws the screen the flow is on (docs/UI_SPEC.md sections 4 and 5) and returns where each
+// of flow.items() is, in the same order. Nothing is drawn while playing; over a failed
+// mission the HUD draws the panel and this only says where its two lines are.
+std::vector<Rect> drawMenu(render::Canvas& canvas, const game::Flow& flow,
+                           const MenuContext& context, const HudConfig& config, int width,
+                           int height);
+
+// "$12,500"
+std::string money(int amount);
+// "07:05"
+std::string clockTime(float seconds);
+// Breaks text into lines no longer than `most` characters, between words.
+std::vector<std::string> wrap(std::string_view text, std::size_t most);
+
+} // namespace ns::ui

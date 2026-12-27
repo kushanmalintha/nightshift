@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai/camera.h"
 #include "ai/guard.h"
 #include "game/hud_state.h"
 #include "world/world.h"
@@ -21,5 +22,15 @@ std::vector<AwarenessMarker> awarenessMarkers(const world::World& world,
                                               const glm::vec3& eye,
                                               const glm::mat4& viewProjection,
                                               const MarkerSettings& settings, float alpha);
+
+// Markers for the guards within rangeMetres that are aware of the player and not on screen.
+std::vector<EdgeMarker> edgeMarkers(std::span<const ai::Guard> guards, const glm::vec3& eye,
+                                    float yawDegrees, const glm::mat4& viewProjection,
+                                    float rangeMetres);
+
+// Rings for the cameras that are making the player out, on the same terms as for guards.
+std::vector<AwarenessMarker> cameraMarkers(const world::World& world,
+                                           std::span<const ai::SecurityCamera> cameras,
+                                           const glm::vec3& eye, const glm::mat4& viewProjection);
 
 } // namespace ns::game

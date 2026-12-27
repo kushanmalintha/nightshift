@@ -3,6 +3,7 @@
 #include "ai/senses.h"
 #include "core/angles.h"
 #include "core/fixed_timestep.h"
+#include "core/json_reader.h"
 #include "core/png.h"
 #include "platform/files.h"
 #include "ui/hud.h"
@@ -16,6 +17,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <format>
+#include <stdexcept>
+#include <system_error>
 #include <string>
 #include <vector>
 
@@ -33,8 +36,10 @@ platform::WindowDesc windowDesc(const game::WindowConfig& config) {
 }
 
 game::SessionSettings sessionSettings(const Settings& settings) {
-    return {settings.player,      settings.noise,        settings.guards, settings.gadgets,
-            settings.app.flicker, settings.app.lighting, settings.hud.timings};
+    return {settings.player,      settings.noise,        settings.guards,
+            settings.gadgets,     settings.app.flicker,  settings.app.lighting,
+            settings.hud.timings, game::defaultLoadout, 0,
+            settings.hud.map};
 }
 
 constexpr int sampleRate = 48000;
@@ -44,17 +49,17 @@ constexpr int sampleRate = 48000;
 App::App(core::Logger& log, const Settings& settings, const world::Level& level,
          const std::filesystem::path& root)
     : log_(log),
+      settings_(settings),
       config_(settings.app),
       playerConfig_(settings.player),
       noise_(settings.noise),
       hudConfig_(settings.hud),
+      level_(level),
       root_(root),
-      window_(windowDesc(settings.app.window)),
-      session_(level, sessionSettings(settings), log) {
+      window_(windowDesc(settings.app.window)) {
     mixer_.emplace(sampleRate, settings.audio.mix, level.seed);
     soundscape_.emplace(*mixer_, settings.audio.soundscape, settings.noise.sound,
                         settings.player.eyeHeightStanding);
-    soundscape_->reset(session_);
     render::loadGl(&platform::Window::getGlProcAddress);
     log_.info("Graphics: {}", render::describeGl());
 
@@ -62,7 +67,6 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
         glDebug_.emplace(log_);
     }
     renderer_.emplace(root_ / "shaders", config_.render, config_.lighting);
-    renderer_->setLevel(level, session_.guards().allFlashlights());
     canvasRenderer_.emplace(root_ / "shaders");
     log_.info("Level \"{}\": {} boxes, {} doors, {} lights, {} guards", level.name,
               level.boxes.size(), level.doors.size(), level.lights.size(), level.guards.size());
@@ -77,11 +81,371 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
     }
 }
 
+void App::openSave(const RunOptions& options) {
+    // A run for a picture or a measurement leaves the user's progress alone.
+    std::optional<std::filesystem::path> directory = options.saveDirectory;
+    if (!directory && !options.maxFrames) {
+        directory = platform::userDataDirectory();
+        if (!directory) {
+            log_.warn("No folder for saves: progress is not kept");
+        }
+    }
+    if (!directory) {
+        return;
+    }
+    savePath_ = *directory / "save_1.json";
+    std::error_code ec;
+    if (!std::filesystem::exists(savePath_, ec)) {
+        return;
+    }
+    try {
+        std::vector<std::string> warnings;
+        save_ = game::parseSave(core::loadJsonFile(savePath_), savePath_.generic_string(),
+                                warnings);
+        hasSave_ = true;
+        for (const std::string& warning : warnings) {
+            log_.warn("{}", warning);
+        }
+    } catch (const core::ConfigError& e) {
+        // Set it aside rather than write over it.
+        std::filesystem::path aside = savePath_;
+        aside.replace_extension(".broken.json");
+        std::filesystem::rename(savePath_, aside, ec);
+        log_.error("{}. The save was moved to {}", e.what(), aside.generic_string());
+        if (ec) {
+            savePath_.clear();
+        }
+    }
+}
+
+void App::writeSave() {
+    if (savePath_.empty()) {
+        return;
+    }
+    const std::string text = game::toJson(save_).dump(2) + "\n";
+    std::filesystem::path fresh = savePath_;
+    fresh += ".new";
+    std::error_code ec;
+    // Written beside it first, so that a crash cannot leave half a save.
+    if (platform::writeBinaryFile(
+            fresh, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()})) {
+        std::filesystem::rename(fresh, savePath_, ec);
+        if (!ec) {
+            log_.info("Saved progress to {}", savePath_.generic_string());
+            return;
+        }
+    }
+    log_.error("Could not save progress to {}", savePath_.generic_string());
+}
+
+void App::openScreen(const RunOptions& options) {
+    const std::string screen =
+        options.screen.value_or(options.level ? "play" : "main");
+    if (screen == "main") {
+        return;
+    }
+    // Walk the menus, as a player would.
+    const auto choose = [this](game::Command command, std::size_t index = 0) {
+        const auto items = flow_->items();
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (items[i].command == command && items[i].index == index) {
+                flow_->choose(i);
+                return;
+            }
+        }
+    };
+    choose(game::Command::NewGame);
+    choose(game::Command::NewGame); // over a save it asks twice
+    choose(game::Command::SelectEntry, options.entry);
+    if (screen == "briefing") {
+        return;
+    }
+    choose(game::Command::ToLoadout);
+    if (flow_->missing() == game::Gadget::Grapple) { // pack what the entry needs
+        choose(game::Command::ToggleGadget, static_cast<std::size_t>(game::Gadget::Baton));
+        choose(game::Command::ToggleGadget, static_cast<std::size_t>(game::Gadget::Grapple));
+    }
+    if (screen == "loadout") {
+        return;
+    }
+    flow_->startPlaying();
+    startMission();
+    if (screen == "pause") {
+        flow_->escape();
+    } else if (screen == "failed") {
+        flow_->missionFailed();
+    } else if (screen == "debrief") {
+        debrief_ = game::debrief(level_, session_->mission(), session_->missionSeconds(),
+                                 settings_.economy);
+        flow_->missionComplete();
+    } else if (screen != "play") {
+        throw std::runtime_error(std::format("Unknown screen: {}", screen));
+    }
+}
+
+void App::startMission() {
+    game::SessionSettings settings = sessionSettings(settings_);
+    settings.loadout = flow_->loadout();
+    settings.entry = flow_->entry();
+    session_.emplace(level_, settings, log_);
+    renderer_->setLevel(level_, session_->guards().allFlashlights());
+    soundscape_->reset(*session_);
+    debrief_.reset();
+    freeCamera_.reset();
+    shadowView_.reset();
+    jumpRequested_ = false;
+    useRequested_ = false;
+    fireRequested_ = false;
+    selectRequested_.reset();
+    noiseRings_.clear();
+}
+
+void App::endMission() {
+    session_.reset();
+    freeCamera_.reset();
+    mixer_->stopAll();
+}
+
+void App::finishMission() {
+    debrief_ = game::debrief(level_, session_->mission(), session_->missionSeconds(),
+                             settings_.economy);
+    game::record(save_, level_.id, *debrief_);
+    writeSave();
+    log_.info("Paid {}", debrief_->total);
+}
+
+void App::act(game::FlowEvent event) {
+    switch (event) {
+    case game::FlowEvent::None: break;
+    case game::FlowEvent::Quit: window_.requestClose(); break;
+    case game::FlowEvent::NewGame:
+        save_ = {};
+        hasSave_ = true;
+        writeSave();
+        break;
+    case game::FlowEvent::StartMission: startMission(); break;
+    case game::FlowEvent::RestartCheckpoint: restart(); break;
+    case game::FlowEvent::LeaveMission: endMission(); break;
+    }
+}
+
+// Takes or frees the mouse, and quietens a mission that is not running.
+void App::screenChanged(game::Screen from) {
+    const game::Screen now = flow_->screen();
+    if (now == from) {
+        return;
+    }
+    if (now == game::Screen::Playing) {
+        window_.setCursorCaptured(captureWanted_);
+        // A key or click that chose the menu item is not an order to the player.
+        jumpRequested_ = false;
+        useRequested_ = false;
+        fireRequested_ = false;
+    } else {
+        window_.setCursorCaptured(false);
+        if (now != game::Screen::Failed) {
+            mixer_->stopAll();
+        }
+    }
+    menuRects_.clear();
+    cursor_ = window_.cursorPosition();
+}
+
+void App::handleMenuInput() {
+    using platform::Key;
+    const auto pressed = [this](Key a, Key b) {
+        return window_.wasPressed(a) || window_.wasPressed(b);
+    };
+
+    const platform::CursorPosition cursor = window_.cursorPosition();
+    std::optional<std::size_t> under;
+    for (std::size_t i = 0; i < menuRects_.size(); ++i) {
+        if (menuRects_[i].contains({cursor.x, cursor.y})) {
+            under = i;
+        }
+    }
+    // Only a mouse that moves takes the focus, so that the keys work with it lying on a button.
+    if (under && (cursor.x != cursor_.x || cursor.y != cursor_.y) && *under != flow_->focus()) {
+        flow_->setFocus(*under);
+    }
+    cursor_ = cursor;
+
+    if (window_.wasPressed(Key::Escape)) {
+        act(flow_->escape());
+        return;
+    }
+    if (pressed(Key::Up, Key::W) || pressed(Key::Left, Key::A)) {
+        flow_->moveFocus(-1);
+    }
+    if (pressed(Key::Down, Key::S) || pressed(Key::Right, Key::D)) {
+        flow_->moveFocus(1);
+    }
+    if (window_.wasClicked()) {
+        if (under) {
+            act(flow_->choose(*under));
+        }
+        return;
+    }
+    if (pressed(Key::Enter, Key::Space) || window_.wasPressed(Key::E)) {
+        act(flow_->chooseFocused());
+    }
+}
+
+void App::handlePlayInput() {
+    using platform::Key;
+    if (window_.wasPressed(Key::Escape)) {
+        act(flow_->escape()); // pause
+        return;
+    }
+    const bool overPanel = overlay_ && showOverlay_ && overlay_->wantsMouse();
+    // The click that captures the mouse does nothing else.
+    const bool clickedInGame = window_.wasClicked() && window_.cursorCaptured();
+    if (window_.wasClicked() && !window_.cursorCaptured() && !overPanel) {
+        captureWanted_ = true;
+        window_.setCursorCaptured(true);
+    }
+    const platform::MouseDelta mouse = window_.mouseDelta();
+    if (freeCamera_) {
+        freeCamera_->turn(mouse.x, mouse.y);
+    } else {
+        session_->turn(config_.camera, mouse.x, mouse.y);
+        jumpRequested_ = jumpRequested_ || window_.wasPressed(Key::Space);
+        useRequested_ = useRequested_ || window_.wasPressed(Key::E);
+        fireRequested_ = fireRequested_ || clickedInGame || window_.wasPressed(Key::F);
+        const Key keys[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4};
+        const game::Loadout slots = session_->hud().slots;
+        for (std::size_t i = 0; i < game::slotCount; ++i) {
+            if (window_.wasPressed(keys[i])) {
+                selectRequested_ = slots[i];
+            }
+        }
+    }
+    if (debugBuild && window_.wasPressed(Key::F5)) {
+        if (freeCamera_) {
+            freeCamera_.reset();
+        } else {
+            freeCamera_.emplace(config_.camera, session_->player().eyePosition(1.0f),
+                                session_->player().look());
+        }
+    }
+}
+
+void App::handleDebugKeys() {
+    using platform::Key;
+    if (window_.wasPressed(Key::F9)) {
+        screenshotRequested_ = true;
+    }
+    if (!debugBuild) {
+        return;
+    }
+    if (window_.wasPressed(Key::F1)) {
+        showOverlay_ = !showOverlay_;
+    }
+    if (window_.wasPressed(Key::F2)) {
+        showVisibility_ = !showVisibility_;
+    }
+    if (window_.wasPressed(Key::F3)) {
+        showGuards_ = !showGuards_;
+    }
+    if (window_.wasPressed(Key::F4)) {
+        showNoise_ = !showNoise_;
+    }
+    if (window_.wasPressed(Key::F8)) {
+        showNavGrid_ = !showNavGrid_;
+    }
+    if (window_.wasPressed(Key::F6) && session_) { // off, then each light in turn
+        const std::size_t next = shadowView_ ? *shadowView_ + 1 : 0;
+        if (next < static_cast<std::size_t>(renderer_->lightCount())) {
+            shadowView_ = next;
+        } else {
+            shadowView_.reset();
+        }
+    }
+    const bool control = window_.isDown(Key::LeftControl) || window_.isDown(Key::RightControl);
+    if (control && window_.wasPressed(Key::R)) {
+        std::string error;
+        if (renderer_->reloadShaders(error) && canvasRenderer_->reloadShaders(error)) {
+            log_.info("Shaders reloaded");
+        } else {
+            log_.error("Shader reload failed, keeping the old shaders: {}", error);
+        }
+    }
+}
+
+void App::handleInput() {
+    const game::Screen from = flow_->screen();
+    if (from == game::Screen::Playing) {
+        handlePlayInput();
+    } else {
+        handleMenuInput();
+    }
+    handleDebugKeys();
+    screenChanged(from);
+}
+
+void App::restart() {
+    session_->restart();
+    jumpRequested_ = false;
+    useRequested_ = false;
+    fireRequested_ = false;
+    selectRequested_.reset();
+    noiseRings_.clear();
+    soundscape_->reset(*session_);
+}
+
+void App::tick(float stepSeconds) {
+    if (!session_ || flow_->screen() != game::Screen::Playing) {
+        return;
+    }
+    game::TickInput input;
+    if (freeCamera_) {
+        freeCamera_->update(readFlyInput(), stepSeconds);
+    } else {
+        input.move = readPlayerInput();
+        input.use = useRequested_;
+        // A press and release between two ticks still counts as held for this one.
+        input.useHeld = useRequested_ || window_.isDown(platform::Key::E);
+        input.fire = fireRequested_;
+        input.select = selectRequested_;
+        jumpRequested_ = false;
+        useRequested_ = false;
+        fireRequested_ = false;
+        selectRequested_.reset();
+    }
+    session_->tick(input, stepSeconds);
+    soundscape_->tick(*session_, stepSeconds);
+
+    std::erase_if(noiseRings_, [stepSeconds](NoiseRing& ring) {
+        ring.secondsLeft -= stepSeconds;
+        return ring.secondsLeft <= 0.0f;
+    });
+    for (const world::NoiseEvent& noise : session_->noises()) {
+        const bool single = noise.source == world::NoiseSource::Landing ||
+                            noise.source == world::NoiseSource::Coin ||
+                            noise.source == world::NoiseSource::Dart ||
+                            noise.source == world::NoiseSource::Lift;
+        noiseRings_.push_back({noise, single ? hudConfig_.timings.noiseHoldSeconds : 0.0f});
+    }
+
+    const game::Screen from = flow_->screen();
+    if (session_->failure() != game::Failure::None) {
+        flow_->missionFailed();
+    } else if (session_->complete()) {
+        finishMission();
+        flow_->missionComplete();
+    }
+    screenChanged(from);
+}
+
 int App::run(const RunOptions& options) {
     core::FixedTimestep timestep;
     ui::FrameStats stats;
     int shadowMapsDrawn = 0;
-    window_.setCursorCaptured(options.captureMouse && !options.maxFrames);
+    captureWanted_ = options.captureMouse && !options.maxFrames;
+    openSave(options);
+    flow_.emplace(level_.entryPoints, save_.unlocked, hasSave_);
+    openScreen(options);
+    window_.setCursorCaptured(captureWanted_ && flow_->screen() == game::Screen::Playing);
     if (options.audio) {
         audioDevice_.emplace(*mixer_, log_);
     }
@@ -117,58 +481,18 @@ int App::run(const RunOptions& options) {
             stats.updateMs = elapsed.count() / ticks;
         }
 
-        const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-        // Nothing moves once the mission has failed, so the last tick is drawn as it ended.
-        const auto alpha = session_.failure() == game::Failure::None
-                               ? static_cast<float>(timestep.alpha())
-                               : 1.0f;
-        const render::CameraView view = buildView(alpha, aspect);
-        const std::vector<world::Box> boxes = movingBoxes(alpha);
-        const std::vector<render::Figure> figures = guardFigures(alpha);
-        const std::vector<world::Light> torches = session_.guards().flashlights(alpha);
-        const std::vector<render::GlowBox> glows = glowBoxes(alpha);
-        soundscape_->listen(view.position, freeCamera_ ? freeCamera_->look().yawDegrees()
-                                                       : session_.player().look().yawDegrees());
-        const auto counts = renderer_->draw(
-            view, {boxes, session_.world().lightLevels(), figures, torches, glows}, size.width,
-            size.height);
-        stats.lightCount = renderer_->lightCount();
-        stats.shadowedLights = renderer_->shadowedLightCount();
-        stats.drawCalls = counts.drawCalls;
-        stats.shadowMapsDrawn = counts.shadowMapsDrawn;
-        shadowMapsDrawn += counts.shadowMapsDrawn;
-        if (shadowView_) {
-            renderer_->drawShadowDebug(*shadowView_, size.width, size.height);
+        if (session_) {
+            // Nothing moves unless the mission is running, so the last tick is drawn as it
+            // ended.
+            const auto alpha = flow_->screen() == game::Screen::Playing
+                                   ? static_cast<float>(timestep.alpha())
+                                   : 1.0f;
+            drawMission(options, size, alpha, stats);
+            shadowMapsDrawn += stats.shadowMapsDrawn;
+        } else {
+            drawInterface(size, nullptr, 1.0f);
         }
-        stats.shadowView = shadowViewName();
-        if (showNavGrid_) {
-            renderer_->drawLines(view, gridLines(), true);
-        }
-        if (showGuards_) {
-            renderer_->drawLines(view, guardDebugLines(), false); // seen through walls
-        }
-        if (showNoise_) {
-            renderer_->drawLines(view, noiseDebugLines(), false);
-        }
-
-        const game::Player& player = session_.player();
-        const game::Look& look = freeCamera_ ? freeCamera_->look() : player.look();
-        const glm::vec3 position = freeCamera_ ? view.position : player.feet();
-        stats.position[0] = position.x;
-        stats.position[1] = position.y;
-        stats.position[2] = position.z;
-        stats.yawDegrees = look.yawDegrees();
-        stats.pitchDegrees = look.pitchDegrees();
-        stats.mode = freeCamera_          ? "free camera"
-                     : !player.onGround() ? "in the air"
-                     : player.crouched()  ? "crouched"
-                                          : "standing";
-        stats.health = session_.health().value();
-        stats.visibility = showVisibility_ ? visibilityLines() : std::vector<std::string>{};
-        stats.guards = showGuards_ ? guardLines() : std::vector<std::string>{};
-        stats.noise = showNoise_ ? noiseLines() : std::vector<std::string>{};
-        drawInterface(size, view, alpha);
-        if (overlay_ && showOverlay_) {
+        if (overlay_ && showOverlay_ && flow_->screen() == game::Screen::Playing) {
             overlay_->draw(stats);
         }
         if (glDebug_) {
@@ -197,7 +521,6 @@ int App::run(const RunOptions& options) {
             statsStart = window_.time();
             statsFrames = 0;
         }
-
         if (lastFrame) {
             break;
         }
@@ -213,13 +536,17 @@ int App::run(const RunOptions& options) {
         log_.info("Audio: {} sounds playing, loudest sample {:.2f}", mixer_->voiceCount(),
                   mixer_->peak());
     }
-    log_.info("Visibility {:.0f}, noise {:.1f} m", session_.visibility(), session_.noiseMetres());
-    const glm::vec3 feet = session_.player().feet();
-    log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}, health {:.0f}", feet.x, feet.y,
-              feet.z, session_.player().look().yawDegrees(),
-              session_.player().crouched() ? "crouched" : "standing", session_.health().value());
-    for (const std::string& line : guardLines()) {
-        log_.info("Guard {}", line);
+    if (session_) {
+        log_.info("Visibility {:.0f}, noise {:.1f} m", session_->visibility(),
+                  session_->noiseMetres());
+        const glm::vec3 feet = session_->player().feet();
+        log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}, health {:.0f}", feet.x,
+                  feet.y, feet.z, session_->player().look().yawDegrees(),
+                  session_->player().crouched() ? "crouched" : "standing",
+                  session_->health().value());
+        for (const std::string& line : guardLines()) {
+            log_.info("Guard {}", line);
+        }
     }
     const int glErrors = glDebug_ ? glDebug_->errorCount() : 0;
     if (glDebug_) {
@@ -228,142 +555,72 @@ int App::run(const RunOptions& options) {
     return glErrors == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
-void App::handleInput() {
-    using platform::Key;
-
-    // Esc frees the mouse first and quits when it is already free.
-    if (window_.wasPressed(Key::Escape)) {
-        if (window_.cursorCaptured()) {
-            window_.setCursorCaptured(false);
-        } else {
-            window_.requestClose();
-        }
+void App::drawMission(const RunOptions& options, platform::Size size, float alpha,
+                      ui::FrameStats& stats) {
+    const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
+    if (options.view && !freeCamera_) {
+        game::Look look(options.view->yawDegrees);
+        const float sign = config_.camera.invertY ? 1.0f : -1.0f;
+        look.turn(config_.camera, 0.0f,
+                  options.view->pitchDegrees / (config_.camera.mouseDegreesPerCount * sign));
+        freeCamera_.emplace(config_.camera, options.view->position, look);
     }
-    const bool overPanel = overlay_ && showOverlay_ && overlay_->wantsMouse();
-    // The click that captures the mouse does nothing else.
-    const bool clickedInGame = window_.wasClicked() && window_.cursorCaptured();
-    if (window_.wasClicked() && !window_.cursorCaptured() && !overPanel) {
-        window_.setCursorCaptured(true);
+    const render::CameraView view = buildView(alpha, aspect);
+    const std::vector<world::Box> boxes = movingBoxes(alpha);
+    const std::vector<render::Figure> figures = guardFigures(alpha);
+    const std::vector<world::Light> torches = session_->guards().flashlights(alpha);
+    const std::vector<render::GlowBox> glows = glowBoxes(alpha);
+    const std::vector<render::FigurePart> parts = props(alpha);
+    soundscape_->listen(view.position, freeCamera_ ? freeCamera_->look().yawDegrees()
+                                                   : session_->player().look().yawDegrees());
+    const auto counts = renderer_->draw(
+        view, {boxes, session_->world().lightLevels(), figures, torches, glows, parts},
+        size.width, size.height);
+    stats.lightCount = renderer_->drawnLightCount();
+    stats.shadowedLights = renderer_->shadowedLightCount();
+    stats.drawCalls = counts.drawCalls;
+    stats.shadowMapsDrawn = counts.shadowMapsDrawn;
+    if (shadowView_) {
+        renderer_->drawShadowDebug(*shadowView_, size.width, size.height);
     }
-    const platform::MouseDelta mouse = window_.mouseDelta();
-    if (freeCamera_) {
-        freeCamera_->turn(mouse.x, mouse.y);
-    } else if (session_.failure() == game::Failure::None) {
-        session_.turn(config_.camera, mouse.x, mouse.y);
-        jumpRequested_ = jumpRequested_ || window_.wasPressed(Key::Space);
-        useRequested_ = useRequested_ || window_.wasPressed(Key::E);
-        fireRequested_ = fireRequested_ || clickedInGame || window_.wasPressed(Key::F);
-        const Key slots[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4};
-        for (std::size_t i = 0; i < game::gadgetCount; ++i) {
-            if (window_.wasPressed(slots[i])) {
-                selectRequested_ = static_cast<game::Gadget>(i);
-            }
-        }
+    stats.shadowView = shadowViewName();
+    if (showNavGrid_) {
+        renderer_->drawLines(view, gridLines(), true);
     }
-    if (session_.failure() != game::Failure::None && window_.wasPressed(Key::Enter)) {
-        restart();
+    if (showGuards_) {
+        renderer_->drawLines(view, guardDebugLines(), false); // seen through walls
     }
-    if (debugBuild && window_.wasPressed(Key::F5)) {
-        if (freeCamera_) {
-            freeCamera_.reset();
-        } else {
-            freeCamera_.emplace(config_.camera, session_.player().eyePosition(1.0f),
-                                session_.player().look());
-        }
+    if (showNoise_) {
+        renderer_->drawLines(view, noiseDebugLines(), false);
     }
 
-    if (window_.wasPressed(Key::F9)) {
-        screenshotRequested_ = true;
-    }
-    if (!debugBuild) {
-        return;
-    }
-    if (window_.wasPressed(Key::F1)) {
-        showOverlay_ = !showOverlay_;
-    }
-    if (window_.wasPressed(Key::F2)) {
-        showVisibility_ = !showVisibility_;
-    }
-    if (window_.wasPressed(Key::F3)) {
-        showGuards_ = !showGuards_;
-    }
-    if (window_.wasPressed(Key::F4)) {
-        showNoise_ = !showNoise_;
-    }
-    if (window_.wasPressed(Key::F8)) {
-        showNavGrid_ = !showNavGrid_;
-    }
-    if (window_.wasPressed(Key::F6)) { // off, then each light in turn
-        const std::size_t next = shadowView_ ? *shadowView_ + 1 : 0;
-        if (next < static_cast<std::size_t>(renderer_->lightCount())) {
-            shadowView_ = next;
-        } else {
-            shadowView_.reset();
-        }
-    }
-    const bool control = window_.isDown(Key::LeftControl) || window_.isDown(Key::RightControl);
-    if (control && window_.wasPressed(Key::R)) {
-        std::string error;
-        if (renderer_->reloadShaders(error) && canvasRenderer_->reloadShaders(error)) {
-            log_.info("Shaders reloaded");
-        } else {
-            log_.error("Shader reload failed, keeping the old shaders: {}", error);
-        }
-    }
-}
-
-void App::restart() {
-    session_.restart();
-    jumpRequested_ = false;
-    useRequested_ = false;
-    fireRequested_ = false;
-    selectRequested_.reset();
-    noiseRings_.clear();
-    soundscape_->reset(session_);
-}
-
-void App::tick(float stepSeconds) {
-    if (session_.failure() != game::Failure::None) {
-        return;
-    }
-    game::TickInput input;
-    if (freeCamera_) {
-        freeCamera_->update(readFlyInput(), stepSeconds);
-    } else {
-        input.move = readPlayerInput();
-        input.use = useRequested_;
-        // A press and release between two ticks still counts as held for this one.
-        input.useHeld = useRequested_ || window_.isDown(platform::Key::E);
-        input.fire = fireRequested_;
-        input.select = selectRequested_;
-        jumpRequested_ = false;
-        useRequested_ = false;
-        fireRequested_ = false;
-        selectRequested_.reset();
-    }
-    session_.tick(input, stepSeconds);
-    soundscape_->tick(session_, stepSeconds);
-
-    std::erase_if(noiseRings_, [stepSeconds](NoiseRing& ring) {
-        ring.secondsLeft -= stepSeconds;
-        return ring.secondsLeft <= 0.0f;
-    });
-    for (const world::NoiseEvent& noise : session_.noises()) {
-        const bool single = noise.source == world::NoiseSource::Landing ||
-                            noise.source == world::NoiseSource::Coin ||
-                            noise.source == world::NoiseSource::Dart;
-        noiseRings_.push_back({noise, single ? hudConfig_.timings.noiseHoldSeconds : 0.0f});
-    }
+    const game::Player& player = session_->player();
+    const game::Look& look = freeCamera_ ? freeCamera_->look() : player.look();
+    const glm::vec3 position = freeCamera_ ? view.position : player.feet();
+    stats.position[0] = position.x;
+    stats.position[1] = position.y;
+    stats.position[2] = position.z;
+    stats.yawDegrees = look.yawDegrees();
+    stats.pitchDegrees = look.pitchDegrees();
+    stats.mode = freeCamera_          ? "free camera"
+                 : !player.onGround() ? "in the air"
+                 : player.crouched()  ? "crouched"
+                                      : "standing";
+    stats.health = session_->health().value();
+    stats.visibility = showVisibility_ ? visibilityLines() : std::vector<std::string>{};
+    stats.guards = showGuards_ ? guardLines() : std::vector<std::string>{};
+    stats.noise = showNoise_ ? noiseLines() : std::vector<std::string>{};
+    drawInterface(size, &view, alpha);
 }
 
 std::vector<std::string> App::visibilityLines() const {
-    const world::World& world = session_.world();
+    const world::World& world = session_->world();
     std::vector<std::string> lines{
-        std::format("Visibility {:.0f}, noise {:.1f} m", session_.visibility(),
-                    session_.noiseMetres()),
+        std::format("Visibility {:.0f}, noise {:.1f} m", session_->visibility(),
+                    session_->noiseMetres()),
         std::format("Ambient    {:.2f}", world.ambientLight())};
     for (const world::LampShare& share :
-         world::lampShares(world, session_.pose(), playerConfig_.visibility)) {
+         world::lampShares(world, session_->pose(), playerConfig_.visibility)) {
         lines.push_back(std::format("{}  {:.2f}{}", world.light(share.light).id, share.amount,
                                     share.blockedSamples > 0
                                         ? std::format("  ({} of {} points in shadow)",
@@ -376,14 +633,14 @@ std::vector<std::string> App::visibilityLines() const {
 
 std::vector<std::string> App::guardLines() const {
     std::vector<std::string> lines;
-    const game::Alarm& alarm = session_.alarm();
+    const game::Alarm& alarm = session_->alarm();
     if (alarm.lockedDown()) {
         lines.emplace_back("Lockdown");
     } else if (alarm.ringing()) {
         lines.push_back(
             std::format("Alarm, lockdown in {:.0f} s", alarm.secondsToLockdown()));
     }
-    for (const ai::Guard& guard : session_.guards().guards()) {
+    for (const ai::Guard& guard : session_->guards().guards()) {
         const glm::vec3 feet = guard.capsule().feet;
         lines.push_back(std::format(
             "{}: {}, {}, awareness {:.0f}%, point {} of {}, at ({:.1f}, {:.1f}, {:.1f})",
@@ -403,11 +660,11 @@ std::vector<std::string> App::noiseLines() const {
         const world::NoiseEvent& noise = ring.noise;
         lines.push_back(std::format("{}, {:.1f} m in the open",
                                     world::noiseSourceName(noise.source), noise.radius));
-        for (const ai::Guard& guard : session_.guards().guards()) {
+        for (const ai::Guard& guard : session_->guards().guards()) {
             const ai::GuardType& type = guard.type();
             const glm::vec3 feet = guard.capsule().feet;
             const float reach =
-                ai::heardRadius(session_.world(), noise_.sound, noise, feet, type.vision.eyeHeight,
+                ai::heardRadius(session_->world(), noise_.sound, noise, feet, type.vision.eyeHeight,
                                 type.hearingSensitivity);
             const float distance = glm::length(feet - noise.position);
             lines.push_back(std::format("  {}: reaches {:.1f} m, {:.1f} m away{}", guard.id(),
@@ -458,8 +715,8 @@ void addWedge(std::vector<render::LineVertex>& lines, const world::World& world,
 std::vector<render::LineVertex> App::gridLines() const {
     std::vector<render::LineVertex> lines;
     std::vector<const world::NavGrid*> drawn;
-    for (std::size_t i = 0; i < session_.guards().guards().size(); ++i) {
-        const world::NavGrid& nav = session_.guards().grid(i);
+    for (std::size_t i = 0; i < session_->guards().guards().size(); ++i) {
+        const world::NavGrid& nav = session_->guards().grid(i);
         if (std::find(drawn.begin(), drawn.end(), &nav) != drawn.end()) {
             continue;
         }
@@ -471,7 +728,7 @@ std::vector<render::LineVertex> App::gridLines() const {
             }
             glm::vec3 color{0.2f, 0.8f, 0.3f};
             if (const auto door = nav.door(cell)) {
-                color = session_.world().locked(*door) ? glm::vec3(1.0f, 0.29f, 0.24f)
+                color = session_->world().locked(*door) ? glm::vec3(1.0f, 0.29f, 0.24f)
                                                        : glm::vec3(1.0f, 0.71f, 0.33f);
             }
             const glm::vec3 middle = lift(nav.center(cell));
@@ -489,7 +746,16 @@ std::vector<render::LineVertex> App::gridLines() const {
 
 std::vector<render::LineVertex> App::guardDebugLines() const {
     std::vector<render::LineVertex> lines;
-    for (const ai::Guard& guard : session_.guards().guards()) {
+    for (const ai::SecurityCamera& camera : session_->guards().cameras()) {
+        if (camera.disabled()) {
+            continue;
+        }
+        constexpr float height = 2.8f; // cameras hang about this far over their floor
+        addWedge(lines, session_->world(), camera.position() - glm::vec3(0, height, 0),
+                 camera.yawDegrees(), camera.type().vision.fovDegrees, camera.type().vision.range,
+                 height, camera.alarmed() ? glm::vec3(1.0f, 0.29f, 0.24f) : glm::vec3(0.55f));
+    }
+    for (const ai::Guard& guard : session_->guards().guards()) {
         if (guard.out()) {
             continue;
         }
@@ -518,9 +784,9 @@ std::vector<render::LineVertex> App::guardDebugLines() const {
                                     : glm::vec3(0.55f);
         const float yaw = guard.pose().yawDegrees;
         const glm::vec3 feet = guard.capsule().feet;
-        addWedge(lines, session_.world(), feet, yaw, vision.fovDegrees, vision.range, vision.eyeHeight,
+        addWedge(lines, session_->world(), feet, yaw, vision.fovDegrees, vision.range, vision.eyeHeight,
                  state);
-        addWedge(lines, session_.world(), feet, yaw, vision.closeFovDegrees, vision.closeAwareness,
+        addWedge(lines, session_->world(), feet, yaw, vision.closeFovDegrees, vision.closeAwareness,
                  vision.eyeHeight, state);
 
         // The last place something was seen or heard.
@@ -539,9 +805,9 @@ std::vector<render::LineVertex> App::noiseDebugLines() const {
     std::vector<render::LineVertex> lines;
     for (const NoiseRing& ring : noiseRings_) {
         const world::NoiseEvent& noise = ring.noise;
-        const bool guards = !session_.guards().guards().empty();
+        const bool guards = !session_->guards().guards().empty();
         const float ear =
-            guards ? session_.guards().guards().front().type().vision.eyeHeight : 0.0f;
+            guards ? session_->guards().guards().front().type().vision.eyeHeight : 0.0f;
         glm::vec3 previousOpen{};
         glm::vec3 previousReach{};
         for (int i = 0; i <= segments; ++i) {
@@ -553,7 +819,7 @@ std::vector<render::LineVertex> App::noiseDebugLines() const {
             float high = noise.radius;
             for (int step = 0; guards && step < 10; ++step) {
                 const float middle = (low + high) * 0.5f;
-                const float left = noise.radius * ai::soundShare(session_.world(), noise_.sound,
+                const float left = noise.radius * ai::soundShare(session_->world(), noise_.sound,
                                                                  noise.position,
                                                                  noise.position +
                                                                      direction * middle,
@@ -575,7 +841,7 @@ std::vector<render::LineVertex> App::noiseDebugLines() const {
 
 std::vector<render::Figure> App::guardFigures(float alpha) const {
     std::vector<render::Figure> figures;
-    for (const ai::Guard& guard : session_.guards().guards()) {
+    for (const ai::Guard& guard : session_->guards().guards()) {
         const ai::GuardPose pose = guard.pose(alpha);
         const ai::GuardType& type = guard.type();
         const float swing = std::sin(pose.walkPhase) * pose.walkAmount;
@@ -595,14 +861,81 @@ std::vector<render::Figure> App::guardFigures(float alpha) const {
     return figures;
 }
 
-void App::drawInterface(platform::Size size, const render::CameraView& view, float alpha) {
+void App::drawInterface(platform::Size size, const render::CameraView* view, float alpha) {
     canvas_.clear();
-    game::HudState state = session_.hud();
-    state.guards = game::awarenessMarkers(session_.world(), session_.guards().guards(),
-                                          view.position, view.projection * view.view,
-                                          hudConfig_.markers, alpha);
-    ui::drawHud(canvas_, state, hudConfig_, size.width, size.height);
+    const game::Screen screen = flow_->screen();
+    if (view != nullptr &&
+        (screen == game::Screen::Playing || screen == game::Screen::Failed)) {
+        game::HudState state = session_->hud();
+        const glm::mat4 viewProjection = view->projection * view->view;
+        state.guards = game::awarenessMarkers(session_->world(), session_->guards().guards(),
+                                              view->position, viewProjection,
+                                              hudConfig_.markers, alpha);
+        const std::vector<game::AwarenessMarker> cameras = game::cameraMarkers(
+            session_->world(), session_->guards().cameras(), view->position, viewProjection);
+        state.guards.insert(state.guards.end(), cameras.begin(), cameras.end());
+        state.edges = game::edgeMarkers(session_->guards().guards(), view->position,
+                                        session_->player().look().yawDegrees(), viewProjection,
+                                        hudConfig_.edgeRangeMetres);
+        ui::drawHud(canvas_, state, hudConfig_, size.width, size.height);
+    }
+    const ui::MenuContext context{level_, save_, playerConfig_.carryLimits,
+                                  debrief_ ? &*debrief_ : nullptr};
+    menuRects_ = ui::drawMenu(canvas_, *flow_, context, hudConfig_, size.width, size.height);
     canvasRenderer_->draw(canvas_, size.width, size.height);
+}
+
+std::vector<render::FigurePart> App::props(float alpha) const {
+    std::vector<render::FigurePart> parts;
+    const auto add = [&parts](const glm::mat4& base, const glm::vec3& at, const glm::vec3& size,
+                              render::FigureColor color) {
+        parts.push_back({glm::translate(base, at), size, color});
+    };
+    const auto placed = [](const glm::vec3& position, float yawDegrees) {
+        return glm::rotate(glm::translate(glm::mat4(1.0f), position),
+                           glm::radians(-yawDegrees), glm::vec3(0.0f, 1.0f, 0.0f));
+    };
+
+    const std::span<const world::Item> items = session_->items();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (session_->kit().takenItems[i]) {
+            continue;
+        }
+        const glm::mat4 base = placed(items[i].position, 0.0f);
+        using render::FigureColor;
+        switch (items[i].type) {
+        case world::ItemType::Target: // a small drum in a cradle
+            add(base, {0, 0, 0}, {0.14f, 0.2f, 0.14f}, FigureColor::Core);
+            add(base, {0, 0.12f, 0}, {0.18f, 0.04f, 0.18f}, FigureColor::Metal);
+            add(base, {0, -0.12f, 0}, {0.18f, 0.04f, 0.18f}, FigureColor::Metal);
+            break;
+        case world::ItemType::Keycard:
+            add(base, {0, 0, 0}, {0.16f, 0.015f, 0.1f}, FigureColor::Card);
+            break;
+        case world::ItemType::Loot: // a bundle of notes
+            add(base, {0, 0, 0}, {0.18f, 0.06f, 0.09f}, FigureColor::Cash);
+            add(base, {0, 0, 0}, {0.04f, 0.065f, 0.095f}, FigureColor::Gear);
+            break;
+        }
+    }
+
+    for (const world::Lift& button : session_->lifts()) {
+        const glm::mat4 base = placed(button.panel, 0.0f);
+        add(base, {0, 0, 0}, {game::liftPanelSize, game::liftPanelSize, 0.06f},
+            render::FigureColor::Metal);
+        add(base, {0, 0, 0}, {0.08f, 0.08f, 0.09f},
+            session_->world().lockedDown() ? render::FigureColor::Red
+                                           : render::FigureColor::Green);
+    }
+
+    for (const ai::SecurityCamera& camera : session_->guards().cameras()) {
+        const glm::mat4 base = placed(camera.position(), camera.yawDegrees(alpha));
+        add(base, {0, 0.02f, -0.16f}, {0.18f, 0.16f, 0.3f}, render::FigureColor::Metal);
+        add(base, {0, 0.0f, 0.0f}, {0.1f, 0.1f, 0.04f}, render::FigureColor::Gear);
+        add(base, {0, 0.12f, -0.02f}, {0.05f, 0.05f, 0.05f},
+            camera.disabled() ? render::FigureColor::Green : render::FigureColor::Red);
+    }
+    return parts;
 }
 
 std::vector<render::GlowBox> App::glowBoxes(float alpha) const {
@@ -610,18 +943,21 @@ std::vector<render::GlowBox> App::glowBoxes(float alpha) const {
     const glm::vec3 fixtureSize(0.24f, 0.06f, 0.24f);
     const glm::vec3 above(0.0f, 0.05f, 0.0f);
     constexpr float coinSize = 0.05f;
-    const world::World& world = session_.world();
+    const world::World& world = session_->world();
 
     std::vector<render::GlowBox> glows;
     for (std::size_t i = 0; i < world.lampCount(); ++i) {
+        if (!world.light(i).fixture) {
+            continue;
+        }
         const bool lit = i < world.lightLevels().size() && world.lightLevels()[i] > 0.05f;
         glows.push_back({world.light(i).position + above, fixtureSize, lit});
     }
-    for (std::size_t i = 0; i < session_.terminals().size(); ++i) {
-        glows.push_back({session_.terminals()[i].position, glm::vec3(game::terminalSize),
-                         !session_.kit().usedTerminals[i]});
+    for (std::size_t i = 0; i < session_->terminals().size(); ++i) {
+        glows.push_back({session_->terminals()[i].position, glm::vec3(game::terminalSize),
+                         !session_->kit().usedTerminals[i]});
     }
-    for (const game::Coin& coin : session_.kit().coins) {
+    for (const game::Coin& coin : session_->kit().coins) {
         glows.push_back({coin.previous + (coin.position - coin.previous) * alpha,
                          glm::vec3(coinSize), true});
     }
@@ -641,7 +977,7 @@ std::string App::shadowViewName() const {
 
 std::vector<world::Box> App::movingBoxes(float alpha) const {
     std::vector<world::Box> boxes;
-    const world::World& world = session_.world();
+    const world::World& world = session_->world();
     for (std::size_t i = 0; i < world.doorCount(); ++i) {
         boxes.push_back(world.doorBox(i, alpha));
     }
@@ -671,8 +1007,8 @@ render::CameraView App::buildView(float alpha, float aspect) const {
     constexpr float nearPlane = 0.05f;
     constexpr float farPlane = 200.0f;
     const glm::vec3 eye = freeCamera_ ? freeCamera_->position(alpha)
-                                      : session_.player().eyePosition(alpha);
-    const game::Look& look = freeCamera_ ? freeCamera_->look() : session_.player().look();
+                                      : session_->player().eyePosition(alpha);
+    const game::Look& look = freeCamera_ ? freeCamera_->look() : session_->player().look();
     return {glm::lookAt(eye, eye + look.direction(), glm::vec3(0, 1, 0)),
             glm::perspective(glm::radians(config_.camera.fovDegrees), aspect, nearPlane, farPlane),
             eye};

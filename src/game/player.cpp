@@ -90,6 +90,19 @@ Player::Player(const PlayerConfig& config, const glm::vec3& feet, float yawDegre
       eyeHeight_(config.eyeHeightStanding),
       previousEye_(feet + glm::vec3(0, config.eyeHeightStanding, 0)) {}
 
+void Player::teleport(const glm::vec3& feet, float yawDegrees) {
+    body_ = {feet, 0.0f, true};
+    look_ = Look(yawDegrees);
+    crouched_ = false;
+    moving_ = false;
+    running_ = false;
+    landed_ = false;
+    fallHeight_ = 0.0f;
+    peakY_ = feet.y;
+    eyeHeight_ = config_.eyeHeightStanding;
+    previousEye_ = feet + glm::vec3(0, eyeHeight_, 0);
+}
+
 float Player::height() const {
     return crouched_ ? config_.heightCrouched : config_.heightStanding;
 }

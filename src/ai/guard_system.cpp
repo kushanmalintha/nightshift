@@ -1,5 +1,6 @@
 #include "ai/guard_system.h"
 
+#include "core/angles.h"
 #include "core/json_reader.h"
 
 #include <glm/geometric.hpp>
@@ -14,20 +15,37 @@ namespace {
 // Lamps use the first streams of the level seed; guards take these.
 constexpr std::uint64_t guardStream = 1000;
 
-bool sameGrid(const world::NavGrid& grid, float floorY, const world::NavSettings& settings) {
+bool sameGrid(const world::NavGrid& grid, const world::NavSettings& settings) {
     const world::NavSettings& other = grid.settings();
-    return std::abs(grid.floorY() - floorY) < 0.01f && other.radius == settings.radius &&
-           other.height == settings.height && other.stepHeight == settings.stepHeight;
+    return other.radius == settings.radius && other.height == settings.height &&
+           other.stepHeight == settings.stepHeight;
 }
 
 } // namespace
 
 GuardSystem::GuardSystem(const world::Level& level, const GuardSettings& settings,
                          const world::World& world, core::Logger& log)
-    : log_(log) {
+    : log_(log), avoidance_(settings.avoidance) {
     std::vector<world::Aabb> doorways;
     for (std::size_t i = 0; i < world.doorCount(); ++i) {
         doorways.push_back(world.doorway(i));
+    }
+    if (!level.cameras.empty() && !settings.camera) {
+        throw core::ConfigError(
+            std::format("level {}: has cameras, but guards.json has no camera", level.id));
+    }
+    for (const world::CameraSpawn& spawn : level.cameras) {
+        cameras_.emplace_back(spawn, *settings.camera);
+    }
+    // Everywhere the guards are or go: the grid keeps what can be walked to from there.
+    std::vector<glm::vec3> seeds;
+    for (const auto* spawns : {&level.guards, &level.reinforcements}) {
+        for (const world::GuardSpawn& spawn : *spawns) {
+            seeds.push_back(spawn.position);
+            for (const world::Waypoint& point : spawn.route) {
+                seeds.push_back(point.position);
+            }
+        }
     }
 
     const auto add = [&](const world::GuardSpawn& spawn, std::vector<Guard>& to) {
@@ -39,16 +57,16 @@ GuardSystem::GuardSystem(const world::Level& level, const GuardSettings& setting
         const world::NavSettings nav{settings.cellSize, type->second.radius, type->second.height,
                                      type->second.stepHeight};
         std::size_t index = 0;
-        while (index < grids_.size() && !sameGrid(*grids_[index], spawn.position.y, nav)) {
+        while (index < grids_.size() && !sameGrid(*grids_[index], nav)) {
             ++index;
         }
         if (index == grids_.size()) {
             grids_.push_back(std::make_unique<world::NavGrid>(world.staticSolids(), doorways,
-                                                              spawn.position.y, nav));
+                                                              spawn.position.y, nav, seeds));
         }
         for (std::size_t point = 0; point < spawn.route.size(); ++point) {
             const glm::vec3& position = spawn.route[point].position;
-            if (!grids_[index]->standAt(position.x, position.z)) {
+            if (!grids_[index]->standAt(position.x, position.z, position.y)) {
                 log_.warn("Guard {}: there is no room to stand at route point {}", spawn.id, point);
             }
         }
@@ -79,6 +97,18 @@ GuardReport GuardSystem::update(world::World& world, const world::Capsule& playe
                           log_);
         report.damage += guards_[i].strikeDamage();
     }
+    avoid(world, gravity, stepSeconds);
+    for (SecurityCamera& camera : cameras_) {
+        camera.update(world, stimuli.player, stepSeconds);
+        if (const auto point = camera.callOut()) {
+            for (Guard& guard : guards_) {
+                if (!guard.out() && glm::distance(camera.position(), guard.capsule().feet) <=
+                                        camera.type().callRadius) {
+                    guard.call(*point);
+                }
+            }
+        }
+    }
 
     // Delivered once all have acted, so the order of the guards does not matter.
     for (const Guard& caller : guards_) {
@@ -94,6 +124,58 @@ GuardReport GuardSystem::update(world::World& world, const world::Capsule& playe
         }
     }
     return report;
+}
+
+void GuardSystem::avoid(const world::World& world, float gravity, float stepSeconds) {
+    std::vector<glm::vec2> push(guards_.size(), glm::vec2(0.0f));
+    const auto flat = [](const glm::vec3& v) { return glm::vec2(v.x, v.z); };
+    for (std::size_t i = 0; i < guards_.size(); ++i) {
+        for (std::size_t j = i + 1; j < guards_.size(); ++j) {
+            const Guard& a = guards_[i];
+            const Guard& b = guards_[j];
+            if (a.out() || b.out()) {
+                continue;
+            }
+            const world::Capsule one = a.capsule();
+            const world::Capsule other = b.capsule();
+            if (std::abs(other.feet.y - one.feet.y) > one.height) {
+                continue; // on different floors
+            }
+            const glm::vec2 between = flat(other.feet - one.feet);
+            const float distance = glm::length(between);
+            const glm::vec2 towards =
+                distance > 1e-4f ? between / distance : flat(core::heading(a.yawDegrees()));
+
+            // Each walker steps to its own right, so two head on pass each other.
+            const auto sidestep = [&](const Guard& walker, const glm::vec2& to, glm::vec2& out) {
+                if (walker.moving() && distance < avoidance_.aheadMetres &&
+                    glm::dot(flat(core::heading(walker.yawDegrees())), to) > 0.5f) {
+                    out += flat(core::heading(walker.yawDegrees() + 90.0f)) *
+                           (avoidance_.sidestepSpeed * stepSeconds);
+                }
+            };
+            sidestep(a, towards, push[i]);
+            sidestep(b, -towards, push[j]);
+
+            const float overlap = one.radius + other.radius + avoidance_.clearance - distance;
+            if (overlap > 1e-3f) {
+                push[i] -= towards * (overlap * 0.5f);
+                push[j] += towards * (overlap * 0.5f);
+            }
+        }
+    }
+    for (std::size_t i = 0; i < guards_.size(); ++i) {
+        if (push[i] != glm::vec2(0.0f)) {
+            guards_[i].nudge(world, push[i], gravity, stepSeconds);
+        }
+    }
+    for (Guard& guard : guards_) {
+        for (const Guard& other : guards_) {
+            if (&guard != &other && !other.out() && !other.moving()) {
+                guard.skipTakenPoint(other.capsule().feet);
+            }
+        }
+    }
 }
 
 void GuardSystem::forgetBody(std::size_t index) {

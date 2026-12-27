@@ -1,6 +1,6 @@
 # NIGHTSHIFT: UI Specification
 
-The mockups are in `docs/ui/` (`hud.png`, `briefing.png`). Layout numbers below use a 1600 x 900 reference screen. Scale to the real resolution with a single UI scale factor (screen height / 900), keep a 32 px margin at that scale, and support 16:9 to 21:9 by anchoring elements to screen edges.
+The mockups are in `docs/ui/` (`hud.png`, `briefing.png`), with screenshots of the screens as built in M10. Layout numbers below use a 1600 x 900 reference screen. Scale to the real resolution with a single UI scale factor (screen height / 900), keep a 32 px margin at that scale, and support 16:9 to 21:9 by anchoring elements to screen edges.
 
 ## 1. Principles
 
@@ -33,6 +33,8 @@ Typography: a condensed display face for numbers and titles, and a monospace fac
 ### 3.1 Objectives (top left)
 Panel 360 px wide at (32, 28). Title "OBJECTIVES". Primary goals first, larger text; the current goal is bold with an accent square marker. "OPTIONAL" section below. Markers: empty square (not done), filled square (done). Completed items stay for 3 s then dim. A new objective flashes for 2 s.
 
+As built in M10: the panel widens if a row needs more than 360 px. A failed optional goal turns red and gets a cross.
+
 ### 3.2 Status banner (top centre)
 Panel 360 px wide, centred, top 28. Large word with an eye icon, and a line below: "N OF M GUARDS ALERTED".
 
@@ -48,6 +50,8 @@ As built in M8 (D-038): the countdown is a third line, "LOCKDOWN IN 42 S", while
 
 ### 3.3 Minimap and clock (top right)
 Minimap 220 x 220 at the top right, showing the current floor label, walls, the player (accent arrow), guards (triangles with view cones, colour by state: grey calm, amber suspicious or searching, red alert), cameras (red dot with cone), the objective (white square). Below it a panel with the in-game clock (left, small) and elapsed mission time (right, large). Only guards the player has seen or heard are shown. Cones are shown only for guards currently seen.
+
+As built in M10: the map shows the whole footprint of the building, north (+Z) up. Walls, lockers and doors of the current floor are drawn. A guard is shown once seen or heard and fades from the map a few seconds later (`hud.json`, `minimap`). Cameras on the floor are always shown, and go grey when switched off. The goal is marked only when it is on the player's floor.
 
 ### 3.4 Visibility meter (bottom left)
 Panel 420 px wide at (32, bottom 32). Label "VISIBILITY" with the band name on the right (HIDDEN, IN SHADOW, DIM, LIT). Large number (0 to 100, percent). A segmented bar of 20 segments. Scale under the bar: HIDDEN, DIM, LIT at thirds.
@@ -76,7 +80,7 @@ Label "NOISE" with LOW (1 or 2 bars), MEDIUM (3), HIGH (4 or 5). The radius incl
 ### 3.6 Gadget slots (bottom right)
 Four 76 x 76 slots with 10 px gaps, numbered 1 to 4, with an icon and the count at the bottom right. The selected slot has a 2 px accent border and a tinted fill. A one-line hint above the row describes the selected gadget. A slot with zero items is dimmed. Cooldowns show as a fill sweep.
 
-As built in M9: keys 1 to 4 select the stun baton, dart pistol, coins and lockpick. Left click or F uses the selected gadget; the lockpick is used with E at a locked door.
+As built in M10: keys 1 to 4 select the four gadgets taken in the loadout, in the order they are listed there. Left click or F uses the selected gadget; the lockpick is used with E at a locked door.
 
 ### 3.7 Guard awareness indicator (in the world)
 A ring above a guard's head that fills as detection builds, with an icon:
@@ -94,10 +98,12 @@ As built in M7: the ring is 20 px in radius at reference scale (`data/hud.json`)
 ### 3.8 Off-screen guard marker (left and right edge)
 A small panel with an arrow and the distance (for example "GUARD 14 M"), shown for guards that are close (within 20 m), aware of the player, and off screen. The arrow points to their direction.
 
+As built in M10: cameras that are raising the alarm are marked too, as "CAMERA". The distance limit is `edgeMarker.rangeMetres`.
+
 ### 3.9 Interaction prompt (centre, below the crosshair)
 Key cap on the left (white square, black letter) and a label ("Hack terminal"). For held actions, a thin progress bar fills under the label. The prompt appears within 2.5 m of an interactable object in view.
 
-As built in M9: the prompt sits 110 px below the centre at reference scale. A locked door the player cannot act on shows "Locked" with no key cap. "Take down" appears when behind a guard, "Drop body" whenever a body is carried and nothing else is in view.
+As built in M9: the prompt sits 110 px below the centre at reference scale. A locked door the player cannot act on shows "Locked" with no key cap. "Take down" appears when behind a guard, "Drop body" whenever a body is carried and nothing else is in view. M10 adds prompts to take an item (with its name), use a keycard, ride a lift (with the floor), hide in a locker and leave it. While the player hides, the screen is dimmed around a slit to look through.
 
 ### 3.10 Crosshair
 A 8 px dot at the screen centre. It becomes a small ring when over an interactable object.
@@ -106,7 +112,7 @@ A 8 px dot at the screen centre. It becomes a small ring when over an interactab
 A red vignette that scales with recent damage (fades over 1.5 s). Heartbeat audio at health 25 or less (D-044). Both are built.
 
 ### 3.12 Mission failed
-The view freezes and dims. A centred panel 600 x 260 shows "MISSION FAILED" in red, the reason ("YOU WERE TAKEN DOWN" or "TOO MANY GUARDS SAW YOU"), "ENTER: RETRY FROM CHECKPOINT" and "ESC: QUIT".
+The view freezes and dims. A centred panel 600 x 260 shows "MISSION FAILED" in red, the reason ("YOU WERE TAKEN DOWN" or "TOO MANY GUARDS SAW YOU"), "ENTER: RETRY FROM CHECKPOINT" and "ESC: ABANDON MISSION".
 
 ## 4. Mission briefing (`docs/ui/briefing.png`)
 
@@ -116,16 +122,28 @@ Right: building section drawn from the level's `floors`. Each floor is a labelle
 
 Buttons bottom right: BACK (outline) and CONTINUE TO LOADOUT (filled accent). Keyboard and gamepad navigation, with a visible focus outline.
 
-## 5. Screens still to design
+## 5. Other screens
+
+### 5.1 As built in M10
+
+All are keyboard (arrows or W A S D, Enter, Space or E, Esc) and mouse driven, with a light outline around the button that has the focus. Screens outside a mission have a plain dark grid behind them.
+
+| Screen | Contents | Picture |
+|---|---|---|
+| Main menu | Title, then CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), QUIT | `ui/menu.png` |
+| Briefing | Section 4. Esc or BACK returns to the menu | `ui/briefing_built.png` |
+| Loadout | A card for each of the five gadgets with what it does; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
+| Pause | RESUME, RESTART FROM CHECKPOINT, ABANDON MISSION, QUIT GAME over the frozen view | `ui/pause.png` |
+| Mission failed | Section 3.12 | `ui/failed.png` |
+| Debrief | Pay: payout, each optional goal, loot, total and funds now. Time against the target time, three medals, CONTINUE | `ui/debrief.png` |
+
+The text is in integer font pixels, so at some window sizes it is wider than the layout allows. Titles, buttons and card text then shrink to fit.
+
+### 5.2 Still to design
 
 | Screen | Notes |
 |---|---|
-| Main menu | Title, Continue, New Game, Loadout, Settings, Quit. Station backdrop |
-| Loadout | Pick 4 gadget slots from owned items, show carry counts, show entry point requirements |
-| Pause menu | Resume, Restart from checkpoint, Settings, Abandon mission |
-| Debrief | Payout, bonuses, medals, time, unlocks, "Continue" |
-| Mission failed | Reason (health, three guards), Retry from checkpoint, Abandon. A plain version is built (section 3.12) |
-| Settings | Controls, audio, graphics, accessibility |
+| Settings | Controls, audio, graphics, accessibility. Then add it to the main and pause menus |
 | Upgrade shop | Gadgets and upgrades with costs |
 
 Design these in the same style before building them.

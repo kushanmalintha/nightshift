@@ -30,9 +30,9 @@ glm::vec4 readColour(core::JsonObject& object, const char* key, const std::strin
 HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 3) {
+    if (const int version = root.integer("version", 0, 1000000); version != 4) {
         throw core::ConfigError(
-            std::format("{}: version: expected 3, found {}", fileName, version));
+            std::format("{}: version: expected 4, found {}", fileName, version));
     }
 
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
@@ -74,6 +74,23 @@ HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName
     config.damageEdgeShare = read(damage, "edgeShare", 0.01, 0.5);
     damage.finish();
     config.timings.messageSeconds = read(root, "messageSeconds", 0.1, 30.0);
+
+    auto minimap = root.object("minimap");
+    config.map.rememberSeconds = read(minimap, "rememberSeconds", 0.0, 60.0);
+    config.map.hearMetres = read(minimap, "hearMetres", 0.0, 100.0);
+    config.map.seeMetres = read(minimap, "seeMetres", 0.0, 200.0);
+    config.map.seeHalfDegrees = read(minimap, "seeHalfDegrees", 1.0, 180.0);
+    config.map.coneMetres = read(minimap, "coneMetres", 0.5, 30.0);
+    minimap.finish();
+
+    auto edge = root.object("edgeMarker");
+    config.edgeRangeMetres = read(edge, "rangeMetres", 1.0, 100.0);
+    edge.finish();
+
+    auto objectives = root.object("objectives");
+    config.objectiveDimSeconds = read(objectives, "dimAfterSeconds", 0.0, 60.0);
+    config.objectiveFlashSeconds = read(objectives, "flashSeconds", 0.0, 60.0);
+    objectives.finish();
 
     auto colours = root.object("colours");
     config.accent = readColour(colours, "accent", fileName);
@@ -151,6 +168,12 @@ std::string_view actionName(game::Action action) {
     case game::Action::CarryBody: return "PICK UP BODY";
     case game::Action::HideBody: return "HIDE BODY";
     case game::Action::DropBody: return "DROP BODY";
+    case game::Action::TakeItem: return "TAKE";
+    case game::Action::UseKeycard: return "USE KEYCARD";
+    case game::Action::RideLift: return "LIFT TO";
+    case game::Action::LiftStopped: return "LIFT STOPPED";
+    case game::Action::HideSelf: return "HIDE";
+    case game::Action::LeaveLocker: return "LEAVE LOCKER";
     case game::Action::None: break;
     }
     return "";
@@ -162,6 +185,7 @@ std::string_view gadgetHint(game::Gadget gadget) {
     case game::Gadget::DartPistol: return "DART PISTOL: PUTS A GUARD TO SLEEP";
     case game::Gadget::Coin: return "COIN: THROW TO DISTRACT";
     case game::Gadget::Lockpick: return "LOCKPICK: HOLD E AT A LOCKED DOOR";
+    case game::Gadget::Grapple: return "GRAPPLING HOOK: IT GOT YOU IN";
     case game::Gadget::Count: break;
     }
     return "";

@@ -84,12 +84,15 @@ TEST_CASE("an oriented box is turned, placed and one colour") {
     }
 }
 
-TEST_CASE("the palette has one texel per colour and only the lens glows") {
+TEST_CASE("the palette has one texel per colour and only lights and pickups glow") {
     const Image palette = makeFigurePalette();
     REQUIRE(palette.width == static_cast<int>(FigureColor::Count));
     REQUIRE(palette.rgba.size() == static_cast<std::size_t>(palette.width) * 4);
     for (int i = 0; i < palette.width; ++i) {
-        const bool lens = i == static_cast<int>(FigureColor::Lens);
-        CHECK((palette.rgba[static_cast<std::size_t>(i) * 4 + 3] == 0) == lens);
+        const auto color = static_cast<FigureColor>(i);
+        const bool glows = color == FigureColor::Lens || color == FigureColor::Core ||
+                           color == FigureColor::Card || color == FigureColor::Cash ||
+                           color == FigureColor::Red || color == FigureColor::Green;
+        CHECK((palette.rgba[static_cast<std::size_t>(i) * 4 + 3] == 0) == glows);
     }
 }

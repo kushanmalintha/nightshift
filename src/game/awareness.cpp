@@ -1,5 +1,7 @@
 #include "game/awareness.h"
 
+#include "core/angles.h"
+
 #include <glm/geometric.hpp>
 #include <glm/vec4.hpp>
 
@@ -42,6 +44,64 @@ std::vector<AwarenessMarker> awarenessMarkers(const world::World& world,
         }
         const float fill = detected || searching ? 1.0f : guard.awareness();
         markers.push_back({position, fill, detected, attending, searching});
+    }
+    return markers;
+}
+
+std::vector<EdgeMarker> edgeMarkers(std::span<const ai::Guard> guards, const glm::vec3& eye,
+                                    float yawDegrees, const glm::mat4& viewProjection,
+                                    float rangeMetres) {
+    std::vector<EdgeMarker> markers;
+    for (const ai::Guard& guard : guards) {
+        const ai::AlertState state = guard.state();
+        const bool hunting =
+            state == ai::AlertState::Alert || state == ai::AlertState::Searching;
+        if (guard.out() ||
+            (!hunting && guard.awareness() < guard.type().vision.noticeAt)) {
+            continue;
+        }
+        const glm::vec3 middle =
+            guard.capsule().feet + glm::vec3(0.0f, guard.type().height * 0.5f, 0.0f);
+        const float metres = glm::length(middle - eye);
+        if (metres > rangeMetres) {
+            continue;
+        }
+        const glm::vec4 clip = viewProjection * glm::vec4(middle, 1.0f);
+        if (clip.w > 0.0f && std::abs(clip.x) <= clip.w && std::abs(clip.y) <= clip.w) {
+            continue; // on screen
+        }
+        const glm::vec3 to = middle - eye;
+        const bool right =
+            core::yawDifference(yawDegrees, core::yawOf(to.x, to.z)) >= 0.0f;
+        markers.push_back({right, metres, state == ai::AlertState::Alert});
+    }
+    return markers;
+}
+
+std::vector<AwarenessMarker> cameraMarkers(const world::World& world,
+                                           std::span<const ai::SecurityCamera> cameras,
+                                           const glm::vec3& eye,
+                                           const glm::mat4& viewProjection) {
+    constexpr float above = 0.45f;
+    std::vector<AwarenessMarker> markers;
+    for (const ai::SecurityCamera& camera : cameras) {
+        const bool detected = camera.alarmed();
+        if (camera.disabled() || (!detected && camera.awareness() <= 0.0f)) {
+            continue;
+        }
+        const glm::vec3 at = camera.position() + glm::vec3(0.0f, above, 0.0f);
+        const glm::vec4 clip = viewProjection * glm::vec4(at, 1.0f);
+        if (clip.w <= 0.0f) {
+            continue;
+        }
+        const glm::vec2 position{clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f};
+        // Under the lens, so that a ceiling does not count as in the way.
+        if (position.x < 0.0f || position.x > 1.0f || position.y < 0.0f || position.y > 1.0f ||
+            (!detected && world::blockedBetween(world.solids(), eye, camera.position()))) {
+            continue;
+        }
+        markers.push_back({position, detected ? 1.0f : camera.awareness(), detected, !detected,
+                           false});
     }
     return markers;
 }

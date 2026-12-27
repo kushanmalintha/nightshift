@@ -59,7 +59,7 @@ void DebugOverlay::draw(const FrameStats& stats) {
                                "F5 free camera\n"
                                "F6 shadow maps, F8 navigation grid\n"
                                "Ctrl+R reload shaders\n"
-                               "F9 screenshot, Esc free mouse, then quit");
+                               "F9 screenshot, Esc pause");
         if (!stats.visibility.empty()) {
             ImGui::Separator();
             for (const std::string& line : stats.visibility) {

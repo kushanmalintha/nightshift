@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -94,9 +95,29 @@ struct GuardType {
     FlashlightSettings flashlight;
 };
 
+// The security camera of data/guards.json.
+struct CameraType {
+    VisionSettings vision;
+    float sweepDegrees = 0.0f; // from one end of the sweep to the other
+    float sweepSeconds = 1.0f; // one way
+    float turnDegreesPerSecond = 0.0f;
+    float holdSeconds = 0.0f;  // the alarm it raises lasts this long after losing sight
+    float callRadius = 0.0f;   // guards this near are called
+    float callRepeatSeconds = 1.0f;
+};
+
+// How guards keep out of each other's way.
+struct AvoidanceSettings {
+    float aheadMetres = 0.0f;   // another guard this near in front is stepped round
+    float sidestepSpeed = 0.0f; // to the right, while doing so
+    float clearance = 0.0f;     // kept between two bodies
+};
+
 struct GuardSettings {
     float cellSize = 0.5f; // of the navigation grid
+    AvoidanceSettings avoidance;
     std::map<std::string, GuardType> types;
+    std::optional<CameraType> camera;
     AlarmSettings alarm;
 };
 

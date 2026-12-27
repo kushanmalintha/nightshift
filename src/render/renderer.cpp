@@ -61,10 +61,11 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
     : settings_(settings),
       lighting_(lighting),
       litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag"),
+      depthShader_(shaderDirectory / "lit.vert", shaderDirectory / "depth.frag"),
       shadowMaps_(shaderDirectory, settings.shadows),
       debugLines_(shaderDirectory) {
     std::string error;
-    if (!litShader_.reload(error)) {
+    if (!litShader_.reload(error) || !depthShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
     }
     for (std::size_t i = 0; i < textures_.size(); ++i) {
@@ -156,6 +157,11 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
                           paletteUv(box.on ? FigureColor::Lens : FigureColor::Gear));
     }
     upload(glowBatch_, glows);
+    MeshData props;
+    for (const FigurePart& part : scene.props) {
+        appendOrientedBox(props, part.transform, part.size, paletteUv(part.color));
+    }
+    upload(propBatch_, props);
 
     std::vector<world::Box> casters(scene.movingBoxes.begin(), scene.movingBoxes.end());
     updateFigures(scene.figures, casters);
@@ -166,8 +172,20 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
         shadowMaps_.moveLight(lampCount_ + i, scene.flashlights[i]);
     }
 
+    // The lamps that matter to this view, then every flashlight.
+    const glm::mat4 viewProjection = camera.projection * camera.view;
+    drawn_ = visibleLights(std::span(lights_).first(lampCount_), scene.lightLevels,
+                           viewProjection, camera.position, maxDrawnLamps);
+    for (std::size_t i = 0; i < torchCount_; ++i) {
+        drawn_.push_back(lampCount_ + i);
+    }
+    std::vector<bool> wanted(lights_.size(), false);
+    for (const std::size_t light : drawn_) {
+        wanted[light] = true;
+    }
+
     FrameCounts counts;
-    const std::vector<std::size_t> stale = shadowCache_.update(casters);
+    const std::vector<std::size_t> stale = shadowCache_.update(casters, &wanted);
     if (!stale.empty()) {
         shadowMaps_.render(stale, [this](std::size_t light) {
             drawGeometry(light >= lampCount_ ? light - lampCount_ : noFigure);
@@ -182,7 +200,6 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     const GLuint program = litShader_.id();
-    const glm::mat4 viewProjection = camera.projection * camera.view;
     const auto location = [program](const char* name) {
         return glGetUniformLocation(program, name);
     };
@@ -199,34 +216,47 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     glProgramUniform1f(program, location("uPcfRadiusTexels"), settings_.shadows.pcfRadiusTexels);
     uploadLights(scene.lightLevels);
 
+    // Depth first, so that the lights are worked out once per pixel and not again for every
+    // surface that ends up hidden behind another.
+    glProgramUniformMatrix4fv(depthShader_.id(),
+                              glGetUniformLocation(depthShader_.id(), "uViewProjection"), 1,
+                              GL_FALSE, glm::value_ptr(viewProjection));
+    glUseProgram(depthShader_.id());
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    drawScene();
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
     glUseProgram(program);
     shadowMaps_.bind(1, 2);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    counts.drawCalls = drawScene();
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
+    return counts;
+}
+
+int Renderer::drawScene() const {
+    int drawCalls = 0;
+    const auto drawBatch = [&drawCalls](const Batch& batch) {
+        if (batch.indexCount != 0) {
+            glBindVertexArray(batch.vertexArray.get());
+            glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
+            ++drawCalls;
+        }
+    };
     for (std::size_t i = 0; i < textures_.size(); ++i) {
         glBindTextureUnit(0, textures_[i].get());
-        for (const Batch* batch : {&staticBatches_[i], &movingBatches_[i]}) {
-            if (batch->indexCount == 0) {
-                continue;
-            }
-            glBindVertexArray(batch->vertexArray.get());
-            glDrawElements(GL_TRIANGLES, batch->indexCount, GL_UNSIGNED_INT, nullptr);
-            ++counts.drawCalls;
-        }
+        drawBatch(staticBatches_[i]);
+        drawBatch(movingBatches_[i]);
     }
     glBindTextureUnit(0, palette_.get());
     for (const Batch& batch : figureBatches_) {
-        if (batch.indexCount == 0) {
-            continue;
-        }
-        glBindVertexArray(batch.vertexArray.get());
-        glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
-        ++counts.drawCalls;
+        drawBatch(batch);
     }
-    if (glowBatch_.indexCount != 0) {
-        glBindVertexArray(glowBatch_.vertexArray.get());
-        glDrawElements(GL_TRIANGLES, glowBatch_.indexCount, GL_UNSIGNED_INT, nullptr);
-        ++counts.drawCalls;
-    }
-    return counts;
+    drawBatch(glowBatch_);
+    drawBatch(propBatch_);
+    return drawCalls;
 }
 
 void Renderer::drawLines(const CameraView& camera, std::span<const LineVertex> lines,
@@ -257,18 +287,21 @@ void Renderer::drawShadowDebug(std::size_t light, int width, int height) const {
 }
 
 int Renderer::shadowedLightCount() const {
-    return static_cast<int>(std::count_if(lights_.begin(), lights_.begin() + lightCount(),
-                                          [](const world::Light& l) { return l.castsShadow; }));
+    return static_cast<int>(std::count_if(drawn_.begin(), drawn_.end(), [this](std::size_t i) {
+        return lights_[i].castsShadow;
+    }));
 }
 
 void Renderer::uploadLights(std::span<const float> lightLevels) const {
     const GLuint program = litShader_.id();
-    glProgramUniform1i(program, glGetUniformLocation(program, "uLightCount"), lightCount());
+    glProgramUniform1i(program, glGetUniformLocation(program, "uLightCount"), drawnLightCount());
 
-    for (std::size_t i = 0; i < lampCount_ + torchCount_; ++i) {
+    for (std::size_t slotIndex = 0; slotIndex < drawn_.size(); ++slotIndex) {
+        const std::size_t i = drawn_[slotIndex];
         const world::Light& light = lights_[i];
-        const auto location = [program, i](const char* field) {
-            return glGetUniformLocation(program, std::format("uLights[{}].{}", i, field).c_str());
+        const auto location = [program, slotIndex](const char* field) {
+            return glGetUniformLocation(program,
+                                        std::format("uLights[{}].{}", slotIndex, field).c_str());
         };
 
         const world::ConeCosines cone = world::coneCosines(light, lighting_);
@@ -291,8 +324,8 @@ void Renderer::uploadLights(std::span<const float> lightLevels) const {
 }
 
 bool Renderer::reloadShaders(std::string& error) {
-    if (!litShader_.reload(error) || !shadowMaps_.reloadShaders(error) ||
-        !debugLines_.reloadShaders(error)) {
+    if (!litShader_.reload(error) || !depthShader_.reload(error) ||
+        !shadowMaps_.reloadShaders(error) || !debugLines_.reloadShaders(error)) {
         return false;
     }
     shadowCache_.reset(lights_); // the depth shader may have changed

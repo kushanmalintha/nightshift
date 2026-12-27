@@ -27,6 +27,13 @@ std::array<glm::mat4, 6> cubeShadowMatrices(const world::Light& light);
 // Whether a box comes within the light's range.
 bool lightReaches(const world::Light& light, const world::Box& box);
 
+// The lamps that can light something in view, nearest first and at most `most` of them.
+// A lamp whose level is 0 is off. levels may be shorter than lights: the rest are on.
+std::vector<std::size_t> visibleLights(std::span<const world::Light> lights,
+                                       std::span<const float> levels,
+                                       const glm::mat4& viewProjection, const glm::vec3& eye,
+                                       std::size_t most);
+
 // Keeps track of which shadow maps are out of date. Level geometry never moves, so a map
 // only needs drawing again when a moving box (a door, a part of a guard) changes within the
 // light's range, or when the light itself moves (a flashlight).
@@ -39,8 +46,10 @@ public:
     void setLight(std::size_t index, const world::Light& light);
 
     // Takes the moving boxes as drawn this frame and returns the lights whose maps must be
-    // drawn. Each is returned once per change.
-    std::vector<std::size_t> update(std::span<const world::Box> movingBoxes);
+    // drawn. Each is returned once per change. With `wanted`, only the lights it marks are
+    // returned; the others stay out of date until they are wanted.
+    std::vector<std::size_t> update(std::span<const world::Box> movingBoxes,
+                                    const std::vector<bool>* wanted = nullptr);
 
 private:
     std::vector<world::Light> lights_;

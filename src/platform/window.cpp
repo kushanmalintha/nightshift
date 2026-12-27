@@ -98,6 +98,21 @@ Size Window::framebufferSize() const {
     return size;
 }
 
+CursorPosition Window::cursorPosition() const {
+    double x = 0.0;
+    double y = 0.0;
+    glfwGetCursorPos(window_.get(), &x, &y);
+    // The cursor is in screen units, which need not be pixels.
+    Size window;
+    glfwGetWindowSize(window_.get(), &window.width, &window.height);
+    const Size pixels = framebufferSize();
+    if (window.width <= 0 || window.height <= 0) {
+        return {};
+    }
+    return {static_cast<float>(x * pixels.width / window.width),
+            static_cast<float>(y * pixels.height / window.height)};
+}
+
 double Window::time() const {
     return glfwGetTime();
 }
@@ -114,7 +129,8 @@ void Window::onKey(GLFWwindow* window, int key, int /*scancode*/, int action, in
         GLFW_KEY_LEFT_SHIFT,   GLFW_KEY_E,             GLFW_KEY_F5,            GLFW_KEY_F6,
         GLFW_KEY_F3,           GLFW_KEY_F8,            GLFW_KEY_F4,    GLFW_KEY_ENTER,
         GLFW_KEY_F,            GLFW_KEY_1,             GLFW_KEY_2,     GLFW_KEY_3,
-        GLFW_KEY_4};
+        GLFW_KEY_4,            GLFW_KEY_UP,            GLFW_KEY_DOWN,  GLFW_KEY_LEFT,
+        GLFW_KEY_RIGHT};
 
     auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
     for (std::size_t i = 0; i < keyCount; ++i) {

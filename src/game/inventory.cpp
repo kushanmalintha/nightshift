@@ -3,6 +3,25 @@
 #include <algorithm>
 
 namespace ns::game {
+namespace {
+
+constexpr std::array<const char*, gadgetCount> ids{"stunBaton", "dartPistol", "coin", "lockpick",
+                                                   "grapple"};
+
+} // namespace
+
+const char* gadgetId(Gadget gadget) {
+    return gadget < Gadget::Count ? ids[static_cast<std::size_t>(gadget)] : "";
+}
+
+std::optional<Gadget> gadgetFromId(std::string_view id) {
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        if (id == ids[i]) {
+            return static_cast<Gadget>(i);
+        }
+    }
+    return std::nullopt;
+}
 
 Inventory::Inventory(const CarryLimits& limits) {
     limits_[static_cast<std::size_t>(Gadget::DartPistol)] = limits.darts;

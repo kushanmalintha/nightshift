@@ -61,6 +61,9 @@ public:
     // Applied at once, every frame.
     void turn(const CameraSettings& settings, float dx, float dy) { look_.turn(settings, dx, dy); }
 
+    // Stands the player somewhere else, facing this way, as a lift does.
+    void teleport(const glm::vec3& feet, float yawDegrees);
+
     // One fixed tick: stance, jumping and movement against the solids.
     void update(const PlayerInput& input, std::span<const world::Aabb> solids, float stepSeconds);
 

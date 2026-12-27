@@ -13,6 +13,7 @@ enum class Key {
     Escape, F1, F2, F9, R, LeftControl, RightControl,
     W, A, S, D, C, Space, LeftShift, E, F5, F6, F3, F8, F4, Enter,
     F, Num1, Num2, Num3, Num4,
+    Up, Down, Left, Right,
     Count
 };
 
@@ -32,6 +33,11 @@ struct MouseDelta {
 struct Size {
     int width = 0;
     int height = 0;
+};
+
+struct CursorPosition {
+    float x = 0.0f;
+    float y = 0.0f;
 };
 
 // A GLFW window with a current OpenGL 4.5 core context. Only one may exist at a time.
@@ -66,6 +72,9 @@ public:
 
     // True if the left button went down during the last pollEvents or waitEvents.
     bool wasClicked() const { return clicked_; }
+
+    // Where the free cursor is, in framebuffer pixels from the top left.
+    CursorPosition cursorPosition() const;
 
     Size framebufferSize() const;
     double time() const;

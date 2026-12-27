@@ -25,6 +25,11 @@ float flatDistance(const glm::vec3& a, const glm::vec3& b) {
     return std::hypot(b.x - a.x, b.z - a.z);
 }
 
+// Height counts double, so that a place on another floor is not taken to be near.
+float walkingDistance(const glm::vec3& a, const glm::vec3& b) {
+    return flatDistance(a, b) + 2.0f * std::abs(b.y - a.y);
+}
+
 } // namespace
 
 const char* activityName(GuardActivity activity) {
@@ -229,8 +234,8 @@ void Guard::nextPoint() {
 std::size_t Guard::nearestRoutePoint() const {
     std::size_t nearest = 0;
     for (std::size_t i = 1; i < spawn_.route.size(); ++i) {
-        if (flatDistance(body_.feet, spawn_.route[i].position) <
-            flatDistance(body_.feet, spawn_.route[nearest].position)) {
+        if (walkingDistance(body_.feet, spawn_.route[i].position) <
+            walkingDistance(body_.feet, spawn_.route[nearest].position)) {
             nearest = i;
         }
     }
@@ -410,7 +415,7 @@ Guard::Travel Guard::travelTo(world::World& world, const world::NavGrid& grid,
                               const glm::vec3& goal, float speed, float stepSeconds,
                               glm::vec2& move) {
     repathLeft_ = std::max(0.0f, repathLeft_ - stepSeconds);
-    const bool moved = flatDistance(goal, plannedFor_) > goalMoved;
+    const bool moved = walkingDistance(goal, plannedFor_) > goalMoved;
     if (noPath_ && !moved && repathLeft_ > 0.0f) {
         return Travel::NoWay; // looked a moment ago: not again every tick
     }
@@ -437,7 +442,7 @@ Guard::Travel Guard::travelTo(world::World& world, const world::NavGrid& grid,
 bool Guard::investigate(world::World& world, const world::NavGrid& grid, float stepSeconds,
                         glm::vec2& move) {
     if (goThere_ && !noticed_) {
-        if (!leftRoute_ || flatDistance(*point_, plannedFor_) > goalMoved) {
+        if (!leftRoute_ || walkingDistance(*point_, plannedFor_) > goalMoved) {
             dropPath(); // the patrol path leads somewhere else
             leftRoute_ = true;
         }
@@ -481,7 +486,7 @@ void Guard::lookAround(const world::World& world, const world::NavGrid& grid,
         const float metres =
             nearest + random_.nextFloat() * (type_.search.radius - nearest);
         glm::vec3 spot = centre + core::heading(yaw) * metres;
-        const auto floor = grid.standAt(spot.x, spot.z);
+        const auto floor = grid.standAt(spot.x, spot.z, centre.y);
         if (!floor) {
             continue;
         }
@@ -703,6 +708,7 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
     strikeDamage_ = 0.0f;
     speed_ = 0.0f;
     stepped_ = false;
+    moved_ = false;
     strikeShown_ = std::max(0.0f, strikeShown_ - stepSeconds);
     if (condition_ != GuardCondition::Awake) {
         seesPlayer_ = false;
@@ -741,6 +747,7 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
     }
 
     const float travelled = flatDistance(before, body_.feet);
+    moved_ = travelled > 1e-4f;
     // Arrival is checked even without a step: a path can lead to where the guard stands.
     if (following && next_ < path_.size() &&
         flatDistance(body_.feet, path_[next_]) <= arrived) {
@@ -781,6 +788,26 @@ void Guard::update(world::World& world, const world::NavGrid& grid,
     const float target = travelled > 1e-4f ? 1.0f : 0.0f;
     const float change = stepSeconds / type_.animation.blendSeconds;
     walkAmount_ += std::clamp(target - walkAmount_, -change, change);
+}
+
+void Guard::nudge(const world::World& world, const glm::vec2& move, float gravity,
+                  float stepSeconds) {
+    if (condition_ == GuardCondition::Awake && body_.onGround) {
+        world::moveBody(body_, {type_.radius, type_.height, type_.stepHeight}, move, gravity,
+                        stepSeconds, world.solids());
+    }
+}
+
+void Guard::skipTakenPoint(const glm::vec3& taken) {
+    const bool patrol =
+        brain_.state() == AlertState::Calm || brain_.state() == AlertState::Returning;
+    if (!patrol || activity_ != GuardActivity::Walking || next_ + 1 != path_.size()) {
+        return;
+    }
+    if (walkingDistance(path_.back(), taken) < type_.radius * 1.5f &&
+        walkingDistance(body_.feet, path_.back()) < type_.radius * 3.0f) {
+        arrive();
+    }
 }
 
 } // namespace ns::ai

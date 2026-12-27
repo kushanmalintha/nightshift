@@ -109,24 +109,54 @@ GuardType readType(core::JsonObject& item) {
     return type;
 }
 
+CameraType readCameraType(core::JsonObject& item) {
+    CameraType type;
+    auto vision = item.object("vision");
+    VisionSettings& sight = type.vision;
+    sight.range = readFloat(vision, "range", 0.1, 1000.0);
+    sight.fovDegrees = readFloat(vision, "fovDegrees", 10.0, 360.0);
+    sight.detectSecondsAtFullLight5m =
+        readFloat(vision, "detectSecondsAtFullLight5m", 0.05, 60.0);
+    sight.unseenBelow = readFloat(vision, "unseenBelow", 0.0, 99.0);
+    sight.movingFactor = readFloat(vision, "movingFactor", 0.0, 10.0);
+    sight.forgetSeconds = readFloat(vision, "forgetSeconds", 0.05, 600.0);
+    sight.noticeAt = readFloat(vision, "noticeAt", 0.0, 1.0);
+    vision.finish();
+    type.sweepDegrees = readFloat(item, "sweepDegrees", 0.0, 360.0);
+    type.sweepSeconds = readFloat(item, "sweepSeconds", 0.1, 600.0);
+    type.turnDegreesPerSecond = readFloat(item, "turnDegreesPerSecond", 1.0, 3600.0);
+    type.holdSeconds = readFloat(item, "holdSeconds", 0.1, 600.0);
+    type.callRadius = readFloat(item, "callRadius", 0.0, 1000.0);
+    type.callRepeatSeconds = readFloat(item, "callRepeatSeconds", 0.05, 60.0);
+    item.finish();
+    return type;
+}
+
 } // namespace
 
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 4) {
+    if (const int version = root.integer("version", 0, 1000000); version != 5) {
         throw core::ConfigError(
-            std::format("{}: version: expected 4, found {}", fileName, version));
+            std::format("{}: version: expected 5, found {}", fileName, version));
     }
 
     GuardSettings settings;
     auto navigation = root.object("navigation");
     settings.cellSize = readFloat(navigation, "cellSize", 0.1, 2.0);
+    settings.avoidance.aheadMetres = readFloat(navigation, "avoidAheadMetres", 0.0, 10.0);
+    settings.avoidance.sidestepSpeed = readFloat(navigation, "sidestepSpeed", 0.0, 10.0);
+    settings.avoidance.clearance = readFloat(navigation, "clearance", 0.0, 1.0);
     navigation.finish();
 
     auto types = root.object("types");
     for (const std::string& name : types.keys()) {
         auto item = types.object(name);
+        if (name == "camera") {
+            settings.camera = readCameraType(item);
+            continue;
+        }
         const GuardType type = readType(item);
         // A flashlight held outside the body could end up inside a wall.
         if (std::hypot(type.flashlight.forward, type.flashlight.right) > type.radius) {

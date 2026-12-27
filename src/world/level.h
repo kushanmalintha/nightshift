@@ -16,7 +16,7 @@ enum class Material { Concrete, Carpet, Metal, Glass, Count };
 inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::Count);
 
 // How many of a level's lights are used, by the renderer and the visibility value alike.
-inline constexpr std::size_t maxLights = 16;
+inline constexpr std::size_t maxLights = 64;
 
 // How many guard flashlights are used on top of those.
 inline constexpr std::size_t maxFlashlights = 8;
@@ -36,6 +36,7 @@ struct Door {
     glm::vec3 size{};
     bool locked = false;
     int lockTier = 1; // 1 to 3, how long the lock takes to pick
+    std::string keycard; // the card that opens it, if any
 };
 
 // A tall cupboard. It is solid (one of the level's boxes) and may hide a body.
@@ -46,12 +47,80 @@ struct Locker {
     bool canHideBody = true;
 };
 
-// A screen that can be hacked to open a door.
+enum class TerminalAction { OpenDoor, DisableCamera };
+
+// A screen that can be hacked to open a door or turn off a camera.
 struct Terminal {
     std::string id;
     glm::vec3 position{}; // its middle
-    std::size_t door = 0; // index into Level::doors
+    std::size_t door = 0; // index into Level::doors, for OpenDoor
     float hackSeconds = 1.0f;
+    TerminalAction action = TerminalAction::OpenDoor;
+    std::size_t camera = 0; // index into Level::cameras, for DisableCamera
+};
+
+// One storey, for the briefing and the minimap.
+struct Floor {
+    std::string id;
+    std::string label;
+    float y = 0.0f; // the height of its floor
+};
+
+enum class ItemType {
+    Target,  // what the mission is about
+    Loot,    // worth money, but the player was not asked to take it
+    Keycard, // opens the doors that name it
+};
+
+// Something lying about that can be picked up.
+struct Item {
+    std::string id;
+    ItemType type = ItemType::Loot;
+    std::string name;
+    glm::vec3 position{}; // its middle
+    int value = 0;        // money, for loot
+    std::string keycard;  // the card this is, for a keycard
+};
+
+// A box of space objectives refer to.
+struct Zone {
+    std::string id;
+    glm::vec3 min{};
+    glm::vec3 max{};
+};
+
+enum class ObjectiveType {
+    ReachArea,     // be in one of the zones
+    Collect,       // take the item
+    Escape,        // be in one of the zones once everything else is done
+    NeverDetected, // optional: no guard or camera ever detects the player
+    NoHarm,        // optional: no guard is knocked out
+    CollectOnly,   // optional: no loot is taken
+};
+
+struct Objective {
+    std::string id;
+    ObjectiveType type = ObjectiveType::Collect;
+    std::string text;
+    std::vector<std::size_t> zones; // into Level::zones
+    std::size_t item = 0;           // into Level::items, for Collect
+    int bonus = 0;                  // paid for an optional one
+};
+
+// A lift button: using it takes the player to another floor.
+struct Lift {
+    std::string id;
+    glm::vec3 panel{};  // the middle of the button plate
+    glm::vec3 to{};     // where the player arrives, on the floor
+    float facingDegrees = 0.0f;
+    std::string label;  // the floor it goes to
+};
+
+// A security camera on a wall or ceiling.
+struct CameraSpawn {
+    std::string id;
+    glm::vec3 position{}; // of the lens
+    float facingDegrees = 0.0f; // the middle of its sweep
 };
 
 // A wall switch for one or more lamps.
@@ -74,6 +143,7 @@ struct Light {
     float coneDegrees = 360.0f; // spot lights only, full angle
     bool castsShadow = true;
     float flicker = 0.0f; // 0 steady, 1 can go dark
+    bool fixture = true;  // false for light from outside: no lamp is drawn
 };
 
 struct EntryPoint {
@@ -81,6 +151,10 @@ struct EntryPoint {
     std::string name;
     glm::vec3 position{}; // on the floor
     float facingDegrees = 0.0f;
+    std::string risk = "medium";        // low, medium or high
+    std::string note;                   // a line for the briefing
+    std::vector<std::string> requires_; // gadgets the loadout must hold
+    std::vector<std::string> grants;    // keycards the player arrives with
 };
 
 // One stop on a guard's patrol.
@@ -114,6 +188,7 @@ struct Checkpoint {
 struct Level {
     std::string id;
     std::string name;
+    std::string description;
     std::uint64_t seed = 1;
     float ambientLight = 0.0f;
     std::vector<Box> boxes;
@@ -126,7 +201,19 @@ struct Level {
     std::vector<GuardSpawn> reinforcements; // arrive during a lockdown
     std::vector<Checkpoint> checkpoints;
     std::vector<EntryPoint> entryPoints; // at least one
+    std::vector<Floor> floors;           // lowest first
+    std::vector<Item> items;
+    std::vector<Zone> zones;
+    std::vector<Objective> objectives;   // the primary ones
+    std::vector<Objective> optionals;
+    std::vector<Lift> lifts;
+    std::vector<CameraSpawn> cameras;
+    int startMinutes = 0;      // the clock when the mission starts, minutes after midnight
+    float targetSeconds = 0.0f; // finishing faster earns a medal
 };
+
+// Which storey a height is on, as an index into level.floors; none if there are no floors.
+std::optional<std::size_t> floorAt(const std::vector<Floor>& floors, float y);
 
 // Throws core::ConfigError for data that cannot be used. Appends warnings for anything
 // ignored or clamped. fileName is only used in messages.

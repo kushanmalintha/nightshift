@@ -12,7 +12,20 @@
 // The blocky guard, built from boxes and animated by code. Needs no GPU.
 namespace ns::render {
 
-enum class FigureColor { Uniform, Trousers, Skin, Gear, Lens, Count };
+enum class FigureColor {
+    Uniform,
+    Trousers,
+    Skin,
+    Gear,
+    Lens,
+    Metal, // the housings of cameras and lift panels
+    Core,  // what a mission is after, glowing like the rest below
+    Card,
+    Cash,
+    Red,
+    Green,
+    Count
+};
 
 // One guard as it is this frame.
 struct Figure {

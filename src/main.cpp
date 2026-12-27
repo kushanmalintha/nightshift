@@ -16,12 +16,40 @@
 
 namespace {
 
+int positive(std::string_view value, std::string_view name) {
+    int number = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
+    if (error != std::errc() || end != value.data() + value.size() || number <= 0) {
+        throw std::runtime_error(std::format("{} needs a positive whole number", name));
+    }
+    return number;
+}
+
+// "x,y,z,yaw,pitch"
+ns::Viewpoint parseViewpoint(std::string_view text) {
+    float values[5] = {};
+    const char* at = text.data();
+    const char* end = text.data() + text.size();
+    for (int i = 0; i < 5; ++i) {
+        const auto [next, error] = std::from_chars(at, end, values[i]);
+        if (error != std::errc() || (i < 4 ? (next == end || *next != ',') : next != end)) {
+            throw std::runtime_error("--view needs x,y,z,yaw,pitch");
+        }
+        at = next + 1;
+    }
+    return {{values[0], values[1], values[2]}, values[3], values[4]};
+}
+
 // --frames <n>          exit after n frames
 // --screenshot <file>   save the last of those frames as a PNG
 // --level <file>        load this level instead of the one in data/app.json
 // --no-capture          leave the mouse free at startup
 // --no-vsync            draw as fast as possible, to measure performance
 // --no-audio            play no sound
+// --screen <name>       open on main, briefing, loadout, play, pause, failed or debrief
+// --entry <n>           with --screen, the entry point, counted from 1
+// --save-dir <folder>   keep progress there instead of the user's own folder
+// --view <x,y,z,yaw,pitch>  look from there, for pictures
 ns::RunOptions parseArguments(int argc, char** argv) {
     ns::RunOptions options;
     for (int i = 1; i < argc; ++i) {
@@ -38,7 +66,10 @@ ns::RunOptions parseArguments(int argc, char** argv) {
             options.captureMouse = false;
             continue;
         }
-        if ((name != "--frames" && name != "--screenshot" && name != "--level") || i + 1 >= argc) {
+        if ((name != "--frames" && name != "--screenshot" && name != "--level" &&
+             name != "--screen" && name != "--entry" && name != "--save-dir" &&
+             name != "--view") ||
+            i + 1 >= argc) {
             throw std::runtime_error(std::format("Unknown or incomplete argument: {}", name));
         }
         const std::string_view value = argv[++i];
@@ -50,13 +81,24 @@ ns::RunOptions parseArguments(int argc, char** argv) {
             options.level = value;
             continue;
         }
-        int frames = 0;
-        const auto [end, error] =
-            std::from_chars(value.data(), value.data() + value.size(), frames);
-        if (error != std::errc() || end != value.data() + value.size() || frames <= 0) {
-            throw std::runtime_error("--frames needs a positive whole number");
+        if (name == "--screen") {
+            options.screen = value;
+            continue;
         }
-        options.maxFrames = frames;
+        if (name == "--save-dir") {
+            options.saveDirectory = value;
+            continue;
+        }
+        if (name == "--view") {
+            options.view = parseViewpoint(value);
+            continue;
+        }
+        const int number = positive(value, name);
+        if (name == "--entry") {
+            options.entry = static_cast<std::size_t>(number - 1);
+        } else {
+            options.maxFrames = number;
+        }
     }
     if (options.screenshot && !options.maxFrames) {
         throw std::runtime_error("--screenshot needs --frames");
@@ -109,6 +151,8 @@ int main(int argc, char** argv) {
                                                          "data/gadgets.json", warnings);
         settings.audio =
             ns::game::parseAudioSettings(load("audio.json"), "data/audio.json", warnings);
+        settings.economy =
+            ns::game::parseEconomy(load("economy.json"), "data/economy.json", warnings);
         for (const std::string& warning : warnings) {
             log.warn("{}", warning);
         }

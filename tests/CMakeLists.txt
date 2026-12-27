@@ -3,6 +3,8 @@ include(${doctest_DIR}/doctest.cmake)
 
 add_executable(nightshift_tests
     test_main.cpp
+    test_mission_01.cpp
+    test_mission_systems.cpp
     test_ai_alert.cpp
     test_ai_guard.cpp
     test_ai_path.cpp
@@ -17,6 +19,7 @@ add_executable(nightshift_tests
     test_core_rng.cpp
     test_game_app_config.cpp
     test_game_awareness.cpp
+    test_game_flow.cpp
     test_game_free_camera.cpp
     test_game_health.cpp
     test_game_hud_state.cpp

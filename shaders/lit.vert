@@ -8,6 +8,9 @@ layout(location = 2) in vec2 aUv;
 
 uniform mat4 uViewProjection;
 
+// The depth-only pass must land on exactly the same depths as the lit pass.
+invariant gl_Position;
+
 out vec3 vWorldPosition;
 out vec3 vNormal;
 out vec2 vUv;

@@ -11,9 +11,15 @@ namespace {
 
 // How far from a start or goal to look for a cell to begin or end on.
 constexpr float snapCells = 2.0f;
+// How many cells ahead smoothing looks for a straight line, so long paths stay cheap.
+constexpr std::size_t smoothAhead = 40;
 
 float flatDistance(const glm::vec3& a, const glm::vec3& b) {
     return std::hypot(b.x - a.x, b.z - a.z);
+}
+
+float distance(const glm::vec3& a, const glm::vec3& b) {
+    return std::hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 }
 
 // Cell centres from start to goal, or empty if they are not connected.
@@ -29,8 +35,8 @@ std::vector<std::size_t> searchCells(const world::NavGrid& grid, std::size_t sta
     std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
     const glm::vec3 target = grid.center(goal);
     cost[start] = 0.0f;
-    open.emplace(flatDistance(grid.center(start), target),
-                 flatDistance(grid.center(start), target), start);
+    open.emplace(distance(grid.center(start), target), distance(grid.center(start), target),
+                 start);
 
     while (!open.empty()) {
         const std::size_t cell = std::get<2>(open.top());
@@ -47,11 +53,11 @@ std::vector<std::size_t> searchCells(const world::NavGrid& grid, std::size_t sta
             if (done[next] || (door && !passable(*door))) {
                 continue;
             }
-            const float total = cost[cell] + flatDistance(grid.center(cell), grid.center(next));
+            const float total = cost[cell] + distance(grid.center(cell), grid.center(next));
             if (total < cost[next]) {
                 cost[next] = total;
                 from[next] = cell;
-                const float left = flatDistance(grid.center(next), target);
+                const float left = distance(grid.center(next), target);
                 open.emplace(total + left, left, next);
             }
         }
@@ -80,16 +86,17 @@ bool clearLine(const world::NavGrid& grid, const glm::vec3& from, const glm::vec
         const float share = static_cast<float>(i) / static_cast<float>(samples);
         const float x = from.x + (to.x - from.x) * share;
         const float z = from.z + (to.z - from.z) * share;
-        const auto floor = grid.standAt(x, z);
-        if (!floor || std::abs(*floor - height) > grid.settings().stepHeight + 1e-3f) {
+        const auto floor = grid.standAt(x, z, height);
+        if (!floor) {
             return false;
         }
         height = *floor;
-        if (const auto door = grid.doorAt(x, z); door && !passable(*door)) {
+        if (const auto door = grid.doorAt({x, height, z}); door && !passable(*door)) {
             return false;
         }
     }
-    return true;
+    // Under or over the point is not at it.
+    return std::abs(height - to.y) <= grid.settings().stepHeight + 1e-3f;
 }
 
 std::optional<std::vector<glm::vec3>> findPath(const world::NavGrid& grid, const glm::vec3& from,
@@ -115,13 +122,13 @@ std::optional<std::vector<glm::vec3>> findPath(const world::NavGrid& grid, const
     for (const std::size_t cell : cells) {
         points.push_back(grid.center(cell));
     }
-    if (const auto floor = grid.standAt(to.x, to.z)) {
+    if (const auto floor = grid.standAt(to.x, to.z, to.y)) {
         points.push_back({to.x, *floor, to.z});
     }
 
     std::vector<glm::vec3> path;
     for (std::size_t anchor = 0; anchor + 1 < points.size();) {
-        std::size_t next = points.size() - 1;
+        std::size_t next = std::min(points.size() - 1, anchor + smoothAhead);
         while (next > anchor + 1 && !clearLine(grid, points[anchor], points[next], passable)) {
             --next;
         }

@@ -8,12 +8,13 @@
 using namespace ns::render;
 
 TEST_CASE("the font has every character the HUD needs") {
-    const std::string needed = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-+%/()!'";
+    const std::string needed =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:-+%/()!'$<>";
     for (const char character : needed) {
         CAPTURE(character);
         CHECK(glyphFor(character) != glyphFor('?'));
     }
-    CHECK(glyphFor('a') == glyphFor('A'));
+    CHECK(glyphFor('a') != glyphFor('A')); // the menus are set in mixed case
     CHECK(glyphFor('~') == glyphFor('?'));
     CHECK(textWidth("AB", 1) == 11);
     CHECK(textWidth("", 1) == 0);

@@ -22,9 +22,11 @@
 
 namespace ns::render {
 
-// How many lights the shader can use at once: the level's lamps and the guards' flashlights.
-// Each one that casts shadows gets a map.
-inline constexpr std::size_t maxLights = world::maxLights + world::maxFlashlights;
+// How many lights the shader can use at once: the lamps that matter most to the view and the
+// guards' flashlights. A level may hold more lamps (world::maxLights); every one that casts
+// shadows gets a map.
+inline constexpr std::size_t maxDrawnLamps = 32;
+inline constexpr std::size_t maxDrawnLights = maxDrawnLamps + world::maxFlashlights;
 
 struct RenderSettings {
     ShadowSettings shadows;
@@ -72,6 +74,7 @@ public:
         std::span<const Figure> figures;         // the guards
         std::span<const world::Light> flashlights; // one per figure, in the same order
         std::span<const GlowBox> glows;
+        std::span<const FigurePart> props; // small things that cast no shadow
     };
 
     // Draws the level and what moves into the back buffer. Shadow maps that anything has
@@ -87,6 +90,8 @@ public:
     [[nodiscard]] bool reloadShaders(std::string& error);
 
     int lightCount() const { return static_cast<int>(lampCount_ + torchCount_); }
+    // Of those, how many lit the last frame, and how many of these cast shadows.
+    int drawnLightCount() const { return static_cast<int>(drawn_.size()); }
     int shadowedLightCount() const;
     const world::Light& light(std::size_t index) const { return lights_[index]; }
 
@@ -107,10 +112,13 @@ private:
     void updateFigures(std::span<const Figure> figures, std::vector<world::Box>& bounds);
     // skipFigure leaves one guard out, so its own flashlight is not blocked by its holder.
     void drawGeometry(std::size_t skipFigure) const;
+    // Draws everything the camera sees with the bound program; returns the draw calls.
+    int drawScene() const;
 
     RenderSettings settings_;
     world::LightingSettings lighting_;
     ShaderProgram litShader_;
+    ShaderProgram depthShader_;
     ShadowMaps shadowMaps_;
     ShadowCache shadowCache_;
     std::array<Texture, world::materialCount> textures_;
@@ -119,6 +127,8 @@ private:
     Texture palette_;                   // the colours of the guards
     std::vector<Batch> figureBatches_;  // one per figure, rebuilt every frame
     Batch glowBatch_; // rebuilt every frame
+    Batch propBatch_; // rebuilt every frame
+    std::vector<std::size_t> drawn_; // the lights of this frame, as indices into lights_
     DebugLines debugLines_;
     std::vector<world::Light> lights_; // the lamps, then the flashlights
     std::size_t lampCount_ = 0;

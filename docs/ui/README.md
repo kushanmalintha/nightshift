@@ -7,8 +7,19 @@ Reference images for `docs/UI_SPEC.md`.
 | `hud.png` | In-game HUD (visibility and noise meters, objectives, minimap, gadget slots, awareness ring) |
 | `briefing.png` | Mission briefing (objectives, entry points, building section) |
 
-The images are screenshots of the design mockups, so they include a thin grey border and a file name strip, which are not part of the design. The layout numbers in `UI_SPEC.md` are the source of truth.
+Screenshots of the game as built in M10 (1280 x 720), for the screens that had no mockup and to compare the briefing with its mockup:
+
+| File | Screen |
+|---|---|
+| `menu.png` | Main menu |
+| `briefing_built.png` | Mission briefing |
+| `loadout.png` | Loadout |
+| `pause.png` | Pause |
+| `failed.png` | Mission failed |
+| `debrief.png` | Debrief (the times and totals are placeholders) |
+
+`hud.png` and `briefing.png` are screenshots of the design mockups, so they include a thin grey border and a file name strip, which are not part of the design. The layout numbers in `UI_SPEC.md` are the source of truth.
 
 The editable design file is here: https://claude.ai/artifact/JCAoqMUhsMYYcAWT2YKLd2
 
-Add new mockups (main menu, loadout, pause, debrief, mission failed, settings, upgrade shop) to this folder as they are designed.
+Add new mockups (settings, upgrade shop) to this folder as they are designed.

@@ -10,4 +10,8 @@ namespace ns::ui {
 void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
              int width, int height);
 
+// A gadget's picture, 11 by 11 squares of `pixel` screen pixels from (x, y).
+void drawGadgetIcon(render::Canvas& canvas, game::Gadget gadget, float x, float y, float pixel,
+                    const glm::vec4& colour);
+
 } // namespace ns::ui

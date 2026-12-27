@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M10: Mission 1 playable**
-- State: not started (M9 complete)
+- State: built and checked by tests and scripts; **not accepted**: nobody has played it through, so the 15 to 25 minute length is unmeasured
 - Last updated: 2026-12-27
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 233 of 233 pass in debug and release
+- Tests: 269 of 269 pass in debug and release
 
 ## Milestone checklist
 
@@ -30,11 +30,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-Nothing yet.
+M10 acceptance: a person's playthrough.
 
 ## Next step
 
-Play the greybox by hand with sound on, then start M10. It needs stairs and ramps (K-006), floors for guards (K-013), guards that do not walk through each other (K-012) and the off-screen guard marker (K-017).
+Play Mission 1 by hand with sound on, from the main menu to the debrief. Note how long it takes, where guards feel unfair or absent, whether rooms are too dark or too bright, and whether the menus read well. Tune the data, then tick M10 and start M11.
 
 ## Known issues
 
@@ -43,30 +43,46 @@ Play the greybox by hand with sound on, then start M10. It needs stairs and ramp
 | K-001 | The project is inside OneDrive, so `build/` is synced too. This can slow builds or lock files. Incremental debug builds have twice failed with `LNK1235` (corrupt library); `--clean-first` fixes it. Script edits have also hit a brief file lock. | Build with OneDrive sync running | low | Open |
 | K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Open |
 | K-003 | The picture freezes while the window edge is being dragged (Windows blocks the event loop). | Drag the window border | low | Open |
-| K-006 | `stairs` and `ramp` level geometry are not loaded. Steps are built from boxes. | Use `type: stairs` | medium | Needed by M10 |
+| K-006 | `stairs` and `ramp` level geometry are not loaded. Steps are built from boxes. | Use `type: stairs` | medium | Fixed in M10 |
 | K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fixed in M9 |
 | K-008 | No fall damage yet. | Fall from a height | low | Fixed in M8 |
-| K-009 | Only the first 16 lights of a level are used (a warning is logged). | Load a level with 17 lights | medium | Check in M10 |
+| K-009 | Only the first 16 lights of a level are used (a warning is logged). | Load a level with 17 lights | medium | Fixed in M10 (64, D-053) |
 | K-010 | Lamps have no visible fixture, so light and reflections have no visible source. | Look up in any room | low | Fixed in M9 |
 | K-011 | A guard's body casts a shadow on screen that the visibility value does not count. | Stand with a guard between you and a lamp | medium | Fixed in M7 (one box per guard, so not exact at the edges) |
-| K-012 | Guards walk through each other. Seen clearly when several chase at once. | Give two guards crossing routes, or wait for a lockdown | medium | Needed by M10 |
-| K-013 | Guards cannot change floor: a navigation grid covers one floor height. | Route a guard between floors | medium | Needed by M10 (with K-006) |
+| K-012 | Guards walk through each other. Seen clearly when several chase at once. | Give two guards crossing routes, or wait for a lockdown | medium | Fixed in M10 (D-051) |
+| K-013 | Guards cannot change floor: a navigation grid covers one floor height. | Route a guard between floors | medium | Fixed in M10 (D-047) |
 | K-014 | Sound goes in a straight line, so it is muffled by a wall even when it could come round through an open door. | Walk in a room, guard in the corridor beside its open door | low | Open (D-033) |
 | K-015 | A guard that has detected the player only stares. | Stand in the guard's view | medium | Fixed in M8 |
 | K-016 | A guard's blow has no animation: only the red edges show it. | Let a guard reach you | low | Fixed in M9 |
-| K-017 | No marker for an aware guard that is off screen (UI_SPEC 3.8). | Turn your back on a chasing guard | medium | With the HUD of M10 |
+| K-017 | No marker for an aware guard that is off screen (UI_SPEC 3.8). | Turn your back on a chasing guard | medium | Fixed in M10 |
 | K-018 | The ring over a guard very close by can sit behind the status banner. | Let a guard reach you | low | Open |
-| K-019 | In the greybox, a player who stays at the start point is caught in about 16 s. | Start and do not move | low | Test level; Mission 1 needs a safe start |
-| K-020 | The player cannot hide in a locker (GDD section 4); only bodies can. | Look at an empty-handed locker | medium | Not in the M9 list; decide in M10 |
+| K-019 | In the greybox, a player who stays at the start point is caught in about 16 s. | Start and do not move | low | Test level. Mission 1 starts are tested safe for 90 s |
+| K-020 | The player cannot hide in a locker (GDD section 4); only bodies can. | Look at an empty-handed locker | medium | Fixed in M10 (D-049) |
+| K-021 | Getting into a locker while a guard is looking does nothing, with no message. | Press E at a locker while seen | low | Open |
+| K-022 | A mission in progress is lost on quitting: checkpoints are not written to disk. | Quit mid-mission | low | Open (D-052) |
+| K-023 | No settings screen, so volume and mouse sensitivity are changed in `data/`. | Look in the menus | medium | M13 |
+| K-024 | Leaning round corners (GDD section 4) is not built and is in no milestone. | n/a | low | Open |
 
 ## Open questions
 
-1. Mission 1, entry point 2 (window ledge) needs the grappling hook, which unlocks in Mission 3. Options: give the hook in Mission 1, or replace entry 2 with a service lift. Decide and record in `DECISIONS.md`.
-2. The HUD pixel font and panel sizes (D-026) await the user's opinion against `docs/ui/hud.png`.
-3. Creeping up for a takedown: crouch-walking is heard at 3 m on concrete and 1.5 m on carpet, the baton reaches 1.4 m, and crouching (1.8 m/s) is slower than a patrol (2.5 m/s). So in practice it works on a guard standing still on carpet. Try it by hand, then tune `noise.json` or `gadgets.json`.
+1. The HUD pixel font and panel sizes (D-026) await the user's opinion against `docs/ui/hud.png`, and so do the menus of M10 (D-054).
+2. Creeping up for a takedown: crouch-walking is heard at 3 m on concrete and 1.5 m on carpet, the baton reaches 1.4 m, and crouching (1.8 m/s) is slower than a patrol (2.5 m/s). So in practice it works on a guard standing still on carpet. Try it by hand, then tune `noise.json` or `gadgets.json`.
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-27: M10 Mission 1 playable
+- Meridian Tower (`data/missions/mission_01.json`): six floors, six guards and two reinforcements, two cameras, four ways in, vault, data core, keycard, loot, lifts and stairs.
+- Layered navigation and stairs, guards that step round each other, security cameras, objectives and optional goals, items, lifts, hiding in lockers, grappling hook as a loadout item.
+- Main menu, briefing, loadout, pause, failed and debrief screens; objectives, minimap, clock and off-screen markers on the HUD; save file; `data/economy.json`.
+- Frame rate: only the lamps in view are drawn, and a depth pass runs first. Release, no vsync, RTX 2050, at 1920x1080: 130 to 200 fps across the floors (54 before the depth pass on floor 14).
+- Changed on purpose: the guards unknown-version test uses version 6; the test that stairs are skipped became tests that stairs and ramps load; the font test now expects lowercase glyphs; the palette test allows pickups to glow; the HUD action test covers the new actions.
+- Checked by tests: the shipped level loads cleanly, starts are safe for 90 s, rounds can be walked, a scripted player completes the mission from all four entries (guards removed), and five long noisy runs with guards (caught and restarted many times) do not crash.
+- Checked in the running game: screenshots of every screen and several floors; five rounds of menu, briefing, loadout, play, pause, restart and abandon by posted key messages; no OpenGL errors.
+- Not checked by anyone: a complete playthrough by a person, its length, difficulty and fairness with guards, how it sounds, mouse look and clicking in menus, and finishing a mission in the running game (the debrief was viewed directly).
+- Fixed an M9 test name with a semicolon, which CTest had split into two entries that ran nothing.
+- Decisions D-046 to D-054.
+- Next: playtest.
 
 ### 2026-12-27: M9 Interactions, gadgets and audio
 - Interaction prompts, lockpicking (sealed doors too), terminal hacking, takedown from behind, carrying and hiding bodies.

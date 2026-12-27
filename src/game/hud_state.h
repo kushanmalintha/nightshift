@@ -6,6 +6,8 @@
 #include <glm/vec2.hpp>
 
 #include <array>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace ns::game {
@@ -33,6 +35,62 @@ struct MarkerSettings {
     float aboveHeadMetres = 0.45f;
 };
 
+// The marker at a side of the screen for a guard that is aware of the player and out of
+// view (docs/UI_SPEC.md section 3.8).
+struct EdgeMarker {
+    bool right = false; // at the right edge, else the left
+    float metres = 0.0f;
+    bool alert = false; // after the player, not only wondering
+};
+
+// Contents of data/hud.json that decide what the minimap knows.
+struct MapSettings {
+    float rememberSeconds = 5.0f; // a guard seen or heard stays on the map this long
+    float hearMetres = 12.0f;     // footsteps this near on the same floor put a guard on it
+    float seeMetres = 30.0f;
+    float seeHalfDegrees = 55.0f; // to either side of where the player looks
+    float coneMetres = 6.0f;      // the drawn length of a view cone
+};
+
+// Positions on the minimap are shares of its width and height, from the top left.
+struct MapRect {
+    glm::vec2 min{};
+    glm::vec2 max{};
+};
+
+enum class MapMood { Calm, Wary, Alert };
+
+struct MapMarker {
+    glm::vec2 position{};
+    float yawDegrees = 0.0f; // 0 up the map, clockwise
+    float fovDegrees = 0.0f;
+    float coneMetres = 0.0f;
+    MapMood mood = MapMood::Calm;
+    bool cone = false; // seen now, so its view is shown
+};
+
+struct MapState {
+    bool shown = false;
+    std::string floorLabel;
+    std::vector<MapRect> walls;
+    glm::vec2 player{};
+    float playerYaw = 0.0f;
+    float shareOfMetre = 0.0f;
+    std::vector<MapMarker> guards;
+    std::vector<MapMarker> cameras;
+    std::optional<glm::vec2> goal;
+};
+
+struct HudObjective {
+    std::string text;
+    bool optional = false;
+    bool done = false;
+    bool failed = false;
+    bool current = false;
+    float sinceDone = 0.0f;
+    float sinceTurn = 0.0f;
+};
+
 // Everything the HUD shows. The ui module reads only this (docs/UI_SPEC.md section 7).
 struct HudState {
     float visibility = 0.0f;  // 0 to 100, smoothed
@@ -49,13 +107,22 @@ struct HudState {
     Failure failure = Failure::None;
     float seconds = 0.0f; // since the start, for pulsing
 
-    // The gadget slots, in order. A count of -1 is not counted (the baton).
-    std::array<int, gadgetCount> gadgets{-1, 0, 0, 0};
+    // The gadget slots, in order. A count of -1 is not counted (the baton, the hook).
+    std::array<int, slotCount> gadgets{-1, 0, 0, 0};
+    Loadout slots = defaultLoadout;
     Gadget selected = Gadget::Baton;
     float cooldown = 0.0f; // of the selected gadget, 1 just used to 0 ready
 
     Action prompt = Action::None; // what the interaction key would do, or is doing
     float progress = -1.0f;       // of an action that takes time, 0 to 1, else negative
+    std::string promptDetail;     // what the action is about, such as a floor or an item
+
+    std::vector<HudObjective> objectives; // primary first
+    MapState map;
+    std::vector<EdgeMarker> edges;
+    bool hiding = false;      // inside a locker
+    float missionSeconds = 0.0f;
+    int clockMinutes = 0;     // after midnight
 };
 
 struct HudTimings {

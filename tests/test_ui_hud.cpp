@@ -92,7 +92,7 @@ TEST_CASE("every gadget and action has its words") {
     for (int i = 0; i < static_cast<int>(ns::game::gadgetCount); ++i) {
         CHECK_FALSE(gadgetHint(static_cast<ns::game::Gadget>(i)).empty());
     }
-    for (int i = 1; i <= static_cast<int>(ns::game::Action::DropBody); ++i) {
+    for (int i = 1; i <= static_cast<int>(ns::game::Action::LeaveLocker); ++i) {
         CHECK_FALSE(actionName(static_cast<ns::game::Action>(i)).empty());
     }
 }

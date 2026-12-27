@@ -25,6 +25,10 @@ struct HudConfig {
     float pulseSeconds = 1.2f;    // one beat of the status banner while hunted
     float damageOpacity = 0.55f;  // of the red edges at their strongest
     float damageEdgeShare = 0.2f; // how far in from each edge they reach, of the height
+    game::MapSettings map;        // what the minimap knows
+    float edgeRangeMetres = 20.0f;  // aware guards this near and out of view get a marker
+    float objectiveDimSeconds = 3.0f;   // a done objective stays bright this long
+    float objectiveFlashSeconds = 2.0f; // a new one flashes this long
     // The palette, so that a colour-blind mode can swap it.
     glm::vec4 accent{1.0f};
     glm::vec4 warning{1.0f};

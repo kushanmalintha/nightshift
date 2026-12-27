@@ -4,6 +4,7 @@
 
 #include <glm/geometric.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <set>
@@ -14,6 +15,9 @@ namespace {
 
 constexpr double maxCoordinate = 10000.0;
 const glm::vec3 lockerSize{0.9f, 2.0f, 0.6f}; // width, height, depth, facing along Z
+constexpr float highestRise = 0.3f;  // a taller step could not be walked up
+constexpr float rampRise = 0.05f;    // a ramp is made of steps this shallow
+constexpr float stepOverlap = 0.05f; // so that no gap shows between two steps
 
 glm::vec3 readVec3(core::JsonObject& object, const char* key, double min, double max) {
     const auto v = object.vec3(key, min, max);
@@ -45,8 +49,7 @@ public:
         const std::string id = readId(item);
         const std::string type = item.string("type");
         if (type == "stairs" || type == "ramp") {
-            warnings_.push_back(std::format("{}: {}: {} are not supported yet, skipped", file_, id,
-                                            type));
+            readFlight(item, level, id, type == "ramp");
             return;
         }
         if (type != "box") {
@@ -63,6 +66,46 @@ public:
         level.boxes.push_back(std::move(box));
     }
 
+    // Stairs, or a ramp as very shallow stairs: boxes climbing from "from" to "to" along X
+    // or Z. Each is just thick enough to overlap the next, so there is room underneath.
+    void readFlight(core::JsonObject& item, Level& level, const std::string& id, bool ramp) {
+        const glm::vec3 from = readVec3(item, "from", -maxCoordinate, maxCoordinate);
+        const glm::vec3 to = readVec3(item, "to", -maxCoordinate, maxCoordinate);
+        const float width = readFloat(item, "width", 0.5, 100.0);
+        const Material material = readMaterial(id, item.string("material"));
+        const float climb = to.y - from.y;
+        const bool alongX = std::abs(to.z - from.z) < 1e-3f;
+        const float run = alongX ? to.x - from.x : to.z - from.z;
+        if (climb <= 0.0f) {
+            fail(std::format("{}: \"to\" must be higher than \"from\"", id));
+        }
+        if ((!alongX && std::abs(to.x - from.x) >= 1e-3f) || std::abs(run) < 0.1f) {
+            fail(std::format("{}: must run along X or along Z", id));
+        }
+        const int steps = ramp ? static_cast<int>(std::ceil(climb / rampRise))
+                               : item.integer("steps", 1, 1000);
+        item.ignore({"floor"});
+        item.finish();
+        const float rise = climb / static_cast<float>(steps);
+        if (rise > highestRise + 1e-3f) {
+            fail(std::format("{}: steps of {:.2f} m are too high to walk up", id, rise));
+        }
+        const float tread = run / static_cast<float>(steps);
+        for (int i = 0; i < steps; ++i) {
+            const float along = (static_cast<float>(i) + 0.5f) * tread;
+            const float top = from.y + rise * static_cast<float>(i + 1);
+            const float thick = rise + stepOverlap;
+            Box box;
+            box.id = std::format("{}.{}", id, i);
+            box.center = {from.x + (alongX ? along : 0.0f), top - thick * 0.5f,
+                          from.z + (alongX ? 0.0f : along)};
+            box.size = {alongX ? std::abs(tread) : width, thick,
+                        alongX ? width : std::abs(tread)};
+            box.material = material;
+            level.boxes.push_back(std::move(box));
+        }
+    }
+
     Door readDoor(core::JsonObject& item) {
         Door door;
         door.id = readId(item);
@@ -72,7 +115,9 @@ public:
         if (item.has("lockTier")) {
             door.lockTier = item.integer("lockTier", 1, 3);
         }
-        item.ignore({"keycard"});
+        if (item.has("keycard")) {
+            door.keycard = item.string("keycard");
+        }
         item.finish();
         return door;
     }
@@ -106,20 +151,20 @@ public:
         level.lockers.push_back(std::move(locker));
     }
 
-    // Doors must be read first, so that "target" can be resolved.
+    // Doors and cameras must be read first, so that "target" can be resolved.
     void readTerminal(core::JsonObject& item, Level& level) {
         Terminal terminal;
         terminal.id = readId(item);
         terminal.position = readPosition(item);
-        if (const std::string action = item.string("action"); action != "openDoor") {
-            fail(std::format("{}: unknown action \"{}\"", terminal.id, action));
-        }
+        const std::string action = item.string("action");
         const std::string target = item.string("target");
-        while (terminal.door < level.doors.size() && level.doors[terminal.door].id != target) {
-            ++terminal.door;
-        }
-        if (terminal.door == level.doors.size()) {
-            fail(std::format("{}: target is unknown door \"{}\"", terminal.id, target));
+        if (action == "openDoor") {
+            terminal.door = indexOf(level.doors, target, terminal.id, "door");
+        } else if (action == "disableCamera") {
+            terminal.action = TerminalAction::DisableCamera;
+            terminal.camera = indexOf(level.cameras, target, terminal.id, "camera");
+        } else {
+            fail(std::format("{}: unknown action \"{}\"", terminal.id, action));
         }
         terminal.hackSeconds = readFloat(item, "hackSeconds", 0.1, 600.0);
         item.finish();
@@ -147,6 +192,9 @@ public:
         light.range = readFloat(item, "range", 0.1, 1000.0);
         if (item.has("castsShadow")) {
             light.castsShadow = item.boolean("castsShadow");
+        }
+        if (item.has("fixture")) {
+            light.fixture = item.boolean("fixture");
         }
         if (item.has("flicker")) {
             light.flicker = readFloat(item, "flicker", 0.0, 1.0);
@@ -241,9 +289,128 @@ public:
         if (item.has("facingDegrees")) {
             entry.facingDegrees = readFloat(item, "facingDegrees", -360.0, 360.0);
         }
-        item.ignore({"risk", "requires"});
+        if (item.has("risk")) {
+            entry.risk = item.string("risk");
+            if (entry.risk != "low" && entry.risk != "medium" && entry.risk != "high") {
+                fail(std::format("{}: risk must be low, medium or high", entry.id));
+            }
+        }
+        if (item.has("note")) {
+            entry.note = item.string("note");
+        }
+        if (item.has("requires")) {
+            entry.requires_ = item.strings("requires");
+        }
+        if (item.has("grants")) {
+            entry.grants = item.strings("grants");
+        }
         item.finish();
         return entry;
+    }
+
+    Floor readFloor(core::JsonObject& item) {
+        Floor floor;
+        floor.id = readId(item);
+        floor.label = item.string("label");
+        floor.y = readFloat(item, "y", -maxCoordinate, maxCoordinate);
+        item.finish();
+        return floor;
+    }
+
+    Item readItem(core::JsonObject& item) {
+        Item thing;
+        thing.id = readId(item);
+        const std::string type = item.string("type");
+        if (type == "target") {
+            thing.type = ItemType::Target;
+        } else if (type == "keycard") {
+            thing.type = ItemType::Keycard;
+            thing.keycard = item.string("keycard");
+        } else if (type != "loot") {
+            fail(std::format("{}: unknown item type \"{}\"", thing.id, type));
+        }
+        thing.name = item.string("name");
+        thing.position = readPosition(item);
+        if (item.has("value")) {
+            thing.value = item.integer("value", 0, 1000000);
+        }
+        item.finish();
+        return thing;
+    }
+
+    Zone readZone(core::JsonObject& item) {
+        Zone zone;
+        zone.id = readId(item);
+        zone.min = readVec3(item, "min", -maxCoordinate, maxCoordinate);
+        zone.max = readVec3(item, "max", -maxCoordinate, maxCoordinate);
+        if (zone.min.x >= zone.max.x || zone.min.y >= zone.max.y || zone.min.z >= zone.max.z) {
+            fail(std::format("{}: min must be below max on every axis", zone.id));
+        }
+        item.finish();
+        return zone;
+    }
+
+    // Zones and items must be read first.
+    Objective readObjective(core::JsonObject& item, const Level& level, bool optional) {
+        Objective objective;
+        objective.id = readId(item);
+        const std::string type = item.string("type");
+        objective.text = item.string("text");
+        if (type == "reachArea" || type == "escape") {
+            objective.type =
+                type == "escape" ? ObjectiveType::Escape : ObjectiveType::ReachArea;
+            for (const std::string& name : item.strings("areas")) {
+                objective.zones.push_back(indexOf(level.zones, name, objective.id, "zone"));
+            }
+            if (objective.zones.empty()) {
+                fail(std::format("{}: areas needs at least one zone", objective.id));
+            }
+        } else if (type == "collect") {
+            objective.item = indexOf(level.items, item.string("item"), objective.id, "item");
+        } else if (type == "neverDetected") {
+            objective.type = ObjectiveType::NeverDetected;
+        } else if (type == "noHarm") {
+            objective.type = ObjectiveType::NoHarm;
+        } else if (type == "collectOnly") {
+            objective.type = ObjectiveType::CollectOnly;
+        } else {
+            fail(std::format("{}: unknown objective type \"{}\"", objective.id, type));
+        }
+        const bool rule = objective.type == ObjectiveType::NeverDetected ||
+                          objective.type == ObjectiveType::NoHarm ||
+                          objective.type == ObjectiveType::CollectOnly;
+        if (rule != optional) {
+            fail(std::format("{}: a {} objective cannot be {}", objective.id, type,
+                             optional ? "optional" : "primary"));
+        }
+        if (item.has("bonus")) {
+            objective.bonus = item.integer("bonus", 0, 1000000);
+        }
+        item.finish();
+        return objective;
+    }
+
+    Lift readLift(core::JsonObject& item) {
+        Lift lift;
+        lift.id = readId(item);
+        lift.panel = readVec3(item, "panel", -maxCoordinate, maxCoordinate);
+        lift.to = readVec3(item, "to", -maxCoordinate, maxCoordinate);
+        if (item.has("facingDegrees")) {
+            lift.facingDegrees = readFloat(item, "facingDegrees", -360.0, 360.0);
+        }
+        lift.label = item.string("label");
+        item.finish();
+        return lift;
+    }
+
+    CameraSpawn readCamera(core::JsonObject& item) {
+        CameraSpawn camera;
+        camera.id = readId(item);
+        camera.position = readPosition(item);
+        camera.facingDegrees = readFloat(item, "facingDegrees", -360.0, 360.0);
+        item.ignore({"floor"});
+        item.finish();
+        return camera;
     }
 
     [[noreturn]] void fail(const std::string& problem) const {
@@ -251,6 +418,17 @@ public:
     }
 
 private:
+    template <typename T>
+    std::size_t indexOf(const std::vector<T>& list, const std::string& name,
+                        const std::string& asking, const char* what) const {
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            if (list[i].id == name) {
+                return i;
+            }
+        }
+        fail(std::format("{}: unknown {} \"{}\"", asking, what, name));
+    }
+
     Material readMaterial(const std::string& id, const std::string& name) const {
         if (name == "concrete") return Material::Concrete;
         if (name == "carpet") return Material::Carpet;
@@ -292,6 +470,11 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
             loader.readProp(item, level);
         }
     }
+    if (root.has("cameras")) {
+        for (core::JsonObject& item : root.objects("cameras")) {
+            level.cameras.push_back(loader.readCamera(item));
+        }
+    }
     if (root.has("terminals")) {
         for (core::JsonObject& item : root.objects("terminals")) {
             loader.readTerminal(item, level);
@@ -331,10 +514,63 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
         loader.fail("entryPoints: at least one is needed to place the camera");
     }
 
-    // Parts of the format that later milestones read.
-    root.ignore({"description", "floors", "cameras", "objectives", "zones"});
+    if (root.has("description")) {
+        level.description = root.string("description");
+    }
+    if (root.has("floors")) {
+        for (core::JsonObject& item : root.objects("floors")) {
+            level.floors.push_back(loader.readFloor(item));
+        }
+        std::sort(level.floors.begin(), level.floors.end(),
+                  [](const Floor& a, const Floor& b) { return a.y < b.y; });
+    }
+    if (root.has("zones")) {
+        for (core::JsonObject& item : root.objects("zones")) {
+            level.zones.push_back(loader.readZone(item));
+        }
+    }
+    if (root.has("items")) {
+        for (core::JsonObject& item : root.objects("items")) {
+            level.items.push_back(loader.readItem(item));
+        }
+    }
+    if (root.has("objectives")) {
+        auto objectives = root.object("objectives");
+        for (core::JsonObject& item : objectives.objects("primary")) {
+            level.objectives.push_back(loader.readObjective(item, level, false));
+        }
+        if (objectives.has("optional")) {
+            for (core::JsonObject& item : objectives.objects("optional")) {
+                level.optionals.push_back(loader.readObjective(item, level, true));
+            }
+        }
+        objectives.finish();
+    }
+    if (root.has("lifts")) {
+        for (core::JsonObject& item : root.objects("lifts")) {
+            level.lifts.push_back(loader.readLift(item));
+        }
+    }
+    if (root.has("startClockMinutes")) {
+        level.startMinutes = root.integer("startClockMinutes", 0, 1439);
+    }
+    if (root.has("targetSeconds")) {
+        level.targetSeconds = readFloat(root, "targetSeconds", 1.0, 36000.0);
+    }
     root.finish();
     return level;
+}
+
+std::optional<std::size_t> floorAt(const std::vector<Floor>& floors, float y) {
+    // Half a storey's slack downwards, for a body on a step or in the air.
+    constexpr float slack = 0.5f;
+    std::optional<std::size_t> found;
+    for (std::size_t i = 0; i < floors.size(); ++i) {
+        if (i == 0 || floors[i].y <= y + slack) {
+            found = i;
+        }
+    }
+    return found;
 }
 
 } // namespace ns::world

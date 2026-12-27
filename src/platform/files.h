@@ -16,6 +16,9 @@ std::optional<std::string> readTextFile(const std::filesystem::path& path);
 
 std::filesystem::path executableDirectory();
 
+// Where this user's saves go: %LOCALAPPDATA%\nightshift. Nothing if Windows names none.
+std::optional<std::filesystem::path> userDataDirectory();
+
 // The first folder, from start upwards, that holds both data/ and shaders/.
 std::optional<std::filesystem::path> findProjectRoot(const std::filesystem::path& start);
 

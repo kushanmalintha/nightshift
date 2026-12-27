@@ -92,9 +92,8 @@ TEST_CASE("bad level data gives an error that names the problem") {
     CHECK(errorFor(nlohmann::json::parse("[1, 2]")) == "test.json: (root): expected an object");
 }
 
-TEST_CASE("stairs are skipped and sizes are clamped, each with a warning") {
+TEST_CASE("sizes are clamped with a warning, and unknown geometry is refused") {
     auto json = smallLevel();
-    json["geometry"].push_back({{"id", "steps"}, {"type", "stairs"}});
     json["geometry"][0]["size"] = {4, -1, 4};
 
     std::vector<std::string> warnings;
@@ -102,7 +101,57 @@ TEST_CASE("stairs are skipped and sizes are clamped, each with a warning") {
 
     CHECK(level.boxes.size() == 1);
     CHECK(level.boxes[0].size.y == doctest::Approx(0.01f));
-    CHECK(warnings.size() == 2);
+    CHECK(warnings.size() == 1);
+
+    json["geometry"].push_back({{"id", "arch"}, {"type", "arch"}});
+    CHECK_FALSE(errorFor(json).empty());
+}
+
+TEST_CASE("a flight of stairs becomes one box per step") {
+    auto json = smallLevel();
+    json["geometry"].push_back({{"id", "steps"}, {"type", "stairs"}, {"from", {0, 0, 0}},
+                                {"to", {2.8, 2.0, 0}}, {"width", 1.6}, {"steps", 8}, {"material", "concrete"}});
+
+    std::vector<std::string> warnings;
+    const auto level = parseLevel(json, "test.json", warnings);
+
+    CHECK(warnings.empty());
+    REQUIRE(level.boxes.size() == 9);
+    float previous = 0.0f;
+    for (std::size_t i = 1; i < level.boxes.size(); ++i) {
+        const float top = level.boxes[i].center.y + level.boxes[i].size.y * 0.5f;
+        CHECK(top - previous == doctest::Approx(0.25f)); // within a step
+        CHECK(level.boxes[i].size.z == doctest::Approx(1.6f));
+        previous = top;
+    }
+    CHECK(previous == doctest::Approx(2.0f));
+}
+
+TEST_CASE("a ramp is a flight of very low steps") {
+    auto json = smallLevel();
+    json["geometry"].push_back({{"id", "slope"}, {"type", "ramp"}, {"from", {0, 0, 0}},
+                                {"to", {0, 1.0, -4}}, {"width", 2}, {"material", "concrete"}});
+
+    std::vector<std::string> warnings;
+    const auto level = parseLevel(json, "test.json", warnings);
+
+    CHECK(warnings.empty());
+    REQUIRE(level.boxes.size() == 21);
+    CHECK(level.boxes.back().center.y + level.boxes.back().size.y * 0.5f ==
+          doctest::Approx(1.0f));
+    CHECK(level.boxes.back().size.x == doctest::Approx(2.0f));
+}
+
+TEST_CASE("stairs that cannot be climbed or are not square to the level are refused") {
+    const auto with = [](const nlohmann::json& to, int steps) {
+        auto json = smallLevel();
+        json["geometry"].push_back({{"id", "steps"}, {"type", "stairs"}, {"from", {0, 0, 0}},
+                                    {"to", to}, {"width", 1.6}, {"steps", steps}, {"material", "concrete"}});
+        std::vector<std::string> warnings;
+        parseLevel(json, "test.json", warnings);
+    };
+    CHECK_THROWS_AS(with({3, 2.0, 0}, 4), ns::core::ConfigError);  // 0.5 m risers
+    CHECK_THROWS_AS(with({3, 2.0, 3}, 10), ns::core::ConfigError); // slantwise
 }
 
 TEST_CASE("the shipped greybox loads without warnings") {
@@ -123,6 +172,7 @@ TEST_CASE("switches and light settings load, and references must resolve") {
     json["lights"][0]["switch"] = "sw";
     json["lights"][0]["castsShadow"] = false;
     json["lights"][0]["flicker"] = 0.5;
+    json["lights"][0]["fixture"] = false;
 
     std::vector<std::string> warnings;
     const auto level = parseLevel(json, "test.json", warnings);
@@ -131,6 +181,7 @@ TEST_CASE("switches and light settings load, and references must resolve") {
     CHECK(level.switches[0].lights == std::vector<std::size_t>{0});
     CHECK_FALSE(level.lights[0].castsShadow);
     CHECK(level.lights[0].flicker == doctest::Approx(0.5f));
+    CHECK_FALSE(level.lights[0].fixture);
 
     auto badControl = json;
     badControl["switches"][0]["controls"] = {"nothing"};

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai/camera.h"
 #include "ai/guard.h"
 
 #include <memory>
@@ -14,8 +15,9 @@ struct GuardReport {
 // All the guards of a level and the navigation grids they walk on.
 class GuardSystem {
 public:
-    // Throws core::ConfigError if a guard names a type that does not exist. Warns about route
-    // points nobody can stand on. The level's reinforcements wait until they are called.
+    // Throws core::ConfigError if a guard names a type that does not exist, or the level has
+    // cameras and the settings no camera. Warns about route points nobody can stand on. The
+    // level's reinforcements wait until they are called.
     GuardSystem(const world::Level& level, const GuardSettings& settings, const world::World& world,
                 core::Logger& log);
 
@@ -29,9 +31,19 @@ public:
     // how many came.
     std::size_t reinforce(std::size_t count, const glm::vec3& lastKnown);
 
-    // The guards as they are, to go back to at a checkpoint.
-    std::vector<Guard> save() const { return guards_; }
-    void restore(std::vector<Guard> saved) { guards_ = std::move(saved); }
+    // The guards and cameras as they are, to go back to at a checkpoint.
+    struct Saved {
+        std::vector<Guard> guards;
+        std::vector<SecurityCamera> cameras;
+    };
+    Saved save() const { return {guards_, cameras_}; }
+    void restore(Saved saved) {
+        guards_ = std::move(saved.guards);
+        cameras_ = std::move(saved.cameras);
+    }
+
+    std::span<const SecurityCamera> cameras() const { return cameras_; }
+    void disableCamera(std::size_t index) { cameras_[index].disable(); }
 
     std::span<const Guard> guards() const { return guards_; }
     // To take down, carry or drug one.
@@ -47,7 +59,12 @@ public:
     std::vector<world::Aabb> shadowBoxes() const;
 
 private:
+    // Steps guards round and apart from each other.
+    void avoid(const world::World& world, float gravity, float stepSeconds);
+
     core::Logger& log_;
+    AvoidanceSettings avoidance_;
+    std::vector<SecurityCamera> cameras_;
     std::vector<Guard> guards_;
     std::vector<Guard> reserve_; // every reinforcement of the level, as it arrives
     std::size_t startCount_ = 0; // guards that are there from the start

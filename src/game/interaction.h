@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace ns::game {
@@ -29,6 +30,12 @@ enum class Action {
     CarryBody,
     HideBody,
     DropBody,
+    TakeItem,
+    UseKeycard,
+    RideLift,
+    LiftStopped, // by a lockdown
+    HideSelf,
+    LeaveLocker,
 };
 
 // Done by holding the key until it has finished.
@@ -36,7 +43,7 @@ bool isHeld(Action action);
 
 struct Interaction {
     Action action = Action::None;
-    std::size_t target = 0; // the switch, door, terminal, guard or locker
+    std::size_t target = 0; // the switch, door, terminal, guard, locker, item or lift
 
     bool operator==(const Interaction&) const = default;
 };
@@ -65,11 +72,19 @@ struct InteractionScene {
     bool carrying = false;
     bool hasLockpick = false;
     BatonSettings baton;
+    bool hasBaton = true; // the baton was taken on this mission
+    std::span<const world::Item> items;
+    const std::vector<bool>* takenItems = nullptr;
+    std::span<const world::Lift> lifts;
+    std::span<const std::string> keycards; // those the player holds
 };
 
 Interaction findInteraction(const InteractionScene& scene);
 
-// The size of a terminal's screen, for drawing and for looking at.
+// The sizes of a terminal's screen, a lift's button plate and something to pick up, for
+// drawing and for looking at.
 inline constexpr float terminalSize = 0.25f;
+inline constexpr float liftPanelSize = 0.3f;
+inline constexpr float itemSize = 0.2f;
 
 } // namespace ns::game

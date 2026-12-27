@@ -5,7 +5,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace ns::render {
 namespace {
@@ -53,6 +55,41 @@ bool lightReaches(const world::Light& light, const world::Box& box) {
     return glm::distance(closest, light.position) < light.range;
 }
 
+std::vector<std::size_t> visibleLights(std::span<const world::Light> lights,
+                                       std::span<const float> levels,
+                                       const glm::mat4& viewProjection, const glm::vec3& eye,
+                                       std::size_t most) {
+    // The six sides of the view, facing inwards (Gribb and Hartmann).
+    const glm::mat4 rows = glm::transpose(viewProjection);
+    std::array<glm::vec4, 6> planes{rows[3] + rows[0], rows[3] - rows[0], rows[3] + rows[1],
+                                    rows[3] - rows[1], rows[3] + rows[2], rows[3] - rows[2]};
+    for (glm::vec4& plane : planes) {
+        plane /= glm::length(glm::vec3(plane));
+    }
+
+    std::vector<std::pair<float, std::size_t>> seen;
+    for (std::size_t i = 0; i < lights.size(); ++i) {
+        const world::Light& light = lights[i];
+        if (i < levels.size() && levels[i] <= 0.0f) {
+            continue;
+        }
+        const bool inside = std::all_of(planes.begin(), planes.end(), [&light](const glm::vec4& p) {
+            return glm::dot(glm::vec3(p), light.position) + p.w > -light.range;
+        });
+        if (inside) {
+            // How far the lit ball is from the eye; 0 or less is around it.
+            seen.emplace_back(glm::distance(eye, light.position) - light.range, i);
+        }
+    }
+    std::sort(seen.begin(), seen.end());
+
+    std::vector<std::size_t> chosen;
+    for (std::size_t i = 0; i < seen.size() && i < most; ++i) {
+        chosen.push_back(seen[i].second);
+    }
+    return chosen;
+}
+
 void ShadowCache::reset(std::span<const world::Light> lights) {
     lights_.assign(lights.begin(), lights.end());
     previous_.clear();
@@ -68,7 +105,8 @@ void ShadowCache::setLight(std::size_t index, const world::Light& light) {
     old = light;
 }
 
-std::vector<std::size_t> ShadowCache::update(std::span<const world::Box> movingBoxes) {
+std::vector<std::size_t> ShadowCache::update(std::span<const world::Box> movingBoxes,
+                                             const std::vector<bool>* wanted) {
     const bool sameSet = movingBoxes.size() == previous_.size();
     for (std::size_t i = 0; i < movingBoxes.size(); ++i) {
         const world::Box& now = movingBoxes[i];
@@ -86,6 +124,9 @@ std::vector<std::size_t> ShadowCache::update(std::span<const world::Box> movingB
 
     std::vector<std::size_t> redraw;
     for (std::size_t light = 0; light < lights_.size(); ++light) {
+        if (wanted != nullptr && (light >= wanted->size() || !(*wanted)[light])) {
+            continue;
+        }
         if (stale_[light] && lights_[light].castsShadow) {
             redraw.push_back(light);
         }

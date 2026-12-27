@@ -97,6 +97,12 @@ Image makeFigurePalette() {
         {176, 128, 100, 255}, // skin
         {34, 36, 42, 255},    // boots, belt, cap, flashlight
         {235, 244, 255, 0},   // lens, glowing
+        {112, 122, 134, 255}, // metal
+        {90, 230, 255, 0},    // the target, glowing
+        {255, 186, 84, 0},    // keycard, glowing
+        {96, 214, 138, 0},    // cash, glowing
+        {255, 66, 52, 0},     // a camera's lamp, glowing
+        {90, 255, 150, 0},    // a button or a camera turned off, glowing
     }};
     Image image{count, 1, {}};
     for (const auto& color : colors) {

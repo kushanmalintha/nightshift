@@ -99,7 +99,7 @@ Consequences: Balance changes do not need a rebuild. Code must not hard-code tun
 
 ## D-012: Mission 1 entry point 2
 Date: (to decide)
-Status: Open
+Status: Superseded by D-046
 Context: The window-ledge entry needs the grappling hook, which is unlocked in Mission 3.
 Options: (a) give the hook in Mission 1, (b) replace the entry with a service lift, (c) allow a harder climb route without the hook.
 Decision: (to be made before M10)
@@ -214,7 +214,7 @@ Consequences: Text is crisp at whole pixel sizes and no texture is needed. Small
 
 ## D-027: One navigation grid per floor height, searched in `ai`
 Date: 2026-12-27
-Status: Accepted
+Status: Superseded by D-047
 Context: D-007 chose a 0.5 m grid. The folder layout puts the grid in `world` and pathfinding in `ai`.
 Decision: `world::NavGrid` holds the walkable cells of one floor height for one body size, built from the static boxes. A cell needs a surface within a step of the floor and room for the body. Doors do not block the grid; their cells are marked. `ai::findPath` runs A* over it, refuses locked doors, and then removes corners the body can walk straight past. Guards are given a grid for the height they spawn at.
 Alternatives: A layered grid covering all floors at once; putting A* in `world`.
@@ -360,3 +360,75 @@ Status: Accepted
 Context: Lamps had no visible source (K-010), and terminals and coins need to be found in the dark.
 Decision: Lamp fixtures, terminals and coins are small unlit boxes drawn in the main pass only, so they cast no shadow and do not count in the visibility value. A broken or switched-off fixture goes dark.
 
+
+## D-046: Entry point 2: the grappling hook is a loadout item
+Date: 2026-12-27
+Status: Accepted
+Context: The window-ledge start needs the grappling hook, which the GDD unlocks in Mission 3 (D-012).
+Decision: The hook is a fifth gadget that competes for the four loadout slots. Taking it opens the floor 12 window ledge as a start. It has no use inside the mission yet. The user chose this.
+Alternatives: A service lift in place of the entry; a harder climb without the hook.
+Consequences: All five gadgets are owned from the first mission. In-mission climbing waits for M11.
+
+## D-047: One layered navigation grid for the whole building
+Date: 2026-12-27
+Status: Accepted
+Context: Guards need stairs and floors (K-006, K-013); D-027 allowed one floor height per grid.
+Decision: Each grid column holds every height a body can stand at, and neighbouring cells connect when the step between them is small enough. Only cells reachable from where guards start and walk are kept. `stairs` and `ramp` geometry is expanded into boxes when a level loads (a ramp is a flight of very low steps), so collision, sight, light and drawing need nothing new.
+Alternatives: Separate grids with hand-made links between floors; sloped collision shapes.
+Consequences: Flights run along X or Z only. There is one grid per body size.
+
+## D-048: Objectives, pay and medals
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD names the optional goals and medals but not their exact rules.
+Decision: "No one hurt" fails when any guard is knocked out, by baton or dart; damage to the player does not count (the user's choice). "Stay unseen" fails when a guard or camera detects the player. "Take only the target" fails when loot is taken (a keycard is not loot), and the loot's value is paid. A failed goal stays failed until a checkpoint from before it is restored. Bonus amounts are written in the mission file with their goals; `economy.json` holds only the payout per mission. Medals are unseen, no takedowns and under the mission's `targetSeconds`. The clock is not wound back by a restart.
+Alternatives: Bonuses in `economy.json`, apart from their goals.
+Consequences: Upgrades and buying come with M13.
+
+## D-049: Lifts and hiding in lockers
+Date: 2026-12-27
+Status: Accepted
+Context: Mission 1 needs a way up from the garage, and the GDD lets the player hide in lockers (K-020).
+Decision: A lift is a button: E takes the player to another floor and the arrival is heard (9 m). The lifts stop during a lockdown. The player can get into any locker without a body in it, but not while a guard sees them. Hidden, the player cannot be seen or heard.
+Alternatives: A moving lift car; guards that search lockers.
+Consequences: Nothing tells the player why getting in was refused. Guards never open lockers.
+
+## D-050: The security camera
+Date: 2026-12-27
+Status: Accepted
+Context: The GDD gives a range, a view and a sweep, and says a jammer disables cameras. The jammer comes in Mission 2.
+Decision: A camera sweeps, builds up awareness from visibility as a guard does, and once sure raises the alarm, follows the player as far as its sweep allows and calls guards within `callRadius`. Detection by a camera counts against "unseen". It does not count towards the three guards that fail the mission. In Mission 1 the vault camera can be switched off at a terminal. Values are under `types.camera` in `guards.json`.
+Alternatives: Cameras as a kind of guard without legs.
+Consequences: The jammer will reuse `disable`.
+
+## D-051: Guards step round each other
+Date: 2026-12-27
+Status: Accepted
+Context: Guards walked through each other (K-012).
+Decision: A guard with another close ahead steps to its right, and overlapping bodies are pushed apart where there is room. A patrolling guard whose waypoint another guard is standing on counts as there once close.
+Alternatives: Planning paths around other guards; reserving cells.
+Consequences: In a very narrow place two guards can still be held up for a moment.
+
+## D-052: Where progress is saved, and what is not
+Date: 2026-12-27
+Status: Accepted
+Context: M10 asks for save and load.
+Decision: `%LOCALAPPDATA%\nightshift\save_1.json`, outside the project and outside OneDrive. It is written on New Game and after each finished mission, to a second file that then replaces the first. A file that cannot be read is renamed to `save_1.broken.json`, not overwritten. A mission in progress is not saved: checkpoints live in memory, so quitting mid-mission loses it. Runs made with `--frames` do not touch the save unless `--save-dir` is given.
+Alternatives: Saving checkpoints to disk; the Saved Games folder.
+Consequences: One save slot. The settings file of DATA_FORMATS section 9 does not exist yet.
+
+## D-053: Which lights are drawn, and a depth pass first
+Date: 2026-12-27
+Status: Accepted
+Context: Meridian Tower has 31 lamps and up to 8 flashlights; only 16 lights were used (K-009). At 1920x1080 the upper floors ran at 54 fps on an RTX 2050.
+Decision: Up to 64 lights per level. Each frame the renderer draws up to 32 lamps that reach into the view, nearest first, plus the flashlights, and redraws only their shadow maps. The scene is drawn depth-only first, so each pixel is lit once; the same views then ran at about 130 fps.
+Alternatives: Culling lamps by floor (wrong at stairwells); deferred or clustered shading.
+Consequences: The visibility value still uses every lamp, so it does not depend on the camera. A `fixture: false` light has no lamp drawn, for light from the sky.
+
+## D-054: Menus in this first version
+Date: 2026-12-27
+Status: Accepted
+Context: UI_SPEC section 5 asked for the screens to be designed before they are built, and lists more than M10 needs.
+Decision: Main menu, briefing, loadout, pause, failed and debrief were built in the HUD's style and are recorded in UI_SPEC as built. Settings, gamepad input and the upgrade shop are left for M13. The bitmap font gained lowercase letters. The debug overlay (F1) starts hidden, because it covers the objectives.
+Alternatives: Mockups first, then building.
+Consequences: The user has not yet approved the look of these screens.

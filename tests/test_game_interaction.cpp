@@ -55,7 +55,7 @@ TEST_CASE("there is no takedown through a wall, or of somebody already out") {
     CHECK_FALSE(done.from(1.0f, 180.0f));
 }
 
-TEST_CASE("a lit body in view is made out; in the dark, behind or walled off it is not") {
+TEST_CASE("a lit body in view is made out, in the dark, behind or walled off it is not") {
     Scene scene(openLevel());
     const ai::VisionSettings vision = shippedGuards().types.at("patrol").vision;
     const auto rate = [&](const glm::vec3& at, float visibility) {

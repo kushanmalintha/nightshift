@@ -101,6 +101,15 @@ public:
     // Whether a foot came down during the last tick.
     bool stepped() const { return stepped_; }
 
+    // Whether the guard walked anywhere during the last tick.
+    bool moving() const { return moved_; }
+    float yawDegrees() const { return yaw_; }
+    // Pushed or stepped aside by another guard, as far as the walls allow.
+    void nudge(const world::World& world, const glm::vec2& move, float gravity,
+               float stepSeconds);
+    // A patrol whose next stop somebody else is standing on counts it as reached.
+    void skipTakenPoint(const glm::vec3& taken);
+
     // Another guard says the player is there. Acted on at the next update.
     void call(const glm::vec3& point) { call_ = point; }
     // Alerted, with the player in view this tick.
@@ -171,6 +180,7 @@ private:
     float drowsyLeft_ = 0.0f;
     float strikeShown_ = 0.0f; // seconds left of the arm going out
     bool stepped_ = false;
+    bool moved_ = false;
     std::map<std::size_t, float> bodies_; // how far each has been made out, 1 found
     float yaw_ = 0.0f;
     float walkPhase_ = 0.0f;

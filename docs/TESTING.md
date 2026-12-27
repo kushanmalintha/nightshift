@@ -64,13 +64,17 @@ Headless mode: `nightshift --headless --scenario <file> --seed <n>` runs a scena
 | F11 | Toggle god mode (no detection) |
 | F12 | Open the level editor |
 | Ctrl+R | Reload shaders from `shaders/` |
-| Esc | Free the mouse, then quit (until there is a pause menu) |
+| Esc | Pause, and back from a menu |
 
-Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F2, F3, F4, F5, F6, F8, F9, Ctrl+R and Esc exist. F3 also shows the alarm and each guard's state. F3 shows each guard's route, current path, flashlight direction, view and close awareness wedges (cut short by walls at eye height; grey, amber while noticing or searching, red when alerted), the last place it noticed something, and its state and awareness in the panel. F4 shows each noise as a grey ring (its radius in the open) and a blue outline (how far it carries with walls and doors), and in the panel whether each guard hears it. F8 outlines the walkable cells, amber in doorways and red in locked ones. F2 adds the raw visibility value, the noise radius and each lamp's share to the debug panel. F6 shows the shadow map of one lamp at a time, then turns off.
+Debug keys are compiled out of release builds, except F9 and Esc. The F1 overlay starts hidden. So far F1, F2, F3, F4, F5, F6, F8, F9, Ctrl+R and Esc exist. F3 also shows the alarm and each guard's state. F3 shows each guard's route, current path, flashlight direction, view and close awareness wedges (cut short by walls at eye height; grey, amber while noticing or searching, red when alerted), the last place it noticed something, and its state and awareness in the panel. F4 shows each noise as a grey ring (its radius in the open) and a blue outline (how far it carries with walls and doors), and in the panel whether each guard hears it. F8 outlines the walkable cells, amber in doorways and red in locked ones. F2 adds the raw visibility value, the noise radius and each lamp's share to the debug panel. F6 shows the shadow map of one lamp at a time, then turns off.
 
-Player controls: mouse to look, W A S D to move, left Shift to run, Space to jump, C or left Ctrl (held) to crouch, E to interact (held to pick a lock or hack), 1 to 4 to select a gadget, left click or F to use it, Enter to retry after a failure. Click to capture the mouse again. In the F5 free camera, Space and C fly up and down and Shift is faster.
+Player controls: mouse to look, W A S D to move, left Shift to run, Space to jump, C or left Ctrl (held) to crouch, E to interact (held to pick a lock or hack), 1 to 4 to select a gadget, left click or F to use it, Enter to retry after a failure, Esc to pause. Menus take arrows or W A S D with Enter, or the mouse. Click to capture the mouse again. In the F5 free camera, Space and C fly up and down and Shift is faster.
 
 To check rendering without pressing keys: `nightshift --frames 300 --screenshot shot.png` draws 300 frames, saves the last one and exits. The exit code is non-zero if OpenGL reported an error (debug builds). `--level <file>` loads another level, `--no-audio` opens no sound device, `--no-capture` leaves the mouse free and `--no-vsync` removes the frame rate cap, for speed measurements. The log reports the frame rate and the number of shadow maps drawn.
+
+`--screen <main|briefing|loadout|play|pause|failed|debrief>` opens straight on a screen, `--entry <n>` picks the way in (from 1), `--view x,y,z,yaw,pitch` draws from a chosen point without moving the player, and `--save-dir <folder>` keeps the save there. A run with `--frames` leaves the real save alone. `--screen failed` shows the screen without the player having been hurt, so the failure panel does not appear.
+
+For Mission 1, `tests/test_mission_01.cpp` loads the shipped level, checks that every start is safe and every guard can walk its round, completes the mission from all four entries with the guards taken out, and plays five long noisy runs with the guards in.
 
 ## 3. Reporting a visual bug
 

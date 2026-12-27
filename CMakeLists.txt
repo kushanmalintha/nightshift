@@ -91,6 +91,7 @@ nightshift_add_module(render
 nightshift_add_module(ai
     SOURCES
         src/ai/alert.cpp
+        src/ai/camera.cpp
         src/ai/guard.cpp
         src/ai/guard_config.cpp
         src/ai/guard_system.cpp
@@ -104,15 +105,19 @@ nightshift_add_module(game
         src/game/app_config.cpp
         src/game/awareness.cpp
         src/game/coins.cpp
+        src/game/flow.cpp
         src/game/free_camera.cpp
         src/game/gadget_config.cpp
         src/game/health.cpp
         src/game/hud_state.cpp
         src/game/interaction.cpp
+        src/game/minimap.cpp
+        src/game/mission.cpp
         src/game/inventory.cpp
         src/game/look.cpp
         src/game/noise.cpp
         src/game/player.cpp
+        src/game/progress.cpp
         src/game/session.cpp
         src/game/session_tools.cpp
         src/game/soundscape.cpp
@@ -129,6 +134,7 @@ nightshift_add_module(ui
         src/ui/debug_overlay.cpp
         src/ui/hud.cpp
         src/ui/hud_config.cpp
+        src/ui/menus.cpp
     DEPENDS nightshift_core nightshift_render nightshift_game
     PRIVATE_DEPENDS imgui::imgui
 )

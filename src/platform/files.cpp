@@ -41,6 +41,16 @@ std::filesystem::path executableDirectory() {
     return std::filesystem::path(buffer.data(), buffer.data() + length).parent_path();
 }
 
+std::optional<std::filesystem::path> userDataDirectory() {
+    std::array<wchar_t, 32768> buffer{};
+    const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", buffer.data(),
+                                                 static_cast<DWORD>(buffer.size()));
+    if (length == 0 || length >= buffer.size()) {
+        return std::nullopt;
+    }
+    return std::filesystem::path(buffer.data(), buffer.data() + length) / "nightshift";
+}
+
 std::optional<std::filesystem::path> findProjectRoot(const std::filesystem::path& start) {
     std::error_code ec;
     std::filesystem::path current = std::filesystem::absolute(start, ec);

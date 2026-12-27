@@ -69,7 +69,7 @@ Window and OpenGL context (GLFW), keyboard, mouse and gamepad state, high-resolu
 Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fixed timestep, PNG encoding, event bus (typed, synchronous), small utilities (handle types, ring buffers). Everything here is unit tested.
 
 ### render
-- Forward renderer: shadow maps are drawn first, then one main pass over up to 16 lights.
+- Forward renderer: shadow maps are drawn first, then a depth-only pass, then the lit pass with the lamps that reach into the view (at most 32) and the guard flashlights (D-053).
 - Shadow maps: spot lights use a 2D depth map. Point lights use a cube map. Every shadow-casting light keeps its map, redrawn only when something within its range moves (D-022, D-028). Guard flashlights are lights that move. Percentage-closer filtering.
 - Meshes are built in code (box, plane, cylinder, capsule, blocky humanoid). Batching by material.
 - Procedural textures are generated at startup (noise, stripes, panels) and uploaded once.
@@ -79,9 +79,9 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 
 ### world
 - Level loading from JSON into a scene: static boxes, doors, lights, props, guards' routes, entry points, triggers.
-- Collision geometry: axis-aligned boxes (ramps, stairs geometry and the spatial grid for broadphase are still to come).
+- Collision geometry: axis-aligned boxes. Stairs and ramps become boxes when a level loads (the spatial grid for broadphase is still to come).
 - Raycasts and capsule sweeps used by the player, guards, and the visibility system.
-- Navigation grid (0.5 m cells) generated from the geometry at load time, one per floor height (D-027). Cells in doorways are marked with their door.
+- Navigation grid (0.5 m cells) generated from the geometry at load time, layered so that one grid covers every floor (D-047). Cells in doorways are marked with their door.
 - Light data (position, colour, intensity, range, cone, shadow flag, on/off state).
 
 ### ai
@@ -90,13 +90,13 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 - Vision: view wedge test, then raycasts through the world, then detection builds up by `visibility x distanceFactor x motionFactor` (D-030).
 - Hearing: receives noise events, reduces the radius by walls and doors along the straight line (D-033).
 - Guard communication: alerts spread to nearby guards by event.
-- Cameras and dogs are variants of the same perception code with different parameters from `data/guards.json`.
+- Cameras (`ai/camera`, D-050) use the same perception code with their own parameters from `data/guards.json`; dogs will too.
 
 ### audio
 miniaudio device, a small mixer, a library of sounds synthesized at startup (footsteps per surface, doors, alarm, hum, radio tones), 3D positional playback with distance attenuation and a simple low-pass for occlusion. It knows nothing of the game: `game::Soundscape` decides what plays (D-044).
 
 ### game
-The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, game states (menu, briefing, loadout, playing, paused, debrief), save and load, difficulty settings. `Session` is split in two files: `session.cpp` runs the tick and `session_tools.cpp` the interactions and gadgets. A tick leaves behind sound cues that `Soundscape` plays.
+The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, which screen is up (`flow`), objectives (`mission`), pay and the save file (`progress`), the minimap (`minimap`), and later difficulty settings. `Session` is split in two files: `session.cpp` runs the tick and `session_tools.cpp` the interactions and gadgets. A tick leaves behind sound cues that `Soundscape` plays.
 
 ### ui
 HUD (see `docs/UI_SPEC.md`), menus, briefing screen. Dear ImGui is used for debug panels and the level editor only. The player-facing UI is drawn with the 2D batch and bitmap font.
@@ -153,7 +153,7 @@ game state   ->  ui (HUD) and render (interpolated transforms)
 
 - 60 fps at 1080p on a mid-range GPU. Frame budget 16.6 ms.
 - Update tick under 3 ms. Render under 10 ms.
-- At most 16 lights, 16 guards, 12 cameras.
+- At most 64 lights in a level (32 lamps drawn at once, 8 flashlights), 16 guards, 12 cameras.
 - Profile with Tracy (optional) before optimising. Do not optimise without a measurement.
 
 ## 9. Determinism

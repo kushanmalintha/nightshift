@@ -3,6 +3,8 @@
 #include <doctest/doctest.h>
 
 #include <glm/geometric.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/trigonometric.hpp>
 #include <glm/vec4.hpp>
 
 #include <cmath>
@@ -110,6 +112,33 @@ TEST_CASE("shadow maps are drawn once, then again only when a door in range move
 
     cache.reset(lights);
     CHECK(cache.update(boxes) == std::vector<std::size_t>{0, 1});
+}
+
+TEST_CASE("a map nobody wants stays out of date until somebody does") {
+    const std::vector<Light> lights{point({0, 1, 0}), point({0, 1, 1})};
+    ShadowCache cache;
+    cache.reset(lights);
+    const std::vector<bool> first{true, false};
+    const std::vector<bool> both{true, true};
+
+    CHECK(cache.update({}, &first) == std::vector<std::size_t>{0});
+    CHECK(cache.update({}, &first).empty());
+    CHECK(cache.update({}, &both) == std::vector<std::size_t>{1});
+}
+
+TEST_CASE("only lamps that can light the view are chosen, nearest first") {
+    // Looking down -Z from the origin.
+    const glm::mat4 view = glm::perspective(glm::radians(70.0f), 1.6f, 0.05f, 200.0f);
+    std::vector<Light> lights{point({0, 1, -30}), point({0, 1, -8}), point({0, 1, 40}),
+                              point({0, 1, -3}), point({0, 1, 2})};
+
+    // Behind and out of reach is left out; behind but reaching into view is kept.
+    CHECK(visibleLights(lights, {}, view, {0, 0, 0}, 8) ==
+          std::vector<std::size_t>{4, 3, 1, 0});
+    CHECK(visibleLights(lights, {}, view, {0, 0, 0}, 2) == std::vector<std::size_t>{4, 3});
+
+    const std::vector<float> off{1.0f, 1.0f, 1.0f, 0.0f};
+    CHECK(visibleLights(lights, off, view, {0, 0, 0}, 8) == std::vector<std::size_t>{4, 1, 0});
 }
 
 TEST_CASE("a light's map is drawn again when the light itself moves") {

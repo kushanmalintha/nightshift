@@ -10,6 +10,8 @@
 #include "game/hud_state.h"
 #include "game/interaction.h"
 #include "game/inventory.h"
+#include "game/minimap.h"
+#include "game/mission.h"
 #include "game/noise.h"
 #include "game/player.h"
 #include "world/level.h"
@@ -18,6 +20,7 @@
 
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace ns::game {
@@ -31,6 +34,9 @@ struct SessionSettings {
     world::FlickerSettings flicker;
     world::LightingSettings lighting;
     HudTimings hud;
+    Loadout loadout = defaultLoadout; // what was taken along
+    std::size_t entry = 0;            // into the level's entry points
+    MapSettings map;
 };
 
 // What the player asks for during one tick.
@@ -55,6 +61,12 @@ struct Busy {
     float duration = 0.0f;
 };
 
+// Where the player came from when getting into a locker.
+struct Hiding {
+    glm::vec3 from{};
+    float yawDegrees = 0.0f;
+};
+
 // The player's tools and what has been done with them.
 struct Kit {
     Inventory inventory;
@@ -66,6 +78,9 @@ struct Kit {
     std::vector<bool> fullLockers;
     std::optional<std::size_t> carried; // the guard whose body is being carried
     std::optional<Busy> busy;
+    std::vector<bool> takenItems;
+    std::vector<std::string> keycards;
+    std::optional<Hiding> hiding;
 };
 
 // What the banner says for guards in these states.
@@ -79,7 +94,7 @@ public:
     Session(const world::Level& level, const SessionSettings& settings, core::Logger& log);
 
     // One fixed tick, in the order of docs/ARCHITECTURE.md section 3. Nothing happens once
-    // the mission has failed.
+    // the mission has failed or is complete.
     void tick(const TickInput& input, float stepSeconds);
 
     // Goes back to the last checkpoint, with the world as it was there.
@@ -95,7 +110,15 @@ public:
     const Alarm& alarm() const { return alarm_; }
     const Kit& kit() const { return kit_; }
     std::span<const world::Terminal> terminals() const { return terminals_; }
+    std::span<const world::Item> items() const { return items_; }
+    std::span<const world::Lift> lifts() const { return lifts_; }
+    const Mission& mission() const { return mission_; }
     Failure failure() const { return failure_; }
+    // Every primary objective is done: the player got away.
+    bool complete() const { return mission_.complete(); }
+    // Time played, which going back to a checkpoint does not take off.
+    float missionSeconds() const { return static_cast<float>(seconds_); }
+    bool carries(Gadget gadget) const;
     // The last checkpoint reached, as an index into the level's; none before the first.
     std::optional<std::size_t> checkpoint() const { return checkpoint_; }
 
@@ -104,21 +127,24 @@ public:
 
     world::Pose pose() const;
     float visibility() const { return visibility_; } // this tick, 0 to 100
+    bool hiding() const { return kit_.hiding.has_value(); }
     float noiseMetres() const { return noiseMetres_; }
     std::span<const world::NoiseEvent> noises() const { return noises_; } // made this tick
     std::span<const SoundCue> cues() const { return cues_; }              // of this tick
 
-    // Everything for the HUD but the rings over the guards, which need a camera.
+    // Everything for the HUD but what needs a camera: the rings over the guards and the
+    // markers at the sides.
     HudState hud() const;
 
 private:
     struct Snapshot {
         world::World world;
-        std::vector<ai::Guard> guards;
+        ai::GuardSystem::Saved guards;
         Player player;
         Health health;
         Alarm alarm;
         Kit kit;
+        Mission mission;
     };
 
     // session_tools.cpp: interactions and gadgets.
@@ -129,6 +155,10 @@ private:
     void throwCoin();
     void updateBusy(const TickInput& input, float stepSeconds);
     void finish(const Interaction& what);
+    void takeItem(std::size_t item);
+    void rideLift(std::size_t lift);
+    void hideIn(std::size_t locker);
+    void leaveLocker();
     void updateCoins(float stepSeconds);
     void makeNoise(const glm::vec3& at, float radius, world::NoiseSource source);
     void cue(audio::Sound sound, const glm::vec3& at) { cues_.push_back({sound, at}); }
@@ -138,20 +168,30 @@ private:
     void lightGuards();
     void updateMission(float stepSeconds, bool& checkpointReached);
     bool reachCheckpoint();
-    Snapshot snapshot() const { return {world_, guards_.save(), player_, health_, alarm_, kit_}; }
+    std::optional<glm::vec3> goal() const; // where the current objective is
+    Snapshot snapshot() const {
+        return {world_, guards_.save(), player_, health_, alarm_, kit_, mission_};
+    }
 
     core::Logger& log_;
     SessionSettings settings_;
     std::vector<world::Checkpoint> checkpoints_;
     std::vector<world::Terminal> terminals_;
     std::vector<world::Locker> lockers_;
+    std::vector<world::Item> items_;
+    std::vector<world::Lift> lifts_;
+    std::vector<world::Zone> zones_;
+    int startMinutes_ = 0;
     world::World world_;
     ai::GuardSystem guards_; // needs world_
     Player player_;
     Health health_;
     Alarm alarm_;
     Kit kit_;
+    Mission mission_;
+    MapTracker map_;
     HudTracker hud_;
+    double seconds_ = 0.0;
     bool frozen_ = false;
     float visibility_ = 0.0f;
     float noiseMetres_ = 0.0f;

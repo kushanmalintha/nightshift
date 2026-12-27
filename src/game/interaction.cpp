@@ -4,6 +4,7 @@
 
 #include <glm/common.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 namespace ns::game {
@@ -14,6 +15,7 @@ constexpr float chest = 1.0f;       // the height a takedown is judged clear at
 constexpr float bodyWidth = 0.6f;   // of somebody lying down
 constexpr float bodyHeight = 0.35f;
 constexpr float surface = 0.02f;    // the thing looked at may itself be solid
+constexpr float itemReach = 0.3f;   // the box looked at is this much more than the item
 
 // How far along the view the box is, if it is within reach and nothing solid is in front.
 std::optional<float> seen(const InteractionScene& scene, const world::Aabb& box) {
@@ -81,10 +83,22 @@ std::optional<std::size_t> takedownTarget(const world::World& world,
 
 Interaction findInteraction(const InteractionScene& scene) {
     const world::World& world = scene.world;
-    if (!scene.carrying) {
+    if (!scene.carrying && scene.hasBaton) {
         if (const auto guard = takedownTarget(world, scene.guards, scene.feet, scene.yawDegrees,
                                               scene.baton)) {
             return {Action::TakeDown, *guard};
+        }
+    }
+    for (std::size_t i = 0; i < scene.items.size(); ++i) {
+        if (!(*scene.takenItems)[i] &&
+            seen(scene, world::Aabb::fromCenter(scene.items[i].position, glm::vec3(itemReach)))) {
+            return {Action::TakeItem, i};
+        }
+    }
+    for (std::size_t i = 0; i < scene.lifts.size(); ++i) {
+        if (seen(scene, world::Aabb::fromCenter(scene.lifts[i].panel,
+                                                glm::vec3(liftPanelSize)))) {
+            return {world.lockedDown() ? Action::LiftStopped : Action::RideLift, i};
         }
     }
     if (const auto wall = world.switchInView(scene.eye, scene.direction, scene.reach)) {
@@ -113,9 +127,24 @@ Interaction findInteraction(const InteractionScene& scene) {
                 return {Action::CarryBody, i};
             }
         }
+        for (std::size_t i = 0; i < scene.lockers.size(); ++i) {
+            const world::Locker& locker = scene.lockers[i];
+            const glm::vec3 centre = locker.position + glm::vec3(0.0f, locker.size.y * 0.5f, 0.0f);
+            if (!scene.fullLockers[i] &&
+                seen(scene, world::Aabb::fromCenter(centre, locker.size))) {
+                return {Action::HideSelf, i};
+            }
+        }
     }
     if (const auto door = world.doorInView(scene.eye, scene.direction, scene.reach)) {
         if (world.locked(*door)) {
+            // A card does not undo a lockdown.
+            const std::string& card = world.door(*door).keycard;
+            if (!world.sealed(*door) && !card.empty() &&
+                std::find(scene.keycards.begin(), scene.keycards.end(), card) !=
+                    scene.keycards.end()) {
+                return {Action::UseKeycard, *door};
+            }
             if (!scene.hasLockpick || scene.carrying) {
                 return {Action::LockedDoor, *door};
             }

@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 }
+}

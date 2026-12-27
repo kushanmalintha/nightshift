@@ -18,6 +18,9 @@ constexpr float handAhead = 0.3f;   // a coin leaves the hand this far from the 
 } // namespace
 
 Interaction Session::interaction() const {
+    if (hiding()) {
+        return {Action::LeaveLocker, 0};
+    }
     const InteractionScene scene{world_,
                                  guards_.guards(),
                                  terminals_,
@@ -30,8 +33,14 @@ Interaction Session::interaction() const {
                                  player_.look().yawDegrees(),
                                  settings_.player.interactReach,
                                  kit_.carried.has_value(),
-                                 kit_.inventory.has(Gadget::Lockpick),
-                                 settings_.gadgets.baton};
+                                 carries(Gadget::Lockpick) &&
+                                     kit_.inventory.has(Gadget::Lockpick),
+                                 settings_.gadgets.baton,
+                                 carries(Gadget::Baton),
+                                 items_,
+                                 &kit_.takenItems,
+                                 lifts_,
+                                 kit_.keycards};
     return findInteraction(scene);
 }
 
@@ -42,7 +51,7 @@ void Session::act(const TickInput& input) {
     if (input.use) {
         perform(interaction());
     }
-    if (input.fire && !kit_.busy && !kit_.carried) {
+    if (input.fire && !kit_.busy && !kit_.carried && !hiding() && carries(kit_.selected)) {
         useGadget();
     }
 }
@@ -102,6 +111,58 @@ void Session::perform(const Interaction& what) {
             cue(audio::Sound::BodyDrop, at);
         }
         break;
+    case Action::TakeItem: takeItem(i); break;
+    case Action::UseKeycard: {
+        world_.unlockDoor(i);
+        world_.useDoor(i);
+        const world::Aabb doorway = world_.doorway(i);
+        cue(audio::Sound::Unlock, (doorway.min + doorway.max) * 0.5f);
+        break;
+    }
+    case Action::RideLift: rideLift(i); break;
+    case Action::LiftStopped: log_.info("The lifts are stopped"); break;
+    case Action::HideSelf: hideIn(i); break;
+    case Action::LeaveLocker: leaveLocker(); break;
+    }
+}
+
+void Session::takeItem(std::size_t item) {
+    kit_.takenItems[item] = true;
+    if (items_[item].type == world::ItemType::Keycard) {
+        kit_.keycards.push_back(items_[item].keycard);
+    }
+    mission_.took(item);
+    cue(audio::Sound::Unlock, items_[item].position);
+    log_.info("Took {}", items_[item].name);
+}
+
+void Session::rideLift(std::size_t lift) {
+    const world::Lift& ride = lifts_[lift];
+    player_.teleport(ride.to, ride.facingDegrees);
+    // The doors are heard where they open.
+    makeNoise(ride.to, settings_.noise.lift, world::NoiseSource::Lift);
+    cue(audio::Sound::TerminalDone, ride.to);
+}
+
+void Session::hideIn(std::size_t locker) {
+    // No getting in while a guard is looking.
+    if (std::any_of(guards_.guards().begin(), guards_.guards().end(),
+                    [](const ai::Guard& guard) { return guard.seesPlayer(); })) {
+        return;
+    }
+    const glm::vec3& at = lockers_[locker].position;
+    const Hiding from{player_.feet(), player_.look().yawDegrees()};
+    const glm::vec3 out = from.from - at;
+    player_.teleport(at, core::yawOf(out.x, out.z));
+    kit_.hiding = from;
+    cue(audio::Sound::Locker, at);
+}
+
+void Session::leaveLocker() {
+    if (kit_.hiding) {
+        player_.teleport(kit_.hiding->from, player_.look().yawDegrees());
+        kit_.hiding.reset();
+        cue(audio::Sound::Locker, player_.feet());
     }
 }
 
@@ -135,6 +196,7 @@ void Session::useGadget() {
         }
         break;
     case Gadget::Lockpick: // used with the interaction key, at a locked door
+    case Gadget::Grapple:  // has done its work: it got the player in
     case Gadget::Count: break;
     }
 }
@@ -187,6 +249,7 @@ void Session::shootDart() {
         cue(audio::Sound::LampBreak, end);
     } else if (guard) {
         guards_.guard(*guard).sedate(dart.sleepSeconds);
+        mission_.guardDown();
         cue(audio::Sound::DartHit, end);
     } else if (wall) {
         cue(audio::Sound::DartHit, end);
@@ -259,10 +322,15 @@ void Session::finish(const Interaction& what) {
 
     if (what.action == Action::TakeDown) {
         guards_.guard(i).knockOut();
+        mission_.guardDown();
         cue(audio::Sound::Takedown, guards_.guards()[i].capsule().feet);
     } else if (what.action == Action::HackTerminal) {
         kit_.usedTerminals[i] = true;
-        open(terminals_[i].door);
+        if (terminals_[i].action == world::TerminalAction::DisableCamera) {
+            guards_.disableCamera(terminals_[i].camera);
+        } else {
+            open(terminals_[i].door);
+        }
         cue(audio::Sound::TerminalDone, terminals_[i].position);
     } else {
         open(i);

@@ -2,7 +2,7 @@
 
 // Blinn-Phong lighting from point and spot lights with filtered shadow maps.
 
-const int maxLights = 24; // keep in step with render::maxLights (lamps and flashlights)
+const int maxLights = 40; // keep in step with render::maxDrawnLights (lamps and flashlights)
 
 struct Light {
     vec3 position;

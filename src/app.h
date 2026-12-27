@@ -6,10 +6,12 @@
 #include "core/log.h"
 #include "game/app_config.h"
 #include "game/awareness.h"
+#include "game/flow.h"
 #include "game/free_camera.h"
 #include "game/gadget_config.h"
 #include "game/noise.h"
 #include "game/player.h"
+#include "game/progress.h"
 #include "game/session.h"
 #include "game/soundscape.h"
 #include "platform/window.h"
@@ -18,6 +20,7 @@
 #include "render/renderer.h"
 #include "ui/debug_overlay.h"
 #include "ui/hud_config.h"
+#include "ui/menus.h"
 #include "world/level.h"
 #include "world/noise_event.h"
 #include "world/world.h"
@@ -30,6 +33,13 @@
 
 namespace ns {
 
+// A camera put somewhere for a picture, instead of the player's eyes.
+struct Viewpoint {
+    glm::vec3 position{};
+    float yawDegrees = 0.0f;
+    float pitchDegrees = 0.0f;
+};
+
 struct RunOptions {
     std::optional<int> maxFrames;                     // exit after this many frames
     std::optional<std::filesystem::path> screenshot;  // saved from the last of those frames
@@ -37,6 +47,12 @@ struct RunOptions {
     bool captureMouse = true;                         // capture the cursor at startup
     bool vsync = true;                                // false to measure performance
     bool audio = true;                                // false to stay silent
+    // The screen to open on: main, briefing, loadout, play, pause, failed or debrief. With
+    // none, the main menu, or straight into play when a level is named.
+    std::optional<std::string> screen;
+    std::size_t entry = 0;                            // the entry point of those screens
+    std::optional<std::filesystem::path> saveDirectory; // instead of the user's own
+    std::optional<Viewpoint> view;
 };
 
 // The settings files of data/, apart from the level.
@@ -48,6 +64,7 @@ struct Settings {
     ai::GuardSettings guards;
     game::GadgetSettings gadgets;
     game::AudioSettings audio;
+    game::Economy economy;
 };
 
 // Owns the window and the systems, and runs the main loop.
@@ -61,9 +78,22 @@ public:
     int run(const RunOptions& options);
 
 private:
+    void openSave(const RunOptions& options);
+    void writeSave();
+    void openScreen(const RunOptions& options); // what --screen and --level ask for
     void handleInput();
+    void handleMenuInput();
+    void handlePlayInput();
+    void handleDebugKeys();
+    void act(game::FlowEvent event);
+    void startMission();
+    void endMission();    // back to the menus
+    void finishMission(); // it was completed: pay and record
+    void screenChanged(game::Screen from);
     void tick(float stepSeconds);
     void restart(); // from the last checkpoint
+    void drawMission(const RunOptions& options, platform::Size size, float alpha,
+                     ui::FrameStats& stats);
     std::vector<std::string> visibilityLines() const;
     std::vector<std::string> guardLines() const; // F3, on the debug panel
     std::vector<std::string> noiseLines() const; // F4, on the debug panel
@@ -72,7 +102,9 @@ private:
     std::vector<render::LineVertex> noiseDebugLines() const; // F4
     std::vector<render::Figure> guardFigures(float alpha) const;
     std::vector<render::GlowBox> glowBoxes(float alpha) const; // lamps, screens, coins
-    void drawInterface(platform::Size size, const render::CameraView& view, float alpha);
+    std::vector<render::FigurePart> props(float alpha) const;   // pickups, cameras, lifts
+    // The HUD while there is a mission, and the menu of the screen over it.
+    void drawInterface(platform::Size size, const render::CameraView* view, float alpha);
     game::PlayerInput readPlayerInput() const;
     game::MoveInput readFlyInput() const;
     std::string shadowViewName() const;
@@ -81,10 +113,12 @@ private:
     void saveScreenshot(const std::filesystem::path& path, platform::Size size);
 
     core::Logger& log_;
+    Settings settings_;
     game::AppConfig config_;
     game::PlayerConfig playerConfig_;
     game::NoiseSettings noise_;
     ui::HudConfig hudConfig_;
+    world::Level level_;
     std::filesystem::path root_;
 
     // Declaration order matters: everything below needs the window's OpenGL context,
@@ -101,7 +135,15 @@ private:
     std::optional<audio::Device> audioDevice_;
     std::optional<game::Soundscape> soundscape_;
 
-    game::Session session_;
+    game::SaveData save_;
+    std::filesystem::path savePath_; // empty: nothing is written
+    bool hasSave_ = false;
+    std::optional<game::Flow> flow_;       // set before the first frame
+    std::optional<game::Session> session_; // the mission being played, if one is
+    std::optional<game::Debrief> debrief_; // of the mission just completed
+    std::vector<ui::Rect> menuRects_;      // where the items of the screen are, as drawn
+    platform::CursorPosition cursor_{};
+    bool captureWanted_ = true;                  // the mouse is taken for looking while playing
     std::optional<game::FreeCamera> freeCamera_; // while set, the player is frozen
     // For the F4 view: a movement's ring lasts its tick, a single sound stays a moment.
     struct NoiseRing {
@@ -119,7 +161,7 @@ private:
     bool fireRequested_ = false;
     std::optional<game::Gadget> selectRequested_;
     std::optional<std::size_t> shadowView_; // light whose shadow map is on screen
-    bool showOverlay_ = true;
+    bool showOverlay_ = false; // F1; it would cover the objectives
     bool screenshotRequested_ = false;
 };
 

@@ -28,7 +28,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 {
   "version": 5,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
-  "level": "missions/greybox.json",
+  "level": "missions/mission_01.json",
   "camera": {
     "fovDegrees": 70,
     "mouseDegreesPerCount": 0.08,
@@ -62,18 +62,23 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "visibility": { "dimFrom": 34, "litFrom": 67, "smoothingSeconds": 0.15 },
   "noise": { "barMetres": [1, 3, 8, 14], "holdSeconds": 0.4 },
   "awareness": { "rangeMetres": 30, "aboveHeadMetres": 0.45, "ringRadius": 20, "ringWidth": 5 },
   "status": { "pulseSeconds": 1.2 },
   "damage": { "fadeSeconds": 1.5, "fullAtDamage": 25, "opacity": 0.55, "edgeShare": 0.22 },
   "messageSeconds": 2.0,
+  "minimap": {
+    "rememberSeconds": 5.0, "hearMetres": 12, "seeMetres": 30, "seeHalfDegrees": 55, "coneMetres": 6
+  },
+  "edgeMarker": { "rangeMetres": 20 },
+  "objectives": { "dimAfterSeconds": 3.0, "flashSeconds": 2.0 },
   "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D" }
 }
 ```
 
-`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter (and a single sound's ring in the F4 view). `awareness` is the ring over a guard: how near it shows without the guard being aware of the player, how far above the head it sits, and its size in pixels at a 900 pixel tall screen. `pulseSeconds` is one beat of the status banner while hunted or spotted. `damage` shapes the red edges: a blow of `fullAtDamage` turns them fully on, to `opacity`, reaching in `edgeShare` of the screen height, and they fade in `fadeSeconds`. `messageSeconds` is how long "checkpoint reached" stays.
+`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter (and a single sound's ring in the F4 view). `awareness` is the ring over a guard: how near it shows without the guard being aware of the player, how far above the head it sits, and its size in pixels at a 900 pixel tall screen. `pulseSeconds` is one beat of the status banner while hunted or spotted. `damage` shapes the red edges: a blow of `fullAtDamage` turns them fully on, to `opacity`, reaching in `edgeShare` of the screen height, and they fade in `fadeSeconds`. `messageSeconds` is how long "checkpoint reached" stays. `minimap`: a guard is put on the map while in sight (within `seeMetres` and `seeHalfDegrees` of the view) or making noise within `hearMetres`, stays `rememberSeconds` after, and its view cone is `coneMetres` long. `edgeMarker.rangeMetres` is how near an off-screen guard or camera must be to be marked. A done objective dims after `dimAfterSeconds`, and a new one flashes for `flashSeconds`.
 
 ## 1. player.json
 
@@ -116,10 +121,10 @@ Noise radius (metres) per action, and surface and wall modifiers.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "radius": {
     "crouchWalk": 3, "walk": 8, "run": 18, "land": 14,
-    "coin": 12, "dart": 5, "lockpick": 2
+    "coin": 12, "dart": 5, "lockpick": 2, "lift": 9
   },
   "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5, "glass": 1.0 },
   "closedDoorMultiplier": 0.4,
@@ -127,7 +132,7 @@ Noise radius (metres) per action, and surface and wall modifiers.
 }
 ```
 
-Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all four materials are required), `closedDoorMultiplier` `wallMultiplierPerMetre`, `dart` and `lockpick`. A thrown coin's radius is also scaled by the surface it lands on (D-042).
+Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all four materials are required), `closedDoorMultiplier` `wallMultiplierPerMetre`, `dart`, `lockpick` and `lift` (heard where the lift arrives). A thrown coin's radius is also scaled by the surface it lands on (D-042).
 
 A noise reaches `radius x sensitivity` metres in the open. Each closed door in the way multiplies that by `closedDoorMultiplier`, and solid wall by `wallMultiplierPerMetre` to the power of its thickness in metres (D-033).
 
@@ -135,8 +140,8 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 ```json
 {
-  "version": 4,
-  "navigation": { "cellSize": 0.5 },
+  "version": 5,
+  "navigation": { "cellSize": 0.5, "avoidAheadMetres": 1.2, "sidestepSpeed": 1.5, "clearance": 0.02 },
   "types": {
     "patrol": {
       "health": 100,
@@ -165,7 +170,14 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
     },
     "supervisor": { "inherits": "patrol", "vision": { "range": 20, "fovDegrees": 110 }, "walkSpeed": 3.0, "radioIntervalSeconds": 30 },
     "heavy": { "inherits": "patrol", "health": 200, "walkSpeed": 2.0, "vision": { "range": 15, "fovDegrees": 90 }, "hearing": { "sensitivity": 1.3 }, "dartsToSleep": 2 },
-    "camera": { "vision": { "range": 25, "fovDegrees": 70 }, "sweepDegrees": 90, "sweepSeconds": 6, "disabledByJammer": true },
+    "camera": {
+      "vision": {
+        "range": 25, "fovDegrees": 70, "detectSecondsAtFullLight5m": 1.2,
+        "unseenBelow": 10, "movingFactor": 1.3, "forgetSeconds": 3, "noticeAt": 0.2
+      },
+      "sweepDegrees": 90, "sweepSeconds": 6, "turnDegreesPerSecond": 90,
+      "holdSeconds": 6, "callRadius": 25, "callRepeatSeconds": 1.0
+    },
     "dog": { "health": 60, "walkSpeed": 5.0, "vision": { "range": 12, "fovDegrees": 120 }, "ignoresShadow": true }
   },
   "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2, "failWhenSeenBy": 3 }
@@ -182,7 +194,9 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 `alarm` is for the whole building (D-035, D-036): the alarm leads to lockdown after `lockdownAfterSeconds`, which brings `extraGuardsOnLockdown` of the level's reinforcements, and the mission fails when `failWhenSeenBy` guards see the player at once.
 
-Loaded so far (M9): `navigation`, `alarm`, and per type everything shown for `patrol` except `health` (nothing wears a guard down: one dart or one takedown is enough), all required. `inherits` and the other types are added with their enemies (M10 to M12); the shipped file has only `patrol`.
+`avoidAheadMetres`, `sidestepSpeed` and `clearance` are how guards keep out of each other's way (D-051). For the camera, `sweepDegrees` is from one end of the sweep to the other and `sweepSeconds` one way; `holdSeconds` is how long its alarm lasts after it loses sight, and it calls guards within `callRadius` every `callRepeatSeconds` (D-050).
+
+Loaded so far (M10): `navigation`, `alarm`, `types.camera` (needed by a level with cameras), and per guard type everything shown for `patrol` except `health` (nothing wears a guard down: one dart or one takedown is enough), all required. `inherits` and the other types are added with their enemies (M11 and M12); the shipped file has only `patrol` and `camera`.
 
 ## 4. gadgets.json
 
@@ -200,7 +214,7 @@ Loaded so far (M9): `navigation`, `alarm`, and per type everything shown for `pa
 
 `stunBaton`: a takedown takes `takedownSeconds`, needs the guard within `reach` metres and within `aimDegrees` of the view, and the player within the `behindDegrees` wedge at the guard's back. `swingSeconds` is the wait after a swing at nothing. `dartPistol`: the guard drops `sleepSeconds` after a hit, `range` is how far a dart flies, `cooldownSeconds` the wait between shots and `lampHitRadius` how near a lamp a dart must pass to break it. `lockpick`: `pickSecondsByTier` is the time for lock tiers 1 to 3, multiplied by `sealedMultiplier` for a door sealed by a lockdown (D-039). `coin`: thrown at `throwSpeed` m/s, `cooldownSeconds` between throws, and gone after `lifetimeSeconds`.
 
-Carry limits are in `player.json` and noise radii in `noise.json`. The other gadgets of the GDD (smoke bomb, jammer, grapple, sleep grenade), with their unlock missions and costs, are added with progression (M11 to M13).
+Carry limits are in `player.json` and noise radii in `noise.json`. The other gadgets of the GDD (smoke bomb, jammer, sleep grenade), with their unlock missions and costs, are added with progression (M11 to M13). The grappling hook is in the game as a loadout item with no settings (D-046).
 
 ## 4a. audio.json
 
@@ -245,135 +259,140 @@ What the player hears. What guards hear is `noise.json` (D-044).
 ```json
 {
   "version": 1,
-  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 },
-  "bonus": { "stayUnseen": 2000, "noOneHurt": 1000, "takeOnlyTarget": 500 },
-  "upgrades": {
-    "carryCoins":    { "levels": [{ "cost": 2000, "value": 15 }, { "cost": 4000, "value": 20 }] },
-    "lockpickSpeed": { "levels": [{ "cost": 3000, "multiplier": 0.8 }, { "cost": 6000, "multiplier": 0.6 }] },
-    "quietSteps":    { "levels": [{ "cost": 5000, "multiplier": 0.85 }, { "cost": 8000, "multiplier": 0.7 }] }
-  }
+  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 }
 }
 ```
 
+`missionPayout` is by level `id`; a level not listed pays nothing. Bonuses are written with their optional goals in the mission file (D-048). Upgrades are added with the shop (M13).
+
 ## 7. Mission and level file
 
-One file per mission. Geometry is made of primitives so levels can be written by hand or saved by the in-game editor.
+One file per mission. Geometry is made of primitives so levels can be written by hand or saved by the in-game editor. The example is cut down from `missions/mission_01.json`.
 
 ```json
 {
   "version": 1,
   "id": "mission_01",
   "name": "Meridian Tower",
-  "description": "Steal the Helix data core from the vault on floor 14.",
+  "description": "Break into the corporate tower and steal the Helix data core.",
   "seed": 1001,
   "ambientLight": 0.05,
+  "startClockMinutes": 134,
+  "targetSeconds": 900,
   "floors": [
-    { "id": "roof", "label": "ROOF", "y": 56.0 },
-    { "id": "f14", "label": "14 VAULT", "y": 52.0 }
+    { "id": "b1", "label": "B1 GARAGE", "y": 0 },
+    { "id": "f1", "label": "1 LOBBY", "y": 4 }
   ],
   "geometry": [
-    { "id": "f14_floor", "type": "box", "pos": [0, 52, 0], "size": [40, 0.3, 24], "material": "concrete", "floor": "f14" },
-    { "id": "f14_wall_n", "type": "box", "pos": [0, 54, -12], "size": [40, 4, 0.3], "material": "concrete", "floor": "f14" },
-    { "id": "stairs_a", "type": "stairs", "from": [18, 52, 0], "to": [18, 56, 0], "width": 2.0, "steps": 20, "material": "metal" }
+    { "id": "slab_b1", "type": "box", "pos": [0, -0.15, 0], "size": [32.3, 0.3, 20.3], "material": "concrete" },
+    { "id": "stair_a", "type": "stairs", "from": [15, 0, -8.4], "to": [11, 2, -8.4], "width": 1.4, "steps": 8, "material": "metal" }
   ],
   "doors": [
-    { "id": "d_vault", "pos": [10, 52, -6], "size": [1.2, 2.2, 0.15], "locked": true, "lockTier": 3, "keycard": null }
-  ],
-  "lights": [
-    { "id": "l_hall_1", "type": "spot", "pos": [0, 55.8, 0], "dir": [0, -1, 0], "color": [1.0, 0.9, 0.7], "intensity": 1.0, "range": 12, "coneDegrees": 70, "castsShadow": true, "switch": "sw_hall", "flicker": 0.0 }
-  ],
-  "switches": [
-    { "id": "sw_hall", "pos": [3, 53, -11.8], "controls": ["l_hall_1"] }
+    { "id": "d_vault", "pos": [-8, 17.1, -5.5], "size": [0.15, 2.2, 1.4], "locked": true, "lockTier": 3, "keycard": "vault" }
   ],
   "props": [
-    { "id": "desk_1", "type": "desk", "pos": [5, 52, 4], "rotationDegrees": 90 },
-    { "id": "locker_1", "type": "locker", "pos": [-8, 52, -11], "canHideBody": true }
+    { "id": "locker_14_w", "type": "locker", "pos": [-15.55, 16, 6.5], "rotationDegrees": 90, "canHideBody": true }
+  ],
+  "cameras": [
+    { "id": "cam_vault", "pos": [-6.4, 19.3, 9.65], "facingDegrees": 180 }
   ],
   "terminals": [
-    { "id": "term_1", "pos": [9, 52.8, -8], "action": "openDoor", "target": "d_vault", "hackSeconds": 6 }
+    { "id": "t_vault", "pos": [-7.73, 17.4, -3.9], "action": "openDoor", "target": "d_vault", "hackSeconds": 8 },
+    { "id": "t_camera", "pos": [4.7, 9.14, 4.6], "action": "disableCamera", "target": "cam_vault", "hackSeconds": 6 }
+  ],
+  "lights": [
+    { "id": "l_hall_14_a", "type": "spot", "pos": [0, 19.8, 0], "dir": [0, -1, 0], "color": [1.0, 0.9, 0.7], "intensity": 1.0, "range": 12, "coneDegrees": 70, "castsShadow": true, "flicker": 0.0, "fixture": true }
+  ],
+  "switches": [
+    { "id": "sw_14", "pos": [5.83, 17.25, 3.2], "controls": ["l_hall_14_a"] }
   ],
   "guards": [
     {
-      "id": "g1", "type": "patrol", "floor": "f14", "spawn": [-10, 52, 3],
+      "id": "g2", "type": "patrol", "spawn": [-5.5, 16, -8],
       "route": [
-        { "pos": [-10, 52, 3], "waitSeconds": 2, "lookDegrees": 90 },
-        { "pos": [10, 52, 3],  "waitSeconds": 4, "lookDegrees": 270 }
+        { "pos": [-5.5, 16, -8], "waitSeconds": 5, "lookDegrees": 90 },
+        { "pos": [-10, 16, 7.5], "waitSeconds": 4, "lookDegrees": 180 }
       ],
       "loop": "pingpong"
     }
   ],
-  "cameras": [
-    { "id": "c1", "pos": [-15, 55.5, -10], "facingDegrees": 45, "floor": "f14", "jammable": true }
+  "reinforcements": [
+    { "id": "r1", "type": "patrol", "spawn": [-14, 4, 7.5], "route": [{ "pos": [-14, 4, 7.5] }] }
   ],
-  "entryPoints": [
-    { "id": "e1", "name": "Roof vent", "pos": [14, 56, 8], "risk": "low", "requires": [] },
-    { "id": "e2", "name": "Window ledge, floor 12", "pos": [19.8, 48, 0], "risk": "medium", "requires": ["grapple"] },
-    { "id": "e3", "name": "Loading dock, basement", "pos": [-18, 0, 10], "risk": "medium", "requires": [] },
-    { "id": "e4", "name": "Lobby with stolen keycard", "pos": [0, 4, 20], "risk": "high", "requires": ["keycard"] }
+  "checkpoints": [{ "id": "cp_stair_0", "pos": [10.9, 0, -8.1] }],
+  "items": [
+    { "id": "helix_core", "type": "target", "name": "Helix data core", "pos": [-13, 17.14, -6] },
+    { "id": "cash_vault", "type": "loot", "name": "bearer bonds", "pos": [-15.25, 17.08, -3.4], "value": 1500 },
+    { "id": "keycard_vault", "type": "keycard", "name": "vault keycard", "pos": [8, 13, 5], "keycard": "vault" }
+  ],
+  "lifts": [
+    { "id": "lift_0_up", "panel": [9.2, 1.4, -9.81], "to": [8.5, 4, -8.5], "facingDegrees": 0, "label": "1 LOBBY" }
+  ],
+  "zones": [
+    { "id": "z_vault", "min": [-15.85, 15.5, -9.85], "max": [-8.15, 18, -2.15] },
+    { "id": "z_roof", "min": [-10, 19.5, 5], "max": [-6, 22, 8] }
   ],
   "objectives": {
     "primary": [
-      { "id": "reach_vault", "type": "reachArea", "area": "vault_zone", "text": "Reach the vault on floor 14" },
-      { "id": "steal_core", "type": "collect", "item": "helix_core", "text": "Steal the Helix data core" }
+      { "id": "reach_vault", "type": "reachArea", "areas": ["z_vault"], "text": "Reach the vault on floor 14" },
+      { "id": "steal_core", "type": "collect", "item": "helix_core", "text": "Steal the Helix data core" },
+      { "id": "escape", "type": "escape", "areas": ["z_roof"], "text": "Leave the way you can" }
     ],
     "optional": [
       { "id": "unseen", "type": "neverDetected", "bonus": 2000, "text": "Stay unseen" },
       { "id": "no_harm", "type": "noHarm", "bonus": 1000, "text": "No one hurt" },
-      { "id": "only_target", "type": "collectOnly", "item": "helix_core", "bonus": 500, "text": "Take only the target" }
+      { "id": "only_target", "type": "collectOnly", "bonus": 500, "text": "Take only the target" }
     ]
   },
-  "checkpoints": [
-    { "id": "cp1", "pos": [18, 52, 2] }
-  ],
-  "reinforcements": [
-    { "id": "r1", "type": "patrol", "spawn": [-18, 52, 0], "route": [{ "pos": [-18, 52, 0] }] }
-  ],
-  "zones": [
-    { "id": "vault_zone", "min": [8, 52, -10], "max": [14, 55, -4] }
+  "entryPoints": [
+    { "id": "e_ledge", "name": "Window ledge, floor 12", "pos": [-16.8, 12, 0], "facingDegrees": 270, "risk": "medium", "note": "Needs the grappling hook", "requires": ["grapple"] },
+    { "id": "e_lobby", "name": "Lobby with stolen keycard", "pos": [1.6, 4, 8.9], "facingDegrees": 180, "risk": "high", "note": "Fast, but two guards watch it", "grants": ["staff"] }
   ]
 }
 ```
 
 Field notes
-- `floors` give each floor a name and a base height. The briefing screen reads them to draw the building section.
-- `geometry.type`: `box`, `stairs`, `ramp`. Positions are the centre of a box. Materials: `concrete`, `carpet`, `metal`, `glass`.
-- `lights.type`: `point`, `spot`. `castsShadow` (optional) is true unless given. `flicker` (optional) is 0 to 1: the share of brightness a flickering lamp can lose. At most 16 lights are drawn.
-- `switches`: `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023). The whole `switches` list is optional.
+- `floors` (optional) give each storey a name and the height of its floor. The briefing draws the building section from them, and the minimap shows one at a time; a level without them has no minimap.
+- `geometry.type`: `box`, `stairs`, `ramp`. A box's `pos` is its centre. Materials: `concrete`, `carpet`, `metal`, `glass`. `stairs` and `ramp` climb from `from` to `to`, along X or along Z, `width` wide; stairs have `steps` steps of at most 0.3 m each, and a ramp works out its own (D-047).
+- `lights.type`: `point`, `spot`. `range` is where the light fades to zero, `coneDegrees` (spot lights) the full cone angle, and `dir` may have any length. `castsShadow` (optional) is true unless given. `flicker` (optional) is 0 to 1: the share of brightness a flickering lamp can lose. `fixture: false` draws no lamp, for light from outside. A level may have 64 lights (D-053).
+- `switches` (optional): `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023).
 - `seed` (optional, 1 if absent) seeds the random numbers of the level, such as flicker.
-- `route.loop`: `loop` (back to the first point), `pingpong` (reverse at the end), `once`.
-- `doors`: `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` (1 to 3, 1 if absent) sets how long the lock takes to pick. `keycard` is not read yet. The whole `doors` list is optional.
-- `props`: only `locker` is loaded; other types are skipped with a warning. `pos` is on the floor at the middle of the locker, which is 0.9 x 2.0 x 0.6 m and solid. `rotationDegrees` is rounded to a quarter turn. With `canHideBody` one body fits inside.
-- `terminals` (optional): `pos` is the middle of a small screen. `action` must be `openDoor`, `target` names the door and `hackSeconds` is how long E is held.
-- `lights`: `range` is where the light fades to zero. `coneDegrees` (spot lights) is the full cone angle. `dir` may have any length.
-- `entryPoints.facingDegrees` (optional) is the direction faced on arrival, measured like `lookDegrees`. The first entry point is the start position for now (D-019).
-- Loaded so far: `id`, `name`, `seed`, `ambientLight`, box `geometry`, `doors`, `switches`, `lights`, `locker` props, `terminals`, `guards`, `reinforcements`, `checkpoints` and `entryPoints`. `stairs` and `ramp` are skipped with a warning.
-- `guards`: `type` names a type in `guards.json`. `spawn` is where the guard starts; its height picks the floor the guard walks on (D-027). `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional, and `loop` is `loop` if absent. `floor` is not read yet. The whole `guards` list is optional. At most 8 flashlights give light.
+- `doors` (optional): `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` (1 to 3, 1 if absent) sets how long the lock takes to pick. `keycard` (optional) names the card that opens it.
+- `props` (optional): only `locker` is loaded; other types are skipped with a warning. `pos` is on the floor at the middle of the locker, which is 0.9 x 2.0 x 0.6 m and solid. `rotationDegrees` is rounded to a quarter turn. With `canHideBody` one body fits inside.
+- `cameras` (optional): `pos` is the lens and `facingDegrees` the middle of the sweep. Their settings are `types.camera` in `guards.json`.
+- `terminals` (optional): `pos` is the middle of a small screen. `action` is `openDoor` (`target` names a door) or `disableCamera` (`target` names a camera), and `hackSeconds` is how long E is held.
+- `guards` (optional): `type` names a type in `guards.json`. `spawn` is where the guard starts. `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional. `loop` is `loop` (back to the first point, and the default), `pingpong` (reverse at the end) or `once`. At most 8 flashlights give light.
 - `reinforcements` (optional) are written like `guards` and arrive during a lockdown, in the order listed.
 - `checkpoints` (optional): `pos` is on the floor (D-036).
-- `lookDegrees`: the direction the guard faces while waiting. 0 degrees is +Z, increasing clockwise seen from above.
-- `entryPoints.requires`: gadgets or items needed. The briefing screen greys out an entry whose requirements are not met.
-- `objectives.type`: `reachArea`, `collect`, `neverDetected`, `noHarm`, `collectOnly`, `escape`.
+- `lookDegrees` and every `facingDegrees`: 0 is +Z, increasing clockwise seen from above.
+- `items` (optional): `type` is `target`, `loot` (`value` is paid if taken) or `keycard` (`keycard` is the name doors ask for). `pos` is the middle.
+- `lifts` (optional): `panel` is the button, `to` where the player arrives (on the floor) and `label` the floor shown in the prompt (D-049).
+- `zones` (optional): boxes of space that objectives name.
+- `objectives` (optional): `type` is `reachArea` or `escape` (with `areas`), `collect` (with `item`), or, for optional ones, `neverDetected`, `noHarm` or `collectOnly`. `escape` counts only once the other primary goals are done, and the mission is complete when all primary goals are. A level without primary goals never completes.
+- `entryPoints` (at least one): `pos` is on the floor. `risk` is `low`, `medium` or `high`, and `note` a line for the briefing. `requires` lists gadget ids the loadout must hold (D-046), and `grants` the keycards the player arrives with.
+- `startClockMinutes` (optional) is the in-game time at the start, in minutes after midnight. `targetSeconds` (optional) is the time to beat for a medal.
 
 ## 8. Save file
 
-Stored in the user's save folder as `save_<slot>.json`.
+`%LOCALAPPDATA%\nightshift\save_1.json` (D-052).
 
 ```json
 {
   "version": 1,
-  "money": 12500,
-  "unlockedGadgets": ["stunBaton", "dartPistol", "lockpick", "coin"],
-  "upgrades": { "carryCoins": 1, "lockpickSpeed": 0, "quietSteps": 0 },
+  "money": 8500,
+  "unlockedGadgets": ["stunBaton", "dartPistol", "coin", "lockpick", "grapple"],
   "missions": {
-    "mission_01": { "completed": true, "bestTimeSeconds": 912, "medals": ["unseen"], "optionalsDone": ["unseen"] }
+    "mission_01": { "completed": true, "bestTimeSeconds": 912.5, "medals": ["unseen", "noTakedowns"], "optionalsDone": ["unseen", "no_harm"] }
   },
   "settings": { "difficulty": "normal" }
 }
 ```
 
+`medals` are `unseen`, `noTakedowns` and `underTime`. `difficulty` is kept but nothing reads it yet.
+
 ## 9. Settings file
 
-`settings.json` in the user's config folder: resolution, fullscreen, vsync, mouse sensitivity, invert Y, field of view, master, effects and music volume, key bindings, colour-blind mode.
+Not built yet (M13). `settings.json` in the user's config folder: resolution, fullscreen, vsync, mouse sensitivity, invert Y, field of view, master, effects and music volume, key bindings, colour-blind mode.
 
 ## 10. Validation rules
 
