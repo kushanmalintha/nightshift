@@ -1,0 +1,135 @@
+# NIGHTSHIFT: UI Specification
+
+The mockups are in `docs/ui/` (`hud.png`, `briefing.png`). Layout numbers below use a 1600 x 900 reference screen. Scale to the real resolution with a single UI scale factor (screen height / 900), keep a 32 px margin at that scale, and support 16:9 to 21:9 by anchoring elements to screen edges.
+
+## 1. Principles
+
+1. The HUD stays quiet. Almost everything is small, dark and edge-anchored. The centre of the screen stays clear.
+2. The player must read their own exposure at a glance (visibility meter, noise meter, status banner).
+3. Never rely on colour alone. Pair colour with shape, text or position.
+4. Every number on screen comes from game state, never from separate UI logic.
+5. Panels are semi-transparent dark blocks with a 1 px light border and 4 px corners.
+
+## 2. Style tokens
+
+| Token | Value | Use |
+|---|---|---|
+| Panel background | `rgba(8, 12, 16, 0.72)` | All HUD panels |
+| Panel border | `rgba(255, 255, 255, 0.12)` | All panels |
+| Text primary | `#E6EDF3` | Main text |
+| Text secondary | `#B4C3CE` | Supporting text |
+| Text muted | `#9FB0BC` | Labels |
+| Accent (ice blue) | `#8FD3FF` | Undetected state, selection, meters, primary buttons |
+| Warning (amber) | `#FFB454` | Suspicious, medium risk |
+| Danger (red) | `#FF4A3D` / `#FF7A6A` | Alert, cameras, guards, high risk |
+| Success (green) | `#7BE0A8` | Low risk, completed |
+
+Accent colour should be one setting so a colour-blind mode can swap the palette.
+
+Typography: a condensed display face for numbers and titles, and a monospace face for small labels (uppercase, wide letter spacing). In the game both come from the embedded bitmap font, so generate a clean pixel font at 2 sizes of scaling. Minimum label size 12 px at reference scale, and scale up with the UI scale setting.
+
+## 3. In-game HUD (`docs/ui/hud.png`)
+
+### 3.1 Objectives (top left)
+Panel 360 px wide at (32, 28). Title "OBJECTIVES". Primary goals first, larger text; the current goal is bold with an accent square marker. "OPTIONAL" section below. Markers: empty square (not done), filled square (done). Completed items stay for 3 s then dim. A new objective flashes for 2 s.
+
+### 3.2 Status banner (top centre)
+Panel 360 px wide, centred, top 28. Large word with an eye icon, and a line below: "N OF M GUARDS ALERTED".
+
+| State | Text | Colour and icon |
+|---|---|---|
+| No guard suspicious | UNDETECTED | Accent, crossed-out eye |
+| Any guard Suspicious | SUSPECTED | Amber, open eye |
+| Any guard Searching | HUNTED | Amber, pulsing |
+| Any guard Alert | SPOTTED | Red, pulsing, alarm icon |
+| Lockdown | LOCKDOWN | Red, solid, with countdown |
+
+### 3.3 Minimap and clock (top right)
+Minimap 220 x 220 at the top right, showing the current floor label, walls, the player (accent arrow), guards (triangles with view cones, colour by state: grey calm, amber suspicious or searching, red alert), cameras (red dot with cone), the objective (white square). Below it a panel with the in-game clock (left, small) and elapsed mission time (right, large). Only guards the player has seen or heard are shown. Cones are shown only for guards currently seen.
+
+### 3.4 Visibility meter (bottom left)
+Panel 420 px wide at (32, bottom 32). Label "VISIBILITY" with the band name on the right (HIDDEN, IN SHADOW, DIM, LIT). Large number (0 to 100, percent). A segmented bar of 20 segments. Scale under the bar: HIDDEN, DIM, LIT at thirds.
+
+| Value | Band label | Bar colour |
+|---|---|---|
+| 0 to 33 | IN SHADOW | Accent |
+| 34 to 66 | DIM | Amber |
+| 67 to 100 | LIT | Red |
+
+The bar colour changes and the band label changes together, so colour is never the only signal. The value smooths over 0.15 s.
+
+### 3.5 Noise meter and stance (same panel)
+Five rising bars. Lit bars show the current noise level.
+
+| Bars | Radius | Typical action |
+|---|---|---|
+| 1 | 1 m or less | Standing still |
+| 2 | up to 3 m | Crouch-walking |
+| 3 | up to 8 m | Walking |
+| 4 | up to 14 m | Landing, fast movement |
+| 5 | 15 m or more | Running |
+
+Label "NOISE" with LOW, MEDIUM, HIGH. Stance tag to the right: STANDING, CROUCHING, RUNNING.
+
+### 3.6 Gadget slots (bottom right)
+Four 76 x 76 slots with 10 px gaps, numbered 1 to 4, with an icon and the count at the bottom right. The selected slot has a 2 px accent border and a tinted fill. A one-line hint above the row describes the selected gadget. A slot with zero items is dimmed. Cooldowns show as a fill sweep.
+
+### 3.7 Guard awareness indicator (in the world)
+A ring above a guard's head that fills as detection builds, with an icon:
+
+| State | Icon | Ring colour |
+|---|---|---|
+| Noticing | question mark | Amber, fills with detection |
+| Searching | question mark | Amber, full |
+| Alert | exclamation mark | Red, full |
+
+Label under it (SUSPICIOUS, SEARCHING, ALERT) in the small monospace style. Visible within 30 m and in line of sight, or for any guard that is aware of the player.
+
+### 3.8 Off-screen guard marker (left and right edge)
+A small panel with an arrow and the distance (for example "GUARD 14 M"), shown for guards that are close (within 20 m), aware of the player, and off screen. The arrow points to their direction.
+
+### 3.9 Interaction prompt (centre, below the crosshair)
+Key cap on the left (white square, black letter) and a label ("Hack terminal"). For held actions, a thin progress bar fills under the label. The prompt appears within 2.5 m of an interactable object in view.
+
+### 3.10 Crosshair
+A 8 px dot at the screen centre. It becomes a small ring when over an interactable object.
+
+### 3.11 Damage feedback
+A red vignette that scales with recent damage (fades over 1.5 s). Heartbeat audio at health below 25.
+
+## 4. Mission briefing (`docs/ui/briefing.png`)
+
+Left column: mission number and title, short description, an objectives panel (primary, optional with bonus amounts), and four entry point cards. Each card has a number, name, a one-line note, and a risk tag (LOW RISK green, MEDIUM amber, HIGH RISK red). The selected card has a 2 px accent border and a tinted fill. A card whose requirements are missing is dimmed and shows what is needed.
+
+Right: building section drawn from the level's `floors`. Each floor is a labelled slab with a guard count at its top left. Guard positions are shown as red dots at their route start points. Entry points are numbered circles on the building edge. The target is an amber diamond. The route from the selected entry to the target is a dashed accent line. Legend in the top right: TARGET, GUARDS, ENTRY.
+
+Buttons bottom right: BACK (outline) and CONTINUE TO LOADOUT (filled accent). Keyboard and gamepad navigation, with a visible focus outline.
+
+## 5. Screens still to design
+
+| Screen | Notes |
+|---|---|
+| Main menu | Title, Continue, New Game, Loadout, Settings, Quit. Station backdrop |
+| Loadout | Pick 4 gadget slots from owned items, show carry counts, show entry point requirements |
+| Pause menu | Resume, Restart from checkpoint, Settings, Abandon mission |
+| Debrief | Payout, bonuses, medals, time, unlocks, "Continue" |
+| Mission failed | Reason (health, three guards), Retry from checkpoint, Abandon |
+| Settings | Controls, audio, graphics, accessibility |
+| Upgrade shop | Gadgets and upgrades with costs |
+
+Design these in the same style before building them.
+
+## 6. Accessibility
+
+- Colour-blind mode swaps accent, amber and red for a safe palette and keeps all icons and labels.
+- UI scale setting from 80% to 150%.
+- Subtitles for important sounds (alarm, radio) in a small text line.
+- Remappable controls. Hold-to-toggle options for crouch and run.
+- Reduce motion option turns off pulsing and screen shake.
+
+## 7. Implementation notes
+
+- Draw the HUD with the 2D batch and bitmap font in `render`. Layout code lives in `ui`.
+- `ui` reads a `HudState` struct built by `game` each tick. It never reads AI or world objects directly.
+- All text and numbers are formatted in one place so they can be localised later.
+- The in-game level editor and debug panels use Dear ImGui and do not follow this style.

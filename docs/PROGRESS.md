@@ -1,0 +1,65 @@
+# NIGHTSHIFT: Progress
+
+Claude Code: read this file at the start of every session and update it at the end. Keep it short and current. Move finished detail into the session log, not the status block.
+
+## Status
+
+- Current milestone: **M1: Window and a lit cube**
+- State: not started (M0 complete)
+- Last updated: 2026-12-27
+- Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
+- Tests: 7 of 7 pass in debug and release
+
+## Milestone checklist
+
+- [x] M0 Project setup
+- [ ] M1 Window and a lit cube
+- [ ] M2 First-person camera and greybox world
+- [ ] M3 Collision and player movement
+- [ ] M4 Shadow-mapped lighting
+- [ ] M5 Visibility meter
+- [ ] M6 Patrolling guard
+- [ ] M7 Senses
+- [ ] M8 Alert state machine
+- [ ] M9 Interactions, gadgets and audio
+- [ ] M10 Mission 1 playable
+- [ ] M11 Missions 2 and 3
+- [ ] M12 Missions 4 to 6
+- [ ] M13 Progression and polish
+- [ ] M14 Release preparation
+
+## In progress
+
+Nothing yet.
+
+## Next step
+
+Start M1. Add `glfw3`, `glad`, `glm` and `imgui` to `vcpkg.json`. Open a GLFW window with an OpenGL 4.5 context, then add the shader loader, fixed timestep loop, ImGui overlay and a lit cube.
+
+## Known issues
+
+| ID | Description | How to reproduce | Priority | Status |
+|---|---|---|---|---|
+| K-001 | The project is inside OneDrive, so `build/` is synced too. This can slow builds or lock files. | Build with OneDrive sync running | low | Open |
+| K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Open |
+
+## Open questions
+
+1. Mission 1, entry point 2 (window ledge) needs the grappling hook, which unlocks in Mission 3. Options: give the hook in Mission 1, or replace entry 2 with a service lift. Decide and record in `DECISIONS.md`.
+2. Bitmap font style for the HUD: generate in code from a small embedded pixel font. Confirm the look against `docs/ui/`.
+
+## Session log
+
+Add the newest entry at the top.
+
+### 2026-12-27: M0 Project setup
+- Installed VS 2026 Build Tools, CMake and vcpkg (`VCPKG_ROOT` is a user variable).
+- Added CMake presets, vcpkg manifest with a pinned baseline, one static library per module, logger, `NS_ASSERT` and 7 tests.
+- Initialised the git repository (branch `main`).
+- Decision D-013: the logger is an object, not a global.
+- Next: begin M1.
+
+### (date): Project documents created
+- Wrote CLAUDE.md, GDD, ARCHITECTURE, ROADMAP, PROGRESS, DECISIONS, TESTING, DATA_FORMATS and UI_SPEC.
+- Added UI mockup images to `docs/ui/`.
+- Next: begin M0.

@@ -1,0 +1,161 @@
+# NIGHTSHIFT: Architecture
+
+This describes how the code is organised. If you change a structural rule, record it in `docs/DECISIONS.md` and update this file.
+
+## 1. Overview
+
+One executable. A single-threaded main loop at first. Systems are plain C++ classes owned by an `App` object. There is no engine layer and no ECS library. Entities are simple structs held in typed vectors.
+
+```
+                 +-----------------------------+
+                 |            game             |  player, gadgets, missions, states
+                 +--+--------+--------+-----+--+
+                    |        |        |     |
+        +-----------+  +-----+--+  +--+---+ +--------+
+        |  render   |  | world  |  |  ai  | | audio  |
+        +-----+-----+  +---+----+  +--+---+ +----+---+
+              |            |          |          |
+              +------------+----+-----+----------+
+                                |
+                      +---------+---------+
+                      |  core    platform |
+                      +-------------------+
+                      ui sits beside game, drawing HUD through render
+```
+
+## 2. Dependency rules
+
+- `platform` and `core` depend on nothing else in the project.
+- `render`, `world`, `ai`, `audio` depend only on `core` (and `platform` where needed). `ai` may read `world` (geometry, navigation, lights). `render` may read `world` (to draw it).
+- `game` depends on all of the above.
+- `ui` depends on `render`, `core` and reads state from `game` through plain data structs.
+- `tools` (level editor) depends on `world`, `render`, `ui`.
+- No cycles. Systems talk to each other through the event bus or through read-only state structs, not by calling into each other's internals.
+
+## 3. Main loop
+
+Fixed timestep for logic, variable rate for rendering.
+
+```
+accumulator += frameTime (clamped to 0.25 s)
+while accumulator >= 1/60:
+    input.snapshot()
+    game.update(1/60)         // see update order below
+    accumulator -= 1/60
+alpha = accumulator * 60
+renderer.draw(game.state, alpha)   // interpolate transforms
+ui.draw()
+window.swap()
+```
+
+### Update order (per tick)
+
+1. Input to player intent (move, look, actions)
+2. Player movement and collision
+3. Interactions and gadgets (may emit noise events and world changes)
+4. World update (doors, lights, flicker, timers)
+5. Visibility system (compute the player's visibility value)
+6. Noise events are dispatched
+7. AI update (senses, state machine, navigation, movement)
+8. Mission update (objectives, alarm, lockdown, checkpoints)
+9. Audio update (listener and emitters)
+
+## 4. Modules
+
+### platform
+Window and OpenGL context (GLFW), keyboard, mouse and gamepad state, high-resolution timer, file reading. No game logic.
+
+### core
+Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, event bus (typed, synchronous), small utilities (handle types, ring buffers). Everything here is unit tested.
+
+### render
+- Forward renderer with one pass per shadow-casting light, then a main pass.
+- Shadow maps: spot lights use a 2D depth map. Point lights use a cube map. At most 4 shadow-casting lights per frame, chosen by distance and intensity. Percentage-closer filtering.
+- Meshes are built in code (box, plane, cylinder, capsule, blocky humanoid). Batching by material.
+- Procedural textures are generated at startup (noise, stripes, panels) and uploaded once.
+- 2D batch renderer and bitmap font for the HUD.
+- Debug draw: lines, spheres, cones (used by the AI and noise debug views).
+- Shader sources live in `shaders/` and are hot-reloadable in debug builds.
+
+### world
+- Level loading from JSON into a scene: static boxes, doors, lights, props, guards' routes, entry points, triggers.
+- Collision geometry: axis-aligned boxes plus simple ramps and stairs. Spatial grid for broadphase.
+- Raycasts and capsule sweeps used by the player, guards, and the visibility system.
+- Navigation grid (0.5 m cells) generated from the geometry at load time. A* with path smoothing. Doors are nodes that can be opened or locked.
+- Light data (position, colour, intensity, range, cone, shadow flag, on/off state).
+
+### ai
+- Guard brain: perception (vision and hearing), memory (last known position, alert level), state machine (see GDD section 8), steering along paths.
+- Vision: view cone test, then a raycast through the world, then detection builds up by `visibility x distanceFactor x motionFactor`.
+- Hearing: receives noise events, reduces the radius by walls and doors using a path-based or raycast-based attenuation.
+- Guard communication: alerts spread to nearby guards by event.
+- Cameras and dogs are variants of the same perception code with different parameters from `data/guards.json`.
+
+### audio
+miniaudio device, a small mixer, a library of sounds synthesized at startup (footsteps per surface, doors, alarm, hum, radio tones), 3D positional playback with distance attenuation and a simple low-pass for occlusion.
+
+### game
+Player controller, gadgets, interaction system, inventory, mission and objective logic, game states (menu, briefing, loadout, playing, paused, debrief), save and load, difficulty settings.
+
+### ui
+HUD (see `docs/UI_SPEC.md`), menus, briefing screen. Dear ImGui is used for debug panels and the level editor only. The player-facing UI is drawn with the 2D batch and bitmap font.
+
+### tools
+In-game level editor (ImGui): place boxes, lights, doors, guards and routes, and save to the level JSON.
+
+## 5. Key systems
+
+### Visibility
+```
+visibility(position, crouched, moving):
+    sum = ambient
+    for each light that reaches position:
+        if light.shadowFlag and raycast(light, position) is blocked: skip
+        sum += light.intensity * falloff(distance) * coneFactor
+    profile = crouched ? 0.6 : 1.0
+    profile *= moving ? 1.0 : 0.8
+    return clamp(sum * profile, 0, 1) * 100
+```
+The HUD meter and the AI read the same function. Evaluate it once per tick at the player's torso position and cache the result.
+
+### Noise events
+```
+struct NoiseEvent { vec3 pos; float radius; NoiseSource source; }
+```
+Emitted by movement, gadgets and interactions. The AI decides if a guard hears it. Debug mode draws the rings.
+
+### Guard state machine
+States: Calm, Suspicious, Searching, Alert, Returning. Transitions and timers come from `data/guards.json`. Each guard stores `awareness` (0 to 1), `lastKnownPlayerPos`, and `routeIndex`.
+
+### Save data
+Mission state, unlocked tools, money, settings. Plain JSON in the user's save folder.
+
+## 6. Data flow
+
+```
+data/*.json  ->  core::Config  ->  world / ai / game (read-only parameters)
+level json   ->  world::Level  ->  render (draw), ai (nav, lights), game (triggers)
+input        ->  game::Player  ->  noise events, interactions
+game state   ->  ui (HUD) and render (interpolated transforms)
+```
+
+## 7. Error handling and logging
+
+- Assertions in debug builds. Fail fast on programmer errors.
+- Load errors (bad JSON, missing file) are logged with file and field, and the game exits to the menu with a message. Never crash on bad data.
+- Logger levels: trace, debug, info, warn, error. Write to console and `logs/nightshift.log`.
+
+## 8. Performance budget
+
+- 60 fps at 1080p on a mid-range GPU. Frame budget 16.6 ms.
+- Update tick under 3 ms. Render under 10 ms.
+- At most 4 shadow-casting lights per frame, 16 guards, 12 cameras.
+- Profile with Tracy (optional) before optimising. Do not optimise without a measurement.
+
+## 9. Determinism
+
+Seed the RNG per mission. The AI must produce the same behaviour for the same inputs and seed. This makes scenario tests and bug reproduction possible (see `docs/TESTING.md`).
+
+## 10. Build structure
+
+One static library per module, plus the executable and one test executable. Targets: `nightshift_core`, `nightshift_platform`, `nightshift_render`, `nightshift_world`, `nightshift_ai`, `nightshift_audio`, `nightshift_game`, `nightshift_ui`, `nightshift` (exe), `nightshift_tests`. Warnings as errors in debug (`/W4 /WX`).

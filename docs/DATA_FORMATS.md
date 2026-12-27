@@ -1,0 +1,242 @@
+# NIGHTSHIFT: Data Formats
+
+All game data is JSON, loaded at startup with nlohmann/json. Units: metres, seconds, degrees (for angles in files). Y is up. Positions are `[x, y, z]`. Every file has a `"version"` integer. The loader must log the file name and field path for any error and must never crash on bad data.
+
+Files in `data/`:
+
+```
+data/
+  player.json
+  noise.json
+  guards.json
+  gadgets.json
+  difficulty.json
+  economy.json
+  missions/
+    mission_01.json
+```
+
+## 1. player.json
+
+```json
+{
+  "version": 1,
+  "health": 100,
+  "healthStep": 25,
+  "healthRegenPerSecond": 2.0,
+  "walkSpeed": 3.5,
+  "runSpeed": 6.0,
+  "crouchSpeed": 1.8,
+  "eyeHeightStanding": 1.65,
+  "eyeHeightCrouched": 1.0,
+  "capsuleRadius": 0.3,
+  "stepHeight": 0.3,
+  "jumpSpeed": 4.2,
+  "fallDamageStartsAt": 4.0,
+  "fallLethalAt": 12.0,
+  "carryLimits": { "coins": 10, "lockpicks": 3, "smokeBombs": 2, "jammers": 1, "darts": 6 },
+  "profileCrouched": 0.6,
+  "profileStill": 0.8
+}
+```
+
+## 2. noise.json
+
+Noise radius (metres) per action, and surface and wall modifiers.
+
+```json
+{
+  "version": 1,
+  "radius": {
+    "crouchWalk": 3, "walk": 8, "run": 18, "land": 14,
+    "coin": 12, "dart": 5, "lockpick": 2
+  },
+  "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5 },
+  "closedDoorMultiplier": 0.4,
+  "wallAttenuationPerMetre": 0.35
+}
+```
+
+## 3. guards.json
+
+```json
+{
+  "version": 1,
+  "types": {
+    "patrol": {
+      "health": 100,
+      "walkSpeed": 2.5, "searchSpeed": 3.0, "chaseSpeed": 4.5,
+      "vision": { "range": 18, "fovDegrees": 100, "closeAwareness": 3, "detectSecondsAtFullLight5m": 0.8 },
+      "hearing": { "sensitivity": 1.0 },
+      "timers": { "suspiciousSeconds": 4, "searchSeconds": 20, "alertLoseSightSeconds": 30, "returnToCalmSeconds": 5 },
+      "meleeDamage": 25
+    },
+    "supervisor": { "inherits": "patrol", "vision": { "range": 20, "fovDegrees": 110 }, "walkSpeed": 3.0, "radioIntervalSeconds": 30 },
+    "heavy": { "inherits": "patrol", "health": 200, "walkSpeed": 2.0, "vision": { "range": 15, "fovDegrees": 90 }, "hearing": { "sensitivity": 1.3 }, "dartsToSleep": 2 },
+    "camera": { "vision": { "range": 25, "fovDegrees": 70 }, "sweepDegrees": 90, "sweepSeconds": 6, "disabledByJammer": true },
+    "dog": { "health": 60, "walkSpeed": 5.0, "vision": { "range": 12, "fovDegrees": 120 }, "ignoresShadow": true }
+  },
+  "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2 }
+}
+```
+
+`inherits` copies a base type, then overrides the listed fields.
+
+## 4. gadgets.json
+
+```json
+{
+  "version": 1,
+  "gadgets": {
+    "stunBaton":   { "type": "melee", "takedownSeconds": 1.5, "fromBehindOnly": true, "unlockedAt": "start", "cost": 0 },
+    "dartPistol":  { "type": "ranged", "darts": 6, "sleepSeconds": 1.0, "range": 20, "unlockedAt": "start", "cost": 0 },
+    "lockpick":    { "type": "tool", "pickSecondsByTier": [3, 5, 8], "unlockedAt": "start", "cost": 0 },
+    "coin":        { "type": "throwable", "noiseRadius": 12, "unlockedAt": "start", "cost": 0 },
+    "smokeBomb":   { "type": "throwable", "radius": 4, "durationSeconds": 8, "unlockedAt": "mission_02", "cost": 4000 },
+    "jammer":      { "type": "device", "radius": 10, "durationSeconds": 15, "unlockedAt": "mission_02", "cost": 6000 },
+    "grapple":     { "type": "tool", "range": 15, "cooldownSeconds": 6, "unlockedAt": "mission_03", "cost": 9000 },
+    "sleepGrenade":{ "type": "throwable", "radius": 5, "sleepSeconds": 3, "unlockedAt": "mission_05", "cost": 12000 }
+  }
+}
+```
+
+## 5. difficulty.json
+
+```json
+{
+  "version": 1,
+  "modes": {
+    "easy":   { "detectionSpeed": 0.7, "guardCountMultiplier": 0.75, "checkpoints": "frequent" },
+    "normal": { "detectionSpeed": 1.0, "guardCountMultiplier": 1.0,  "checkpoints": "normal" },
+    "hard":   { "detectionSpeed": 1.4, "guardCountMultiplier": 1.25, "checkpoints": "rare" }
+  }
+}
+```
+
+## 6. economy.json
+
+```json
+{
+  "version": 1,
+  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 },
+  "bonus": { "stayUnseen": 2000, "noOneHurt": 1000, "takeOnlyTarget": 500 },
+  "upgrades": {
+    "carryCoins":    { "levels": [{ "cost": 2000, "value": 15 }, { "cost": 4000, "value": 20 }] },
+    "lockpickSpeed": { "levels": [{ "cost": 3000, "multiplier": 0.8 }, { "cost": 6000, "multiplier": 0.6 }] },
+    "quietSteps":    { "levels": [{ "cost": 5000, "multiplier": 0.85 }, { "cost": 8000, "multiplier": 0.7 }] }
+  }
+}
+```
+
+## 7. Mission and level file
+
+One file per mission. Geometry is made of primitives so levels can be written by hand or saved by the in-game editor.
+
+```json
+{
+  "version": 1,
+  "id": "mission_01",
+  "name": "Meridian Tower",
+  "description": "Steal the Helix data core from the vault on floor 14.",
+  "seed": 1001,
+  "ambientLight": 0.05,
+  "floors": [
+    { "id": "roof", "label": "ROOF", "y": 56.0 },
+    { "id": "f14", "label": "14 VAULT", "y": 52.0 }
+  ],
+  "geometry": [
+    { "id": "f14_floor", "type": "box", "pos": [0, 52, 0], "size": [40, 0.3, 24], "material": "concrete", "floor": "f14" },
+    { "id": "f14_wall_n", "type": "box", "pos": [0, 54, -12], "size": [40, 4, 0.3], "material": "concrete", "floor": "f14" },
+    { "id": "stairs_a", "type": "stairs", "from": [18, 52, 0], "to": [18, 56, 0], "width": 2.0, "steps": 20, "material": "metal" }
+  ],
+  "doors": [
+    { "id": "d_vault", "pos": [10, 52, -6], "size": [1.2, 2.2, 0.15], "locked": true, "lockTier": 3, "keycard": null }
+  ],
+  "lights": [
+    { "id": "l_hall_1", "type": "spot", "pos": [0, 55.8, 0], "dir": [0, -1, 0], "color": [1.0, 0.9, 0.7], "intensity": 1.0, "range": 12, "coneDegrees": 70, "castsShadow": true, "switch": "sw_hall", "flicker": 0.0 }
+  ],
+  "switches": [
+    { "id": "sw_hall", "pos": [3, 53, -11.8], "controls": ["l_hall_1"] }
+  ],
+  "props": [
+    { "id": "desk_1", "type": "desk", "pos": [5, 52, 4], "rotationDegrees": 90 },
+    { "id": "locker_1", "type": "locker", "pos": [-8, 52, -11], "canHideBody": true }
+  ],
+  "terminals": [
+    { "id": "term_1", "pos": [9, 52.8, -8], "action": "openDoor", "target": "d_vault", "hackSeconds": 6 }
+  ],
+  "guards": [
+    {
+      "id": "g1", "type": "patrol", "floor": "f14", "spawn": [-10, 52, 3],
+      "route": [
+        { "pos": [-10, 52, 3], "waitSeconds": 2, "lookDegrees": 90 },
+        { "pos": [10, 52, 3],  "waitSeconds": 4, "lookDegrees": 270 }
+      ],
+      "loop": "pingpong"
+    }
+  ],
+  "cameras": [
+    { "id": "c1", "pos": [-15, 55.5, -10], "facingDegrees": 45, "floor": "f14", "jammable": true }
+  ],
+  "entryPoints": [
+    { "id": "e1", "name": "Roof vent", "pos": [14, 56, 8], "risk": "low", "requires": [] },
+    { "id": "e2", "name": "Window ledge, floor 12", "pos": [19.8, 48, 0], "risk": "medium", "requires": ["grapple"] },
+    { "id": "e3", "name": "Loading dock, basement", "pos": [-18, 0, 10], "risk": "medium", "requires": [] },
+    { "id": "e4", "name": "Lobby with stolen keycard", "pos": [0, 4, 20], "risk": "high", "requires": ["keycard"] }
+  ],
+  "objectives": {
+    "primary": [
+      { "id": "reach_vault", "type": "reachArea", "area": "vault_zone", "text": "Reach the vault on floor 14" },
+      { "id": "steal_core", "type": "collect", "item": "helix_core", "text": "Steal the Helix data core" }
+    ],
+    "optional": [
+      { "id": "unseen", "type": "neverDetected", "bonus": 2000, "text": "Stay unseen" },
+      { "id": "no_harm", "type": "noHarm", "bonus": 1000, "text": "No one hurt" },
+      { "id": "only_target", "type": "collectOnly", "item": "helix_core", "bonus": 500, "text": "Take only the target" }
+    ]
+  },
+  "checkpoints": [
+    { "id": "cp1", "pos": [18, 52, 2] }
+  ],
+  "zones": [
+    { "id": "vault_zone", "min": [8, 52, -10], "max": [14, 55, -4] }
+  ]
+}
+```
+
+Field notes
+- `floors` give each floor a name and a base height. The briefing screen reads them to draw the building section.
+- `geometry.type`: `box`, `stairs`, `ramp`. Positions are the centre of a box. Materials: `concrete`, `carpet`, `metal`, `glass`.
+- `lights.type`: `point`, `spot`. `switch` links a light to a switch. `flicker` is 0 to 1.
+- `route.loop`: `loop` (back to the first point), `pingpong` (reverse at the end), `once`.
+- `lookDegrees`: the direction the guard faces while waiting. 0 degrees is +Z, increasing clockwise seen from above.
+- `entryPoints.requires`: gadgets or items needed. The briefing screen greys out an entry whose requirements are not met.
+- `objectives.type`: `reachArea`, `collect`, `neverDetected`, `noHarm`, `collectOnly`, `escape`.
+
+## 8. Save file
+
+Stored in the user's save folder as `save_<slot>.json`.
+
+```json
+{
+  "version": 1,
+  "money": 12500,
+  "unlockedGadgets": ["stunBaton", "dartPistol", "lockpick", "coin"],
+  "upgrades": { "carryCoins": 1, "lockpickSpeed": 0, "quietSteps": 0 },
+  "missions": {
+    "mission_01": { "completed": true, "bestTimeSeconds": 912, "medals": ["unseen"], "optionalsDone": ["unseen"] }
+  },
+  "settings": { "difficulty": "normal" }
+}
+```
+
+## 9. Settings file
+
+`settings.json` in the user's config folder: resolution, fullscreen, vsync, mouse sensitivity, invert Y, field of view, master, effects and music volume, key bindings, colour-blind mode.
+
+## 10. Validation rules
+
+- Unknown fields are ignored with a warning. Missing required fields are an error.
+- Numbers must be in sane ranges (for example `fovDegrees` 10 to 360). Out-of-range values are clamped with a warning.
+- Ids must be unique inside a file. References (`switch`, `target`, `area`) must resolve.
+- Bump `version` when a format changes, and write a migration or update this document.

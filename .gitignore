@@ -1,0 +1,11 @@
+# Build output
+build/
+vcpkg_installed/
+
+# Runtime output
+logs/
+screenshots/
+
+# Local editor and preset settings
+.vs/
+CMakeUserPresets.json
