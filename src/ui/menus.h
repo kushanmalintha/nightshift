@@ -11,6 +11,7 @@
 
 #include <string>
 #include <string_view>
+#include <span>
 #include <vector>
 
 namespace ns::ui {
@@ -32,6 +33,7 @@ struct MenuContext {
     const game::SaveData& save;
     const game::CarryLimits& carried;
     const game::Debrief* debrief = nullptr; // of the mission just finished
+    std::span<const world::Level> levels;   // of every mission of the campaign, in order
 };
 
 // Draws the screen the flow is on (docs/UI_SPEC.md sections 4 and 5) and returns where each

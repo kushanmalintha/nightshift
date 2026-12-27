@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "game/app_config.h"
 #include "game/awareness.h"
+#include "game/campaign.h"
 #include "game/flow.h"
 #include "game/free_camera.h"
 #include "game/gadget_config.h"
@@ -43,14 +44,15 @@ struct Viewpoint {
 struct RunOptions {
     std::optional<int> maxFrames;                     // exit after this many frames
     std::optional<std::filesystem::path> screenshot;  // saved from the last of those frames
-    std::optional<std::filesystem::path> level;       // replaces the level named in app.json
+    std::optional<std::filesystem::path> level;       // replaces the campaign
     bool captureMouse = true;                         // capture the cursor at startup
     bool vsync = true;                                // false to measure performance
     bool audio = true;                                // false to stay silent
-    // The screen to open on: main, briefing, loadout, play, pause, failed or debrief. With
+    // The screen to open on: main, missions, briefing, loadout, play, pause, failed or debrief. With
     // none, the main menu, or straight into play when a level is named.
     std::optional<std::string> screen;
     std::size_t entry = 0;                            // the entry point of those screens
+    std::size_t mission = 0;                          // and the mission of the campaign
     std::optional<std::filesystem::path> saveDirectory; // instead of the user's own
     std::optional<Viewpoint> view;
 };
@@ -70,9 +72,10 @@ struct Settings {
 // Owns the window and the systems, and runs the main loop.
 class App {
 public:
-    // Throws std::runtime_error if the window or renderer cannot be created.
-    App(core::Logger& log, const Settings& settings, const world::Level& level,
-        const std::filesystem::path& root);
+    // levels are those of the campaign's missions, in order. Throws std::runtime_error if
+    // the window or renderer cannot be created.
+    App(core::Logger& log, const Settings& settings, const game::Campaign& campaign,
+        std::vector<world::Level> levels, const std::filesystem::path& root);
 
     // Returns the process exit code.
     int run(const RunOptions& options);
@@ -89,6 +92,8 @@ private:
     void startMission();
     void endMission();    // back to the menus
     void finishMission(); // it was completed: pay and record
+    void showProgress();  // tells the menus what the save has opened
+    const world::Level& level() const; // of the mission chosen
     void screenChanged(game::Screen from);
     void tick(float stepSeconds);
     void restart(); // from the last checkpoint
@@ -119,7 +124,8 @@ private:
     game::PlayerConfig playerConfig_;
     game::NoiseSettings noise_;
     ui::HudConfig hudConfig_;
-    world::Level level_;
+    game::Campaign campaign_;
+    std::vector<world::Level> levels_; // one for each mission of the campaign
     std::filesystem::path root_;
 
     // Declaration order matters: everything below needs the window's OpenGL context,

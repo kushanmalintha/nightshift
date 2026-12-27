@@ -105,6 +105,7 @@ nightshift_add_module(game
     SOURCES
         src/game/app_config.cpp
         src/game/awareness.cpp
+        src/game/campaign.cpp
         src/game/grapple.cpp
         src/game/coins.cpp
         src/game/flow.cpp

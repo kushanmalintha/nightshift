@@ -24,7 +24,7 @@ TEST_CASE("the shipped data/app.json loads without warnings") {
     CHECK(config.window.width > 0);
     CHECK_FALSE(config.window.title.empty());
     CHECK(std::filesystem::exists(std::filesystem::path(NIGHTSHIFT_SOURCE_DIR) / "data" /
-                                  config.level));
+                                  config.campaign));
 }
 
 TEST_CASE("app config rejects a missing field and an unknown version") {
@@ -37,7 +37,7 @@ TEST_CASE("app config rejects a missing field and an unknown version") {
                          ns::core::ConfigError);
 
     auto future = shippedConfig();
-    future["version"] = 6;
+    future["version"] = 7;
     CHECK_THROWS_WITH_AS(ns::game::parseAppConfig(future, "app.json", warnings),
-                         "app.json: version: expected 5, found 6", ns::core::ConfigError);
+                         "app.json: version: expected 6, found 7", ns::core::ConfigError);
 }

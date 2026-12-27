@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "missions": [
+    {
+      "level": "missions/mission_01.json",
+      "gadgets": ["stunBaton", "dartPistol", "coin", "lockpick", "grapple"]
+    },
+    {
+      "level": "missions/mission_02.json",
+      "gadgets": ["smokeBomb", "jammer"]
+    }
+  ]
+}

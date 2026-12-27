@@ -1,7 +1,7 @@
 {
-  "version": 5,
+  "version": 6,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
-  "level": "missions/mission_01.json",
+  "campaign": "campaign.json",
   "camera": {
     "fovDegrees": 70,
     "mouseDegreesPerCount": 0.08,

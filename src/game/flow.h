@@ -10,13 +10,14 @@
 
 namespace ns::game {
 
-enum class Screen { MainMenu, Briefing, Loadout, Playing, Paused, Failed, Debrief };
+enum class Screen { MainMenu, Missions, Briefing, Loadout, Playing, Paused, Failed, Debrief };
 
 enum class Command {
     Continue,
     NewGame,
     Quit,
     Back,
+    SelectMission, // index: the mission
     SelectEntry,  // index: the entry point
     ToLoadout,
     ToggleGadget, // index: the gadget
@@ -45,12 +46,27 @@ enum class FlowEvent {
     LeaveMission, // the mission being played is over
 };
 
+// A mission as the menus need to know it.
+struct FlowMission {
+    std::vector<world::EntryPoint> entries;
+    bool open = true; // it can be played
+};
+
 // The screens of the game and the way between them (GDD section 3). Holds no window, so that
 // it can be tested.
 class Flow {
 public:
-    // hasSave: there is progress to continue.
-    Flow(std::vector<world::EntryPoint> entries, std::vector<Gadget> unlocked, bool hasSave);
+    // hasSave: there is progress to continue. With only one mission there is no screen to
+    // choose it on.
+    Flow(std::vector<FlowMission> missions, std::vector<Gadget> unlocked, bool hasSave);
+    Flow(std::vector<world::EntryPoint> entries, std::vector<Gadget> unlocked, bool hasSave)
+        : Flow(std::vector<FlowMission>{{std::move(entries)}}, std::move(unlocked), hasSave) {}
+
+    // What the save has got to: which missions can be played and the gadgets owned.
+    void setProgress(const std::vector<bool>& open, std::vector<Gadget> unlocked);
+    std::size_t mission() const { return mission_; } // the one chosen
+    std::size_t missionCount() const { return missions_.size(); }
+    bool open(std::size_t mission) const { return missions_[mission].open; }
 
     Screen screen() const { return screen_; }
     std::vector<MenuItem> items() const; // of this screen, in focus order
@@ -67,7 +83,7 @@ public:
     void startPlaying(); // past the menus, as --level does
 
     std::size_t entry() const { return entry_; }
-    const std::vector<world::EntryPoint>& entries() const { return entries_; }
+    const std::vector<world::EntryPoint>& entries() const { return missions_[mission_].entries; }
     bool selected(Gadget gadget) const;
     std::size_t selectedCount() const;
     bool unlocked(Gadget gadget) const;
@@ -80,7 +96,8 @@ public:
 private:
     void show(Screen screen);
 
-    std::vector<world::EntryPoint> entries_;
+    std::vector<FlowMission> missions_;
+    std::size_t mission_ = 0;
     std::vector<Gadget> unlocked_;
     std::vector<bool> chosen_; // per gadget
     Screen screen_ = Screen::MainMenu;

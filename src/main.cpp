@@ -42,11 +42,12 @@ ns::Viewpoint parseViewpoint(std::string_view text) {
 
 // --frames <n>          exit after n frames
 // --screenshot <file>   save the last of those frames as a PNG
-// --level <file>        load this level instead of the one in data/app.json
+// --level <file>        play only this level, with every gadget, instead of the campaign
 // --no-capture          leave the mouse free at startup
 // --no-vsync            draw as fast as possible, to measure performance
 // --no-audio            play no sound
-// --screen <name>       open on main, briefing, loadout, play, pause, failed or debrief
+// --screen <name>       open on main, missions, briefing, loadout, play, pause, failed or debrief
+// --mission <n>         with --screen, the mission of the campaign, counted from 1
 // --entry <n>           with --screen, the entry point, counted from 1
 // --save-dir <folder>   keep progress there instead of the user's own folder
 // --view <x,y,z,yaw,pitch>  look from there, for pictures
@@ -68,6 +69,7 @@ ns::RunOptions parseArguments(int argc, char** argv) {
         }
         if ((name != "--frames" && name != "--screenshot" && name != "--level" &&
              name != "--screen" && name != "--entry" && name != "--save-dir" &&
+             name != "--mission" &&
              name != "--view") ||
             i + 1 >= argc) {
             throw std::runtime_error(std::format("Unknown or incomplete argument: {}", name));
@@ -96,6 +98,8 @@ ns::RunOptions parseArguments(int argc, char** argv) {
         const int number = positive(value, name);
         if (name == "--entry") {
             options.entry = static_cast<std::size_t>(number - 1);
+        } else if (name == "--mission") {
+            options.mission = static_cast<std::size_t>(number - 1);
         } else {
             options.maxFrames = number;
         }
@@ -135,11 +139,23 @@ int main(int argc, char** argv) {
         ns::Settings settings;
         settings.app = ns::game::parseAppConfig(load("app.json"), "data/app.json", warnings);
         settings.app.window.vsync = settings.app.window.vsync && options.vsync;
-        const std::filesystem::path levelPath =
-            options.level ? *options.level : root / "data" / settings.app.level;
-        const auto levelJson = ns::core::loadJsonFile(levelPath);
-        const auto level =
-            ns::world::parseLevel(levelJson, levelPath.generic_string(), warnings);
+        ns::game::Campaign campaign = ns::game::parseCampaign(
+            load(settings.app.campaign.c_str()), "data/" + settings.app.campaign, warnings);
+        if (options.level) { // that one only, with everything there is
+            std::vector<ns::game::Gadget> all;
+            for (std::size_t i = 0; i < ns::game::gadgetCount; ++i) {
+                all.push_back(static_cast<ns::game::Gadget>(i));
+            }
+            campaign.missions = {{options.level->string(), all}};
+        }
+        std::vector<ns::world::Level> levels;
+        for (const ns::game::CampaignMission& mission : campaign.missions) {
+            const std::filesystem::path path = options.level
+                                                   ? std::filesystem::path(mission.level)
+                                                   : root / "data" / mission.level;
+            levels.push_back(ns::world::parseLevel(ns::core::loadJsonFile(path),
+                                                   path.generic_string(), warnings));
+        }
         settings.player =
             ns::game::parsePlayerConfig(load("player.json"), "data/player.json", warnings);
         settings.noise =
@@ -157,7 +173,7 @@ int main(int argc, char** argv) {
             log.warn("{}", warning);
         }
 
-        ns::App app(log, settings, level, root);
+        ns::App app(log, settings, campaign, std::move(levels), root);
         const int result = app.run(options);
         log.info("NIGHTSHIFT closing");
         return result;

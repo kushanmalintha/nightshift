@@ -47,18 +47,19 @@ constexpr int sampleRate = 48000;
 
 } // namespace
 
-App::App(core::Logger& log, const Settings& settings, const world::Level& level,
-         const std::filesystem::path& root)
+App::App(core::Logger& log, const Settings& settings, const game::Campaign& campaign,
+         std::vector<world::Level> levels, const std::filesystem::path& root)
     : log_(log),
       settings_(settings),
       config_(settings.app),
       playerConfig_(settings.player),
       noise_(settings.noise),
       hudConfig_(settings.hud),
-      level_(level),
+      campaign_(campaign),
+      levels_(std::move(levels)),
       root_(root),
       window_(windowDesc(settings.app.window)) {
-    mixer_.emplace(sampleRate, settings.audio.mix, level.seed);
+    mixer_.emplace(sampleRate, settings.audio.mix, levels_.front().seed);
     soundscape_.emplace(*mixer_, settings.audio.soundscape, settings.noise.sound,
                         settings.player.eyeHeightStanding);
     render::loadGl(&platform::Window::getGlProcAddress);
@@ -69,13 +70,16 @@ App::App(core::Logger& log, const Settings& settings, const world::Level& level,
     }
     renderer_.emplace(root_ / "shaders", config_.render, config_.lighting);
     canvasRenderer_.emplace(root_ / "shaders");
-    log_.info("Level \"{}\": {} boxes, {} doors, {} lights, {} guards", level.name,
-              level.boxes.size(), level.doors.size(), level.lights.size(), level.guards.size());
-    if (level.lights.size() > world::maxLights) {
-        log_.warn("Only the first {} lights are used", world::maxLights);
-    }
-    if (level.guards.size() + level.reinforcements.size() > world::maxFlashlights) {
-        log_.warn("Only the first {} flashlights give light", world::maxFlashlights);
+    for (const world::Level& level : levels_) {
+        log_.info("Level \"{}\": {} boxes, {} doors, {} lights, {} guards", level.name,
+                  level.boxes.size(), level.doors.size(), level.lights.size(),
+                  level.guards.size());
+        if (level.lights.size() > world::maxLights) {
+            log_.warn("Only the first {} lights are used", world::maxLights);
+        }
+        if (level.guards.size() + level.reinforcements.size() > world::maxFlashlights) {
+            log_.warn("Only the first {} flashlights give light", world::maxFlashlights);
+        }
     }
     if (debugBuild) {
         overlay_.emplace(window_.handle());
@@ -157,6 +161,18 @@ void App::openScreen(const RunOptions& options) {
     };
     choose(game::Command::NewGame);
     choose(game::Command::NewGame); // over a save it asks twice
+    if (screen == "missions" || options.mission > 0) { // as if the jobs before were done
+        std::vector<game::Gadget> all;
+        for (std::size_t i = 0; i < game::gadgetCount; ++i) {
+            all.push_back(static_cast<game::Gadget>(i));
+        }
+        flow_->setProgress(std::vector<bool>(levels_.size(), true), std::move(all));
+        flow_->escape(); // from the briefing to the missions
+        if (screen == "missions") {
+            return;
+        }
+        choose(game::Command::SelectMission, options.mission);
+    }
     choose(game::Command::SelectEntry, options.entry);
     if (screen == "briefing") {
         return;
@@ -176,7 +192,7 @@ void App::openScreen(const RunOptions& options) {
     } else if (screen == "failed") {
         flow_->missionFailed();
     } else if (screen == "debrief") {
-        debrief_ = game::debrief(level_, session_->mission(), session_->missionSeconds(),
+        debrief_ = game::debrief(level(), session_->mission(), session_->missionSeconds(),
                                  settings_.economy);
         flow_->missionComplete();
     } else if (screen != "play") {
@@ -184,12 +200,26 @@ void App::openScreen(const RunOptions& options) {
     }
 }
 
+const world::Level& App::level() const {
+    return levels_[flow_->mission()];
+}
+
+void App::showProgress() {
+    std::vector<std::string> ids;
+    for (const world::Level& level : levels_) {
+        ids.push_back(level.id);
+    }
+    const std::vector<bool> open = game::openMissions(ids, save_);
+    save_.unlocked = game::ownedGadgets(campaign_, open, save_);
+    flow_->setProgress(open, save_.unlocked);
+}
+
 void App::startMission() {
     game::SessionSettings settings = sessionSettings(settings_);
     settings.loadout = flow_->loadout();
     settings.entry = flow_->entry();
-    session_.emplace(level_, settings, log_);
-    renderer_->setLevel(level_, session_->guards().allFlashlights());
+    session_.emplace(level(), settings, log_);
+    renderer_->setLevel(level(), session_->guards().allFlashlights());
     soundscape_->reset(*session_);
     debrief_.reset();
     freeCamera_.reset();
@@ -208,9 +238,10 @@ void App::endMission() {
 }
 
 void App::finishMission() {
-    debrief_ = game::debrief(level_, session_->mission(), session_->missionSeconds(),
+    debrief_ = game::debrief(level(), session_->mission(), session_->missionSeconds(),
                              settings_.economy);
-    game::record(save_, level_.id, *debrief_);
+    game::record(save_, level().id, *debrief_);
+    showProgress();
     writeSave();
     log_.info("Paid {}", debrief_->total);
 }
@@ -222,6 +253,7 @@ void App::act(game::FlowEvent event) {
     case game::FlowEvent::NewGame:
         save_ = {};
         hasSave_ = true;
+        showProgress();
         writeSave();
         break;
     case game::FlowEvent::StartMission: startMission(); break;
@@ -446,7 +478,12 @@ int App::run(const RunOptions& options) {
     int shadowMapsDrawn = 0;
     captureWanted_ = options.captureMouse && !options.maxFrames;
     openSave(options);
-    flow_.emplace(level_.entryPoints, save_.unlocked, hasSave_);
+    std::vector<game::FlowMission> missions;
+    for (const world::Level& each : levels_) {
+        missions.push_back({each.entryPoints});
+    }
+    flow_.emplace(std::move(missions), save_.unlocked, hasSave_);
+    showProgress();
     openScreen(options);
     window_.setCursorCaptured(captureWanted_ && flow_->screen() == game::Screen::Playing);
     if (options.audio) {
@@ -891,8 +928,8 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
                                         hudConfig_.edgeRangeMetres);
         ui::drawHud(canvas_, state, hudConfig_, size.width, size.height);
     }
-    const ui::MenuContext context{level_, save_, playerConfig_.carryLimits,
-                                  debrief_ ? &*debrief_ : nullptr};
+    const ui::MenuContext context{level(), save_, playerConfig_.carryLimits,
+                                  debrief_ ? &*debrief_ : nullptr, levels_};
     menuRects_ = ui::drawMenu(canvas_, *flow_, context, hudConfig_, size.width, size.height);
     canvasRenderer_->draw(canvas_, size.width, size.height);
 }

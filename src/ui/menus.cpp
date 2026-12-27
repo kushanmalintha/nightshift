@@ -229,7 +229,10 @@ std::vector<Rect> mainMenu(Page& page, const Flow& flow, const MenuContext& cont
         page.textRight(1472, 420, money(context.save.money), 2, page.config.accent);
         float row = 470;
         for (const auto& [id, record] : context.save.missions) {
-            const std::string name = id == context.level.id ? context.level.name : id;
+            const auto level =
+                std::find_if(context.levels.begin(), context.levels.end(),
+                             [&](const world::Level& each) { return each.id == id; });
+            const std::string name = level != context.levels.end() ? level->name : id;
             page.text(928, row, name, 2, textPrimary);
             page.textRight(1472, row, "Best " + clockTime(record.bestTimeSeconds), 2,
                            textSecondary);
@@ -243,6 +246,52 @@ std::vector<Rect> mainMenu(Page& page, const Flow& flow, const MenuContext& cont
         }
     }
     page.text(100, 840, "ARROWS AND ENTER, OR THE MOUSE", 1.6f, textMuted, spaced);
+    return rects;
+}
+
+// The jobs, in order, and how far the player has got (section 4).
+std::vector<Rect> missionList(Page& page, const Flow& flow, const MenuContext& context) {
+    page.backdrop();
+    page.text(77, 56, "WHICH JOB TONIGHT", 1.6f, textMuted, spaced);
+    page.text(77, 82, "Jobs", 7, textPrimary);
+
+    std::vector<Rect> rects;
+    const auto items = flow.items();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const MenuItem& item = items[i];
+        const bool focused = flow.focus() == i;
+        if (item.command == Command::Back) {
+            rects.push_back(page.button(77, 805, 160, 56, item, focused, false));
+            continue;
+        }
+        const world::Level& level = context.levels[item.index];
+        const float top = 180 + static_cast<float>(item.index) * 104;
+        const float alpha = item.enabled ? 1.0f : 0.45f;
+        page.panel(77, top, 1459, 92);
+        page.badge(118, top + 46, item.index + 1, focused && item.enabled);
+        page.fitted(156, top + 18, level.name, 3.6f, 700,
+                    {textPrimary.r, textPrimary.g, textPrimary.b, alpha});
+        const std::vector<std::string> lines = wrap(level.description, page.fits(940, 1.6f));
+        if (!lines.empty()) {
+            page.fitted(156, top + 62, lines.front(), 1.6f, 940,
+                        {textMuted.r, textMuted.g, textMuted.b, alpha});
+        }
+
+        const auto record = context.save.missions.find(level.id);
+        const bool done = record != context.save.missions.end() && record->second.completed;
+        page.textRight(1512, top + 22,
+                       !item.enabled ? "LOCKED" : done ? "DONE" : "READY", 2,
+                       !item.enabled ? textMuted : done ? success : page.config.accent, spaced);
+        const std::string under =
+            !item.enabled ? "Finish the job before it"
+            : done        ? "Best " + clockTime(record->second.bestTimeSeconds)
+                          : std::format("{} guards on site", level.guards.size());
+        page.textRight(1512, top + 58, under, 1.6f, textSecondary);
+        if (focused) {
+            page.focusRing(77, top, 1459, 92);
+        }
+        rects.push_back(page.rect(77, top, 1459, 92));
+    }
     return rects;
 }
 
@@ -433,7 +482,11 @@ std::vector<Rect> loadout(Page& page, const Flow& flow, const MenuContext& conte
               std::format("{} of {} slots filled", flow.selectedCount(), game::slotCount), 2,
               flow.selectedCount() == game::slotCount ? page.config.accent : page.config.warning);
 
-    constexpr float cardWidth = 262, cardGap = 18, cardTop = 270;
+    // One card for each gadget there is, side by side across the page.
+    constexpr float cardGap = 12, cardTop = 270;
+    constexpr float cardWidth =
+        (1459 - cardGap * static_cast<float>(game::gadgetCount - 1)) /
+        static_cast<float>(game::gadgetCount);
     std::vector<Rect> rects;
     const auto items = flow.items();
     for (std::size_t i = 0; i < items.size(); ++i) {
@@ -467,8 +520,9 @@ std::vector<Rect> loadout(Page& page, const Flow& flow, const MenuContext& conte
         page.textCentred(left + cardWidth / 2, cardTop + 216,
                          count >= 0 ? std::format("carry {}", count) : std::string("one"), 1.6f,
                          textMuted);
-        page.textCentred(left + cardWidth / 2, cardTop + 260, chosen ? "PACKED" : "LEFT BEHIND",
-                         1.6f, chosen ? page.config.accent : textMuted, spaced);
+        page.fitted(left + cardWidth / 2, cardTop + 260,
+                    chosen ? "PACKED" : flow.unlocked(gadget) ? "LEFT BEHIND" : "NOT YOURS YET",
+                    1.6f, cardWidth - 12, chosen ? page.config.accent : textMuted, spaced, true);
         if (focused) {
             page.focusRing(left, cardTop, cardWidth, 300);
         }
@@ -597,6 +651,7 @@ std::vector<Rect> drawMenu(render::Canvas& canvas, const game::Flow& flow,
     Page page(canvas, config, width, height);
     switch (flow.screen()) {
     case Screen::MainMenu: return mainMenu(page, flow, context);
+    case Screen::Missions: return missionList(page, flow, context);
     case Screen::Briefing: return briefing(page, flow, context);
     case Screen::Loadout: return loadout(page, flow, context);
     case Screen::Paused: return paused(page, flow);

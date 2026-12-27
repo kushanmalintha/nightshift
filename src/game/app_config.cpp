@@ -16,13 +16,13 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 5) {
+    if (const int version = root.integer("version", 0, 1000000); version != 6) {
         throw core::ConfigError(
-            std::format("{}: version: expected 5, found {}", fileName, version));
+            std::format("{}: version: expected 6, found {}", fileName, version));
     }
 
     AppConfig config;
-    config.level = root.string("level");
+    config.campaign = root.string("campaign");
 
     auto window = root.object("window");
     config.window.width = window.integer("width", 320, 7680);

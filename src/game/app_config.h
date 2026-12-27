@@ -21,7 +21,7 @@ struct WindowConfig {
 // Contents of data/app.json.
 struct AppConfig {
     WindowConfig window;
-    std::string level; // path inside data/
+    std::string campaign; // path inside data/
     CameraSettings camera;
     render::RenderSettings render;
     world::FlickerSettings flicker;

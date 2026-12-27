@@ -21,8 +21,8 @@ const char* gadgetName(Gadget gadget) {
 
 } // namespace
 
-Flow::Flow(std::vector<world::EntryPoint> entries, std::vector<Gadget> unlocked, bool hasSave)
-    : entries_(std::move(entries)),
+Flow::Flow(std::vector<FlowMission> missions, std::vector<Gadget> unlocked, bool hasSave)
+    : missions_(std::move(missions)),
       unlocked_(std::move(unlocked)),
       chosen_(gadgetCount, false),
       hasSave_(hasSave) {
@@ -30,6 +30,16 @@ Flow::Flow(std::vector<world::EntryPoint> entries, std::vector<Gadget> unlocked,
         chosen_[static_cast<std::size_t>(gadget)] = this->unlocked(gadget);
     }
     show(Screen::MainMenu);
+}
+
+void Flow::setProgress(const std::vector<bool>& open, std::vector<Gadget> unlocked) {
+    for (std::size_t i = 0; i < missions_.size() && i < open.size(); ++i) {
+        missions_[i].open = open[i];
+    }
+    unlocked_ = std::move(unlocked);
+    for (std::size_t i = 0; i < gadgetCount; ++i) {
+        chosen_[i] = chosen_[i] && this->unlocked(static_cast<Gadget>(i));
+    }
 }
 
 bool Flow::unlocked(Gadget gadget) const {
@@ -56,10 +66,10 @@ Loadout Flow::loadout() const {
 }
 
 std::optional<Gadget> Flow::missing() const {
-    if (entry_ >= entries_.size()) {
+    if (entry_ >= entries().size()) {
         return std::nullopt;
     }
-    for (const std::string& need : entries_[entry_].requires_) {
+    for (const std::string& need : entries()[entry_].requires_) {
         const auto gadget = gadgetFromId(need);
         if (gadget && !selected(*gadget)) {
             return gadget;
@@ -79,16 +89,23 @@ std::vector<MenuItem> Flow::items() const {
             {Command::NewGame, 0, confirming_ ? "ERASE SAVE AND START" : "NEW GAME"});
         items.push_back({Command::Quit, 0, "QUIT"});
         break;
+    case Screen::Missions:
+        for (std::size_t i = 0; i < missions_.size(); ++i) {
+            items.push_back({Command::SelectMission, i, "MISSION " + std::to_string(i + 1),
+                             missions_[i].open});
+        }
+        items.push_back({Command::Back, 0, "BACK"});
+        break;
     case Screen::Briefing:
-        for (std::size_t i = 0; i < entries_.size(); ++i) {
+        for (std::size_t i = 0; i < entries().size(); ++i) {
             // Open only if what it needs is owned.
             const bool open = std::all_of(
-                entries_[i].requires_.begin(), entries_[i].requires_.end(),
+                entries()[i].requires_.begin(), entries()[i].requires_.end(),
                 [this](const std::string& need) {
                     const auto gadget = gadgetFromId(need);
                     return !gadget || unlocked(*gadget);
                 });
-            items.push_back({Command::SelectEntry, i, entries_[i].name, open});
+            items.push_back({Command::SelectEntry, i, entries()[i].name, open});
         }
         items.push_back({Command::Back, 0, "BACK"});
         items.push_back({Command::ToLoadout, 0, "CONTINUE TO LOADOUT"});
@@ -143,7 +160,9 @@ void Flow::show(Screen screen) {
     // Start on the way onward.
     for (std::size_t i = 0; i < all.size(); ++i) {
         const Command command = all[i].command;
-        if (command == Command::ToLoadout || (command == Command::Start && all[i].enabled)) {
+        // On the missions, the one furthest on.
+        if (command == Command::ToLoadout || (command == Command::Start && all[i].enabled) ||
+            (command == Command::SelectMission && all[i].enabled)) {
             focus_ = i;
         }
     }
@@ -157,23 +176,43 @@ FlowEvent Flow::choose(std::size_t item) {
     focus_ = item;
     const MenuItem& chosen = all[item];
     switch (chosen.command) {
-    case Command::Continue: show(Screen::Briefing); break;
+    case Command::Continue:
+        show(missions_.size() > 1 ? Screen::Missions : Screen::Briefing);
+        break;
     case Command::NewGame:
         if (hasSave_ && !confirming_) {
             confirming_ = true; // once more, to be sure
             break;
         }
         hasSave_ = true;
+        for (std::size_t i = 1; i < missions_.size(); ++i) {
+            missions_[i].open = false;
+        }
+        mission_ = 0;
+        entry_ = 0;
         show(Screen::Briefing);
         return FlowEvent::NewGame;
     case Command::Quit: return FlowEvent::Quit;
+    case Command::SelectMission:
+        if (mission_ != chosen.index) {
+            mission_ = chosen.index;
+            entry_ = 0;
+        }
+        show(Screen::Briefing);
+        break;
     case Command::SelectEntry: entry_ = chosen.index; break;
     case Command::ToLoadout: show(Screen::Loadout); break;
     case Command::ToggleGadget:
         chosen_[chosen.index] = !chosen_[chosen.index];
         break;
     case Command::Back:
-        show(screen_ == Screen::Loadout ? Screen::Briefing : Screen::MainMenu);
+        if (screen_ == Screen::Loadout) {
+            show(Screen::Briefing);
+        } else if (screen_ == Screen::Briefing && missions_.size() > 1) {
+            show(Screen::Missions);
+        } else {
+            show(Screen::MainMenu);
+        }
         break;
     case Command::Start: show(Screen::Playing); return FlowEvent::StartMission;
     case Command::Resume: show(Screen::Playing); break;
@@ -190,7 +229,10 @@ FlowEvent Flow::escape() {
     switch (screen_) {
     case Screen::Playing: show(Screen::Paused); break;
     case Screen::Paused: show(Screen::Playing); break;
-    case Screen::Briefing: show(Screen::MainMenu); break;
+    case Screen::Missions: show(Screen::MainMenu); break;
+    case Screen::Briefing:
+        show(missions_.size() > 1 ? Screen::Missions : Screen::MainMenu);
+        break;
     case Screen::Loadout: show(Screen::Briefing); break;
     case Screen::Failed: show(Screen::MainMenu); return FlowEvent::LeaveMission;
     case Screen::Debrief: show(Screen::MainMenu); return FlowEvent::LeaveMission;
