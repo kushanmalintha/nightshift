@@ -4,6 +4,7 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace ns::world {
 
@@ -66,7 +67,52 @@ void World::setFlashlights(std::span<const Light> flashlights) {
     flashlights_.assign(kept.begin(), kept.end());
 }
 
+void World::addSmoke(const glm::vec3& center, float radius, float seconds, float blockMetres) {
+    smoke_.push_back({center, radius, seconds, 0.0f, blockMetres});
+}
+
+bool World::smokeBetween(const glm::vec3& from, const glm::vec3& to) const {
+    const glm::vec3 line = to - from;
+    const float length = glm::length(line);
+    if (length < 1e-4f) {
+        return false;
+    }
+    const glm::vec3 direction = line / length;
+    for (const SmokeCloud& cloud : smoke_) {
+        // Where the line goes into the ball and comes out, as metres along it.
+        const float middle = glm::dot(cloud.center - from, direction);
+        const float off = glm::distance(cloud.center, from + direction * middle);
+        if (off >= cloud.radius) {
+            continue;
+        }
+        const float half = std::sqrt(cloud.radius * cloud.radius - off * off);
+        const float inside = std::min(length, middle + half) - std::max(0.0f, middle - half);
+        if (inside >= cloud.blockMetres) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void World::jam(const glm::vec3& center, float radius, float seconds) {
+    jamCenter_ = center;
+    jamRadius_ = radius;
+    jamLeft_ = seconds;
+}
+
+bool World::jammed(const glm::vec3& point) const {
+    return jamLeft_ > 0.0f && glm::distance(point, jamCenter_) <= jamRadius_;
+}
+
 void World::update(float stepSeconds, std::span<const Capsule> blockers) {
+    for (SmokeCloud& cloud : smoke_) {
+        cloud.age += stepSeconds;
+        cloud.secondsLeft -= stepSeconds;
+    }
+    std::erase_if(smoke_, [](const SmokeCloud& cloud) { return cloud.secondsLeft <= 0.0f; });
+    jamLeft_ = std::max(0.0f, jamLeft_ - stepSeconds);
+
+
     for (std::size_t i = 0; i < lights_.size(); ++i) {
         LampRuntime& lamp = lights_[i];
         if (lamp.flicker > 0.0f) {
@@ -201,6 +247,9 @@ LampLight World::lampLight(std::size_t index, const glm::vec3& point) const {
                          coneFactor(lamp, direction, lighting_);
     if (amount <= 0.0f) {
         return {};
+    }
+    if (smokeBetween(lamp.position, point)) {
+        return {0.0f, true};
     }
     if (lamp.castsShadow) {
         if (blockedBetween(solids_, lamp.position, point)) {

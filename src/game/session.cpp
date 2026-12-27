@@ -2,6 +2,9 @@
 
 #include "world/visibility.h"
 
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
+
 #include <algorithm>
 #include <cmath>
 
@@ -43,6 +46,7 @@ Session::Session(const world::Level& level, const SessionSettings& settings, cor
       lockers_(level.lockers),
       items_(level.items),
       lifts_(level.lifts),
+      anchors_(level.anchors),
       zones_(level.zones),
       startMinutes_(level.startMinutes),
       world_(level, settings.player.doorOpenSeconds, settings.flicker, settings.lighting),
@@ -52,6 +56,7 @@ Session::Session(const world::Level& level, const SessionSettings& settings, cor
       health_({settings.player.health, settings.player.healthStep,
                settings.player.healthRegenPerSecond}),
       alarm_(settings.guards.alarm.lockdownAfterSeconds),
+      security_(level.lasers, level.sensors, settings.guards.sensors),
       kit_{Inventory(settings.player.carryLimits)},
       mission_(level),
       map_(level, settings.map),
@@ -86,11 +91,18 @@ void Session::tick(const TickInput& input, float stepSeconds) {
     noises_.clear();
     cues_.clear();
     gadgetNoise_ = 0.0f;
-    kit_.cooldown = std::max(0.0f, kit_.cooldown - stepSeconds);
+    for (float& cooldown : kit_.cooldown) {
+        cooldown = std::max(0.0f, cooldown - stepSeconds);
+    }
     if (input.select && carries(*input.select)) {
         kit_.selected = *input.select;
     }
-    if (input.move && hiding()) {
+    const glm::vec3 feetBefore = player_.feet();
+    float moved = 0.0f; // along the floor by the player's own doing, this tick
+    if (kit_.pull) {
+        updatePull(stepSeconds);
+        moved = settings_.gadgets.grapple.pullSpeed * stepSeconds;
+    } else if (input.move && hiding()) {
         if (input.use) {
             leaveLocker();
         }
@@ -113,6 +125,8 @@ void Session::tick(const TickInput& input, float stepSeconds) {
             }
         }
         player_.update(move, solids, stepSeconds);
+        moved = glm::length(glm::vec2(player_.feet().x - feetBefore.x,
+                                      player_.feet().z - feetBefore.z));
         act(input);
     }
     updateBusy(input, stepSeconds);
@@ -143,6 +157,7 @@ void Session::tick(const TickInput& input, float stepSeconds) {
     if (struck > 0.0f) {
         cue(audio::Sound::Blow, player_.eyePosition(1.0f));
     }
+    updateSecurity(moved, stepSeconds);
     lightGuards();
     map_.update(world_, guards_, player_.eyePosition(1.0f), player_.look().yawDegrees(),
                 stepSeconds);
@@ -204,6 +219,23 @@ void Session::lightGuards() {
     world_.setBodies(guards_.shadowBoxes());
 }
 
+void Session::updateSecurity(float moved, float stepSeconds) {
+    const Intruder intruder{player_.capsule(), moved / stepSeconds, player_.landed()};
+    const SecurityReport report = security_.update(
+        world_, hiding() || frozen_ ? nullptr : &intruder, stepSeconds);
+    if (report.call) {
+        guards_.call(*report.call, settings_.guards.sensors.callRadius);
+    }
+    if (report.laser) {
+        log_.info("Laser {} tripped", security_.lasers()[*report.laser].id);
+        cue(audio::Sound::SensorTrip, player_.eyePosition(1.0f));
+    }
+    if (report.sensor) {
+        log_.info("Sensor {} tripped", security_.sensors()[*report.sensor].id);
+        cue(audio::Sound::SensorTrip, security_.sensors()[*report.sensor].position);
+    }
+}
+
 void Session::updateMission(float stepSeconds, bool& checkpointReached) {
     const auto alerted = std::find_if(
         guards_.guards().begin(), guards_.guards().end(),
@@ -211,7 +243,7 @@ void Session::updateMission(float stepSeconds, bool& checkpointReached) {
     const bool camera = std::any_of(
         guards_.cameras().begin(), guards_.cameras().end(),
         [](const ai::SecurityCamera& each) { return each.alarmed(); });
-    const bool raised = camera || alerted != guards_.guards().end();
+    const bool raised = camera || security_.ringing() || alerted != guards_.guards().end();
     if (raised) {
         mission_.detected();
     }
@@ -276,6 +308,7 @@ void Session::restart() {
     alarm_ = saved_->alarm;
     kit_ = saved_->kit;
     mission_ = saved_->mission;
+    security_ = saved_->security;
     map_.forget();
     failure_ = Failure::None;
     frozen_ = false;
@@ -307,11 +340,16 @@ HudState Session::hud() const {
         state.gadgets[i] = Inventory::counted(gadget) ? kit_.inventory.count(gadget) : -1;
     }
     state.selected = kit_.selected;
-    state.cooldown = kit_.cooldownFull > 0.0f ? kit_.cooldown / kit_.cooldownFull : 0.0f;
+    const auto selected = static_cast<std::size_t>(kit_.selected);
+    state.cooldown = kit_.cooldownFull[selected] > 0.0f
+                         ? kit_.cooldown[selected] / kit_.cooldownFull[selected]
+                         : 0.0f;
+    state.jamSeconds = world_.jamSecondsLeft();
     if (kit_.busy) {
         state.prompt = kit_.busy->what.action;
         state.progress = std::min(1.0f, kit_.busy->seconds / kit_.busy->duration);
-    } else if (!frozen_ && failure_ == Failure::None && !complete()) {
+    } else if (!frozen_ && !kit_.pull && failure_ == Failure::None && !complete()) {
+        state.grappleReady = grappleAim().has_value();
         const Interaction what = interaction();
         state.prompt = what.action;
         if (what.action == Action::TakeItem) {
@@ -336,7 +374,28 @@ HudState Session::hud() const {
     };
     add(mission_.primary(), mission_.primaryStates(), false, mission_.current());
     add(mission_.optional(), mission_.optionalStates(), true, std::nullopt);
-    state.map = map_.state(guards_, player_.feet(), player_.look().yawDegrees(), goal());
+    std::vector<MapHazard> hazards;
+    for (std::size_t i = 0; i < security_.lasers().size(); ++i) {
+        const world::Laser& laser = security_.lasers()[i];
+        if (security_.laserOn(i, world_)) {
+            hazards.push_back(
+                {glm::min(laser.from, laser.to), glm::max(laser.from, laser.to), true});
+        }
+    }
+    for (std::size_t i = 0; i < security_.sensors().size(); ++i) {
+        if (security_.sensorOn(i, world_)) {
+            hazards.push_back({security_.sensors()[i].min, security_.sensors()[i].max, false});
+        }
+    }
+    state.map = map_.state(guards_, player_.feet(), player_.look().yawDegrees(), goal(), hazards);
+
+    const glm::vec3 eye = player_.eyePosition(1.0f);
+    for (const world::SmokeCloud& cloud : world_.smoke()) {
+        // Thickest well inside the cloud, and thinning as it goes.
+        const float inside = (cloud.radius - glm::distance(eye, cloud.center)) / cloud.radius;
+        state.smoke = std::max(state.smoke, std::clamp(inside * 2.0f, 0.0f, 1.0f) *
+                                                std::min(1.0f, cloud.secondsLeft));
+    }
     return state;
 }
 

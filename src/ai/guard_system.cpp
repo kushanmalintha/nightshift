@@ -126,6 +126,14 @@ GuardReport GuardSystem::update(world::World& world, const world::Capsule& playe
     return report;
 }
 
+void GuardSystem::call(const glm::vec3& point, float radius) {
+    for (Guard& guard : guards_) {
+        if (!guard.out() && glm::distance(point, guard.capsule().feet) <= radius) {
+            guard.call(point);
+        }
+    }
+}
+
 void GuardSystem::avoid(const world::World& world, float gravity, float stepSeconds) {
     std::vector<glm::vec2> push(guards_.size(), glm::vec2(0.0f));
     const auto flat = [](const glm::vec3& v) { return glm::vec2(v.x, v.z); };

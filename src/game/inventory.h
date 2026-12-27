@@ -7,9 +7,8 @@
 
 namespace ns::game {
 
-// The gadgets there are so far (GDD section 9). The grappling hook only gets the player to
-// the window ledge until it can be used inside a mission (D-047).
-enum class Gadget { Baton, DartPistol, Coin, Lockpick, Grapple, Count };
+// The gadgets there are so far (GDD section 9).
+enum class Gadget { Baton, DartPistol, Coin, Lockpick, Grapple, SmokeBomb, Jammer, Count };
 
 inline constexpr std::size_t gadgetCount = static_cast<std::size_t>(Gadget::Count);
 
@@ -28,6 +27,8 @@ struct CarryLimits {
     int coins = 0;
     int lockpicks = 0;
     int darts = 0;
+    int smokeBombs = 0;
+    int jammers = 0;
 };
 
 // What the player carries. It starts full. The baton and the hook are not counted: there is

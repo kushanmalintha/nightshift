@@ -8,6 +8,7 @@
 #include "platform/files.h"
 #include "ui/hud.h"
 
+#include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
@@ -423,7 +424,9 @@ void App::tick(float stepSeconds) {
         const bool single = noise.source == world::NoiseSource::Landing ||
                             noise.source == world::NoiseSource::Coin ||
                             noise.source == world::NoiseSource::Dart ||
-                            noise.source == world::NoiseSource::Lift;
+                            noise.source == world::NoiseSource::Lift ||
+                            noise.source == world::NoiseSource::Smoke ||
+                            noise.source == world::NoiseSource::Grapple;
         noiseRings_.push_back({noise, single ? hudConfig_.timings.noiseHoldSeconds : 0.0f});
     }
 
@@ -574,7 +577,7 @@ void App::drawMission(const RunOptions& options, platform::Size size, float alph
     soundscape_->listen(view.position, freeCamera_ ? freeCamera_->look().yawDegrees()
                                                    : session_->player().look().yawDegrees());
     const auto counts = renderer_->draw(
-        view, {boxes, session_->world().lightLevels(), figures, torches, glows, parts},
+        view, {boxes, session_->world().lightLevels(), figures, torches, glows, parts, smoke()},
         size.width, size.height);
     stats.lightCount = renderer_->drawnLightCount();
     stats.shadowedLights = renderer_->shadowedLightCount();
@@ -874,6 +877,15 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
         const std::vector<game::AwarenessMarker> cameras = game::cameraMarkers(
             session_->world(), session_->guards().cameras(), view->position, viewProjection);
         state.guards.insert(state.guards.end(), cameras.begin(), cameras.end());
+        const auto hook = static_cast<std::size_t>(game::Gadget::Grapple);
+        if (state.selected == game::Gadget::Grapple && !state.hiding &&
+            session_->carries(game::Gadget::Grapple) && session_->kit().cooldown[hook] <= 0.0f) {
+            const auto aimed = session_->grappleAim();
+            state.anchors = game::anchorMarkers(
+                session_->world(), session_->anchors(), view->position, viewProjection,
+                settings_.gadgets.grapple.range,
+                aimed ? std::optional<std::size_t>(aimed->anchor) : std::nullopt);
+        }
         state.edges = game::edgeMarkers(session_->guards().guards(), view->position,
                                         session_->player().look().yawDegrees(), viewProjection,
                                         hudConfig_.edgeRangeMetres);
@@ -933,9 +945,118 @@ std::vector<render::FigurePart> App::props(float alpha) const {
         add(base, {0, 0.02f, -0.16f}, {0.18f, 0.16f, 0.3f}, render::FigureColor::Metal);
         add(base, {0, 0.0f, 0.0f}, {0.1f, 0.1f, 0.04f}, render::FigureColor::Gear);
         add(base, {0, 0.12f, -0.02f}, {0.05f, 0.05f, 0.05f},
-            camera.disabled() ? render::FigureColor::Green : render::FigureColor::Red);
+            camera.disabled() ? render::FigureColor::Green
+            : camera.jammed() ? render::FigureColor::Amber
+                              : render::FigureColor::Red);
+    }
+
+    using render::FigureColor;
+    const game::Security& security = session_->security();
+    for (std::size_t i = 0; i < security.lasers().size(); ++i) {
+        const world::Laser& laser = security.lasers()[i];
+        const glm::vec3 along = laser.to - laser.from;
+        const float length = glm::length(along);
+        const float yaw = core::yawOf(along.x, along.z);
+        const float top = *std::max_element(laser.heights.begin(), laser.heights.end()) + 0.12f;
+        for (const glm::vec3& post : {laser.from, laser.to}) {
+            add(placed(post, yaw), {0, top * 0.5f, 0}, {0.08f, top, 0.08f}, FigureColor::Metal);
+        }
+        const glm::mat4 base = placed((laser.from + laser.to) * 0.5f, yaw);
+        const bool on = security.laserOn(i, session_->world());
+        for (const float height : laser.heights) {
+            if (on) {
+                add(base, {0, height, 0}, {0.014f, 0.014f, length}, FigureColor::Red);
+            }
+            // The emitters stay, so that a gate that is off for now can still be judged.
+            for (const float end : {-0.5f, 0.5f}) {
+                add(base, {0, height, end * (length - 0.06f)}, {0.05f, 0.05f, 0.06f},
+                    FigureColor::Gear);
+            }
+        }
+    }
+
+    for (std::size_t i = 0; i < security.sensors().size(); ++i) {
+        const world::Sensor& sensor = security.sensors()[i];
+        const bool on = security.sensorOn(i, session_->world());
+        const glm::mat4 device = placed(sensor.position, 0.0f);
+        add(device, {0, 0, 0}, {0.2f, 0.12f, 0.2f}, FigureColor::Metal);
+        add(device, {0, -0.08f, 0}, {0.08f, 0.05f, 0.08f},
+            on ? FigureColor::Red : FigureColor::Green);
+        if (!on) {
+            continue;
+        }
+        // The watched space, dashed out on the floor.
+        constexpr float dash = 0.3f;
+        constexpr float line = 0.04f;
+        const float y = sensor.min.y + 0.012f;
+        const auto dashes = [&](const glm::vec3& from, const glm::vec3& to) {
+            const float length = glm::distance(from, to);
+            const int count = std::max(1, static_cast<int>(length / (dash * 2.0f)));
+            for (int d = 0; d < count; ++d) {
+                const glm::vec3 at = glm::mix(
+                    from, to, (static_cast<float>(d) + 0.5f) / static_cast<float>(count));
+                const bool alongX = std::abs(to.x - from.x) > std::abs(to.z - from.z);
+                add(placed(at, 0.0f), {0, 0, 0},
+                    {alongX ? dash : line, 0.008f, alongX ? line : dash}, FigureColor::Amber);
+            }
+        };
+        const glm::vec3 a{sensor.min.x, y, sensor.min.z};
+        const glm::vec3 b{sensor.max.x, y, sensor.min.z};
+        const glm::vec3 c{sensor.max.x, y, sensor.max.z};
+        const glm::vec3 d{sensor.min.x, y, sensor.max.z};
+        dashes(a, b);
+        dashes(b, c);
+        dashes(d, c);
+        dashes(a, d);
+    }
+
+    // A ring for the hook: a frame of metal with a light in it, so it shows in the dark.
+    for (const world::Anchor& anchor : session_->anchors()) {
+        const glm::mat4 base = placed(anchor.position, 0.0f);
+        for (const float side : {-0.13f, 0.13f}) {
+            add(base, {side, 0, 0}, {0.05f, 0.31f, 0.05f}, FigureColor::Metal);
+            add(base, {0, side, 0}, {0.31f, 0.05f, 0.05f}, FigureColor::Metal);
+        }
+        add(base, {0, 0, 0}, {0.07f, 0.07f, 0.07f}, FigureColor::Amber);
+    }
+
+    for (const game::Coin& bomb : session_->kit().bombs) {
+        const glm::vec3 at = bomb.previous + (bomb.position - bomb.previous) * alpha;
+        add(placed(at, 0.0f), {0, 0, 0}, {0.09f, 0.12f, 0.09f}, FigureColor::Metal);
+        add(placed(at, 0.0f), {0, 0.07f, 0}, {0.04f, 0.03f, 0.04f}, FigureColor::Amber);
+    }
+
+    if (const auto& pull = session_->kit().pull) {
+        // The rope, from the ring to the hand.
+        const glm::vec3 ring = session_->anchors()[pull->shot.anchor].position;
+        const glm::vec3 hand = session_->player().eyePosition(alpha) - glm::vec3(0.0f, 0.35f, 0.0f);
+        const glm::vec3 rope = ring - hand;
+        const float length = glm::length(rope);
+        if (length > 0.05f) {
+            const glm::vec3 forward = rope / length;
+            const glm::vec3 side = glm::normalize(glm::cross(
+                std::abs(forward.y) < 0.99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0), forward));
+            glm::mat4 turn(1.0f);
+            turn[0] = glm::vec4(side, 0.0f);
+            turn[1] = glm::vec4(glm::cross(forward, side), 0.0f);
+            turn[2] = glm::vec4(forward, 0.0f);
+            turn[3] = glm::vec4((ring + hand) * 0.5f, 1.0f);
+            add(turn, {0, 0, 0}, {0.02f, 0.02f, length}, FigureColor::Gear);
+        }
     }
     return parts;
+}
+
+std::vector<render::SmokePuffs> App::smoke() const {
+    constexpr float spreadSeconds = 0.6f; // to reach its full size
+    constexpr float clearSeconds = 1.5f;  // to thin away at the end
+    std::vector<render::SmokePuffs> clouds;
+    for (const world::SmokeCloud& cloud : session_->world().smoke()) {
+        const float grown = std::min(1.0f, cloud.age / spreadSeconds);
+        clouds.push_back({cloud.center, cloud.radius * (0.35f + 0.65f * grown),
+                          std::min(1.0f, cloud.secondsLeft / clearSeconds), cloud.age});
+    }
+    return clouds;
 }
 
 std::vector<render::GlowBox> App::glowBoxes(float alpha) const {

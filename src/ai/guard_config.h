@@ -70,6 +70,14 @@ struct AlarmSettings {
     int failWhenSeenBy = 3; // guards seeing the player at once
 };
 
+// How the laser gates and alarm sensors of a level raise the alarm.
+struct SensorSettings {
+    float holdSeconds = 12.0f;      // the alarm rings this long after the last trip
+    float callRadius = 15.0f;       // guards this near are sent to look
+    float callRepeatSeconds = 1.0f; // and sent again this often while it goes on
+    float tripSpeed = 2.2f;         // moving faster than this sets off a sensor
+};
+
 // The parts of one type in data/guards.json that are used so far.
 struct GuardType {
     float walkSpeed = 0.0f;
@@ -119,6 +127,7 @@ struct GuardSettings {
     std::map<std::string, GuardType> types;
     std::optional<CameraType> camera;
     AlarmSettings alarm;
+    SensorSettings sensors;
 };
 
 // Throws core::ConfigError for missing or unusable fields.

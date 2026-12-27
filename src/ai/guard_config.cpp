@@ -137,9 +137,9 @@ CameraType readCameraType(core::JsonObject& item) {
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 5) {
+    if (const int version = root.integer("version", 0, 1000000); version != 6) {
         throw core::ConfigError(
-            std::format("{}: version: expected 5, found {}", fileName, version));
+            std::format("{}: version: expected 6, found {}", fileName, version));
     }
 
     GuardSettings settings;
@@ -173,6 +173,12 @@ GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& 
     settings.alarm.extraGuardsOnLockdown = alarm.integer("extraGuardsOnLockdown", 0, 16);
     settings.alarm.failWhenSeenBy = alarm.integer("failWhenSeenBy", 1, 16);
     alarm.finish();
+    auto sensors = root.object("sensors");
+    settings.sensors.holdSeconds = readFloat(sensors, "holdSeconds", 0.5, 600.0);
+    settings.sensors.callRadius = readFloat(sensors, "callRadius", 0.0, 500.0);
+    settings.sensors.callRepeatSeconds = readFloat(sensors, "callRepeatSeconds", 0.1, 60.0);
+    settings.sensors.tripSpeed = readFloat(sensors, "tripSpeed", 0.1, 100.0);
+    sensors.finish();
     root.finish();
     return settings;
 }

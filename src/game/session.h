@@ -6,6 +6,7 @@
 #include "game/alarm.h"
 #include "game/coins.h"
 #include "game/gadget_config.h"
+#include "game/grapple.h"
 #include "game/health.h"
 #include "game/hud_state.h"
 #include "game/interaction.h"
@@ -14,6 +15,7 @@
 #include "game/mission.h"
 #include "game/noise.h"
 #include "game/player.h"
+#include "game/security.h"
 #include "world/level.h"
 #include "world/noise_event.h"
 #include "world/world.h"
@@ -67,13 +69,21 @@ struct Hiding {
     float yawDegrees = 0.0f;
 };
 
+// Being pulled along the hook's rope.
+struct Pull {
+    GrappleShot shot;
+    float metres = 0.0f; // along its path
+};
+
 // The player's tools and what has been done with them.
 struct Kit {
     Inventory inventory;
     Gadget selected = Gadget::Baton;
-    float cooldown = 0.0f; // until the next gadget use
-    float cooldownFull = 0.0f;
+    std::array<float, gadgetCount> cooldown{}; // until each gadget can be used again
+    std::array<float, gadgetCount> cooldownFull{};
     std::vector<Coin> coins; // in the air
+    std::vector<Coin> bombs; // smoke bombs in the air
+    std::optional<Pull> pull;
     std::vector<bool> usedTerminals;
     std::vector<bool> fullLockers;
     std::optional<std::size_t> carried; // the guard whose body is being carried
@@ -112,6 +122,10 @@ public:
     std::span<const world::Terminal> terminals() const { return terminals_; }
     std::span<const world::Item> items() const { return items_; }
     std::span<const world::Lift> lifts() const { return lifts_; }
+    std::span<const world::Anchor> anchors() const { return anchors_; }
+    const Security& security() const { return security_; }
+    // Where the hook would take the player now, if it is out, ready and aimed at an anchor.
+    std::optional<GrappleShot> grappleAim() const;
     const Mission& mission() const { return mission_; }
     Failure failure() const { return failure_; }
     // Every primary objective is done: the player got away.
@@ -145,6 +159,7 @@ private:
         Alarm alarm;
         Kit kit;
         Mission mission;
+        Security security;
     };
 
     // session_tools.cpp: interactions and gadgets.
@@ -153,6 +168,10 @@ private:
     void useGadget();
     void shootDart();
     void throwCoin();
+    void throwSmoke();
+    Coin thrown(float speed, float lifetime) const; // from the hand, where the player looks
+    void updatePull(float stepSeconds);
+    void updateSecurity(float moved, float stepSeconds);
     void updateBusy(const TickInput& input, float stepSeconds);
     void finish(const Interaction& what);
     void takeItem(std::size_t item);
@@ -170,7 +189,7 @@ private:
     bool reachCheckpoint();
     std::optional<glm::vec3> goal() const; // where the current objective is
     Snapshot snapshot() const {
-        return {world_, guards_.save(), player_, health_, alarm_, kit_, mission_};
+        return {world_, guards_.save(), player_, health_, alarm_, kit_, mission_, security_};
     }
 
     core::Logger& log_;
@@ -180,6 +199,7 @@ private:
     std::vector<world::Locker> lockers_;
     std::vector<world::Item> items_;
     std::vector<world::Lift> lifts_;
+    std::vector<world::Anchor> anchors_;
     std::vector<world::Zone> zones_;
     int startMinutes_ = 0;
     world::World world_;
@@ -187,6 +207,7 @@ private:
     Player player_;
     Health health_;
     Alarm alarm_;
+    Security security_;
     Kit kit_;
     Mission mission_;
     MapTracker map_;

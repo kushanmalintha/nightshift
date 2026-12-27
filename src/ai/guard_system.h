@@ -44,6 +44,8 @@ public:
 
     std::span<const SecurityCamera> cameras() const { return cameras_; }
     void disableCamera(std::size_t index) { cameras_[index].disable(); }
+    // Sends the guards within radius of point to look there.
+    void call(const glm::vec3& point, float radius);
 
     std::span<const Guard> guards() const { return guards_; }
     // To take down, carry or drug one.

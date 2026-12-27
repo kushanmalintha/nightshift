@@ -5,8 +5,9 @@
 namespace ns::game {
 namespace {
 
-constexpr std::array<const char*, gadgetCount> ids{"stunBaton", "dartPistol", "coin", "lockpick",
-                                                   "grapple"};
+constexpr std::array<const char*, gadgetCount> ids{"stunBaton", "dartPistol", "coin",
+                                                   "lockpick",  "grapple",    "smokeBomb",
+                                                   "jammer"};
 
 } // namespace
 
@@ -27,6 +28,8 @@ Inventory::Inventory(const CarryLimits& limits) {
     limits_[static_cast<std::size_t>(Gadget::DartPistol)] = limits.darts;
     limits_[static_cast<std::size_t>(Gadget::Coin)] = limits.coins;
     limits_[static_cast<std::size_t>(Gadget::Lockpick)] = limits.lockpicks;
+    limits_[static_cast<std::size_t>(Gadget::SmokeBomb)] = limits.smokeBombs;
+    limits_[static_cast<std::size_t>(Gadget::Jammer)] = limits.jammers;
     counts_ = limits_;
 }
 

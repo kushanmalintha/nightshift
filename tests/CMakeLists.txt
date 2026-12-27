@@ -28,6 +28,9 @@ add_executable(nightshift_tests
     test_game_noise.cpp
     test_game_player.cpp
     test_game_session.cpp
+    test_game_grapple.cpp
+    test_game_security.cpp
+    test_world_smoke.cpp
     test_game_tools.cpp
     test_platform_files.cpp
     test_render_canvas.cpp

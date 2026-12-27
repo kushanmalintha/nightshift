@@ -8,6 +8,7 @@
 #include <glm/vec3.hpp>
 
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace ns::game {
@@ -24,9 +25,10 @@ public:
                 float yawDegrees, float stepSeconds);
     void forget() { known_.clear(); }
 
-    // goal is marked if it is on the player's floor.
+    // goal is marked if it is on the player's floor, as are the hazards there.
     MapState state(const ai::GuardSystem& guards, const glm::vec3& feet, float yawDegrees,
-                   const std::optional<glm::vec3>& goal) const;
+                   const std::optional<glm::vec3>& goal,
+                   std::span<const MapHazard> hazards = {}) const;
 
 private:
     struct Known {

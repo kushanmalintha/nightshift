@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "navigation": { "cellSize": 0.5, "avoidAheadMetres": 1.2, "sidestepSpeed": 1.5, "clearance": 0.02 },
   "types": {
     "patrol": {
@@ -64,5 +64,6 @@
       "callRepeatSeconds": 1.0
     }
   },
-  "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2, "failWhenSeenBy": 3 }
+  "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2, "failWhenSeenBy": 3 },
+  "sensors": { "holdSeconds": 12, "callRadius": 18, "callRepeatSeconds": 1.0, "tripSpeed": 2.2 }
 }

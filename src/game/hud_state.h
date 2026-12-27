@@ -69,6 +69,13 @@ struct MapMarker {
     bool cone = false; // seen now, so its view is shown
 };
 
+// Something on the minimap that must not be walked into: a laser gate or a watched space.
+struct MapHazard {
+    glm::vec3 min{};
+    glm::vec3 max{};
+    bool beam = false; // a laser gate, else a sensor's space
+};
+
 struct MapState {
     bool shown = false;
     std::string floorLabel;
@@ -78,7 +85,15 @@ struct MapState {
     float shareOfMetre = 0.0f;
     std::vector<MapMarker> guards;
     std::vector<MapMarker> cameras;
+    std::vector<MapRect> beams; // laser gates that are on
+    std::vector<MapRect> zones; // watched by alarm sensors
     std::optional<glm::vec2> goal;
+};
+
+// A ring over something the grappling hook can catch.
+struct AnchorMarker {
+    glm::vec2 position{}; // as shares of the screen from the top left
+    bool aimed = false;   // the one a shot would go to
 };
 
 struct HudObjective {
@@ -112,6 +127,10 @@ struct HudState {
     Loadout slots = defaultLoadout;
     Gadget selected = Gadget::Baton;
     float cooldown = 0.0f; // of the selected gadget, 1 just used to 0 ready
+    float jamSeconds = 0.0f; // the jammer is still working for this long
+    bool grappleReady = false; // the hook is aimed at an anchor it can use
+    std::vector<AnchorMarker> anchors; // shown while the hook is out
+    float smoke = 0.0f;                // 0 to 1, how deep in smoke the eyes are
 
     Action prompt = Action::None; // what the interaction key would do, or is doing
     float progress = -1.0f;       // of an action that takes time, 0 to 1, else negative

@@ -92,7 +92,8 @@ TEST_CASE("the palette has one texel per colour and only lights and pickups glow
         const auto color = static_cast<FigureColor>(i);
         const bool glows = color == FigureColor::Lens || color == FigureColor::Core ||
                            color == FigureColor::Card || color == FigureColor::Cash ||
-                           color == FigureColor::Red || color == FigureColor::Green;
+                           color == FigureColor::Red || color == FigureColor::Green ||
+                           color == FigureColor::Amber;
         CHECK((palette.rgba[static_cast<std::size_t>(i) * 4 + 3] == 0) == glows);
     }
 }

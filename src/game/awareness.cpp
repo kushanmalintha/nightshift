@@ -106,4 +106,27 @@ std::vector<AwarenessMarker> cameraMarkers(const world::World& world,
     return markers;
 }
 
+std::vector<AnchorMarker> anchorMarkers(const world::World& world,
+                                        std::span<const world::Anchor> anchors,
+                                        const glm::vec3& eye, const glm::mat4& viewProjection,
+                                        float range, std::optional<std::size_t> aimed) {
+    std::vector<AnchorMarker> markers;
+    for (std::size_t i = 0; i < anchors.size(); ++i) {
+        const glm::vec3& at = anchors[i].position;
+        if (glm::length(at - eye) > range || world::blockedBetween(world.solids(), eye, at)) {
+            continue;
+        }
+        const glm::vec4 clip = viewProjection * glm::vec4(at, 1.0f);
+        if (clip.w <= 0.0f) {
+            continue;
+        }
+        const glm::vec2 position{clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f};
+        if (position.x < 0.0f || position.x > 1.0f || position.y < 0.0f || position.y > 1.0f) {
+            continue;
+        }
+        markers.push_back({position, aimed == i});
+    }
+    return markers;
+}
+
 } // namespace ns::game

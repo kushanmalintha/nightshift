@@ -27,7 +27,17 @@ struct LampLight {
     bool blocked = false; // it would light the point, but something solid is in the way
 };
 
-// The changing state of a loaded level: what is solid, the doors and the lamps.
+// A cloud from a smoke bomb. Nothing is seen and no light gets through it.
+struct SmokeCloud {
+    glm::vec3 center{};
+    float radius = 0.0f;
+    float secondsLeft = 0.0f;
+    float age = 0.0f;
+    float blockMetres = 0.0f; // a line this far inside the cloud is blocked
+};
+
+// The changing state of a loaded level: what is solid, the doors, the lamps, and the smoke
+// and jamming the player's gadgets leave.
 class World {
 public:
     World(const Level& level, float doorOpenSeconds, const FlickerSettings& flicker = {},
@@ -53,6 +63,17 @@ public:
     // The guards' bodies as they are now. They block lamp light, so that the visibility value
     // agrees with the shadows drawn. bodies[i] does not block flashlight i, which it holds.
     void setBodies(std::span<const Aabb> bodies) { bodies_.assign(bodies.begin(), bodies.end()); }
+
+    void addSmoke(const glm::vec3& center, float radius, float seconds, float blockMetres);
+    std::span<const SmokeCloud> smoke() const { return smoke_; }
+    // Whether smoke hides one point from the other.
+    bool smokeBetween(const glm::vec3& from, const glm::vec3& to) const;
+
+    // Cameras, lasers and sensors within radius of center stop working for a while.
+    void jam(const glm::vec3& center, float radius, float seconds);
+    bool jammed(const glm::vec3& point) const;
+    float jamSecondsLeft() const { return jamLeft_; }
+    const glm::vec3& jamCenter() const { return jamCenter_; }
 
     // A door's box where it is this tick.
     const Aabb& doorSolid(std::size_t index) const { return solids_[staticCount_ + index]; }
@@ -154,6 +175,10 @@ private:
     float openSeconds_;
     FlickerSettings flicker_;
     bool lockedDown_ = false;
+    std::vector<SmokeCloud> smoke_;
+    glm::vec3 jamCenter_{};
+    float jamRadius_ = 0.0f;
+    float jamLeft_ = 0.0f;
 };
 
 } // namespace ns::world

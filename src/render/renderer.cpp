@@ -63,7 +63,8 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
       litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag"),
       depthShader_(shaderDirectory / "lit.vert", shaderDirectory / "depth.frag"),
       shadowMaps_(shaderDirectory, settings.shadows),
-      debugLines_(shaderDirectory) {
+      debugLines_(shaderDirectory),
+      smoke_(shaderDirectory) {
     std::string error;
     if (!litShader_.reload(error) || !depthShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
@@ -176,8 +177,10 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     const glm::mat4 viewProjection = camera.projection * camera.view;
     drawn_ = visibleLights(std::span(lights_).first(lampCount_), scene.lightLevels,
                            viewProjection, camera.position, maxDrawnLamps);
-    for (std::size_t i = 0; i < torchCount_; ++i) {
-        drawn_.push_back(lampCount_ + i);
+    for (const std::size_t torch :
+         visibleLights(std::span(lights_).subspan(lampCount_, torchCount_), {}, viewProjection,
+                       camera.position, world::maxFlashlights)) {
+        drawn_.push_back(lampCount_ + torch);
     }
     std::vector<bool> wanted(lights_.size(), false);
     for (const std::size_t light : drawn_) {
@@ -233,6 +236,7 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     counts.drawCalls = drawScene();
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
+    smoke_.draw(camera.view, camera.projection, camera.position, scene.smoke);
     return counts;
 }
 
@@ -325,7 +329,8 @@ void Renderer::uploadLights(std::span<const float> lightLevels) const {
 
 bool Renderer::reloadShaders(std::string& error) {
     if (!litShader_.reload(error) || !depthShader_.reload(error) ||
-        !shadowMaps_.reloadShaders(error) || !debugLines_.reloadShaders(error)) {
+        !shadowMaps_.reloadShaders(error) || !debugLines_.reloadShaders(error) ||
+        !smoke_.reloadShaders(error)) {
         return false;
     }
     shadowCache_.reset(lights_); // the depth shader may have changed

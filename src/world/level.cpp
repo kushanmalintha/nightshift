@@ -151,7 +151,7 @@ public:
         level.lockers.push_back(std::move(locker));
     }
 
-    // Doors and cameras must be read first, so that "target" can be resolved.
+    // Doors, cameras and lasers must be read first, so that "target" can be resolved.
     void readTerminal(core::JsonObject& item, Level& level) {
         Terminal terminal;
         terminal.id = readId(item);
@@ -163,6 +163,9 @@ public:
         } else if (action == "disableCamera") {
             terminal.action = TerminalAction::DisableCamera;
             terminal.camera = indexOf(level.cameras, target, terminal.id, "camera");
+        } else if (action == "disableLaser") {
+            terminal.action = TerminalAction::DisableLaser;
+            terminal.laser = indexOf(level.lasers, target, terminal.id, "laser");
         } else {
             fail(std::format("{}: unknown action \"{}\"", terminal.id, action));
         }
@@ -413,6 +416,52 @@ public:
         return camera;
     }
 
+    Laser readLaser(core::JsonObject& item) {
+        Laser laser;
+        laser.id = readId(item);
+        laser.from = readVec3(item, "from", -maxCoordinate, maxCoordinate);
+        laser.to = readVec3(item, "to", -maxCoordinate, maxCoordinate);
+        laser.heights = item.numbers("heights", 0.05, 10.0);
+        if (laser.heights.empty()) {
+            fail(std::format("{}: heights needs at least one beam", laser.id));
+        }
+        if (item.has("onSeconds") || item.has("offSeconds")) {
+            laser.onSeconds = readFloat(item, "onSeconds", 0.1, 600.0);
+            laser.offSeconds = readFloat(item, "offSeconds", 0.1, 600.0);
+        }
+        if (item.has("phaseSeconds")) {
+            laser.phaseSeconds = readFloat(item, "phaseSeconds", 0.0, 600.0);
+        }
+        item.ignore({"floor"});
+        item.finish();
+        return laser;
+    }
+
+    Sensor readSensor(core::JsonObject& item) {
+        Sensor sensor;
+        sensor.id = readId(item);
+        sensor.position = readPosition(item);
+        sensor.min = readVec3(item, "min", -maxCoordinate, maxCoordinate);
+        sensor.max = readVec3(item, "max", -maxCoordinate, maxCoordinate);
+        if (sensor.min.x >= sensor.max.x || sensor.min.y >= sensor.max.y ||
+            sensor.min.z >= sensor.max.z) {
+            fail(std::format("{}: min must be below max on every axis", sensor.id));
+        }
+        item.ignore({"floor"});
+        item.finish();
+        return sensor;
+    }
+
+    Anchor readAnchor(core::JsonObject& item) {
+        Anchor anchor;
+        anchor.id = readId(item);
+        anchor.position = readPosition(item);
+        anchor.land = readVec3(item, "land", -maxCoordinate, maxCoordinate);
+        item.ignore({"floor"});
+        item.finish();
+        return anchor;
+    }
+
     [[noreturn]] void fail(const std::string& problem) const {
         throw core::ConfigError(std::format("{}: {}", file_, problem));
     }
@@ -473,6 +522,21 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     if (root.has("cameras")) {
         for (core::JsonObject& item : root.objects("cameras")) {
             level.cameras.push_back(loader.readCamera(item));
+        }
+    }
+    if (root.has("lasers")) {
+        for (core::JsonObject& item : root.objects("lasers")) {
+            level.lasers.push_back(loader.readLaser(item));
+        }
+    }
+    if (root.has("sensors")) {
+        for (core::JsonObject& item : root.objects("sensors")) {
+            level.sensors.push_back(loader.readSensor(item));
+        }
+    }
+    if (root.has("anchors")) {
+        for (core::JsonObject& item : root.objects("anchors")) {
+            level.anchors.push_back(loader.readAnchor(item));
         }
     }
     if (root.has("terminals")) {

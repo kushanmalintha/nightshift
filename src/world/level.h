@@ -19,7 +19,7 @@ inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::
 inline constexpr std::size_t maxLights = 64;
 
 // How many guard flashlights are used on top of those.
-inline constexpr std::size_t maxFlashlights = 8;
+inline constexpr std::size_t maxFlashlights = 16;
 
 // An axis-aligned box; position is its centre.
 struct Box {
@@ -47,9 +47,9 @@ struct Locker {
     bool canHideBody = true;
 };
 
-enum class TerminalAction { OpenDoor, DisableCamera };
+enum class TerminalAction { OpenDoor, DisableCamera, DisableLaser };
 
-// A screen that can be hacked to open a door or turn off a camera.
+// A screen that can be hacked to open a door or turn off a camera or a laser gate.
 struct Terminal {
     std::string id;
     glm::vec3 position{}; // its middle
@@ -57,6 +57,7 @@ struct Terminal {
     float hackSeconds = 1.0f;
     TerminalAction action = TerminalAction::OpenDoor;
     std::size_t camera = 0; // index into Level::cameras, for DisableCamera
+    std::size_t laser = 0;  // index into Level::lasers, for DisableLaser
 };
 
 // One storey, for the briefing and the minimap.
@@ -121,6 +122,32 @@ struct CameraSpawn {
     std::string id;
     glm::vec3 position{}; // of the lens
     float facingDegrees = 0.0f; // the middle of its sweep
+};
+
+// A gate of red beams across a way. Touching a beam sets off the building alarm.
+struct Laser {
+    std::string id;
+    glm::vec3 from{}; // on the floor, where one post stands
+    glm::vec3 to{};   // where the other stands
+    std::vector<float> heights; // of the beams above the floor
+    float onSeconds = 0.0f;     // with offSeconds, the gate blinks; 0 is always on
+    float offSeconds = 0.0f;
+    float phaseSeconds = 0.0f;  // how far into its blinking it starts
+};
+
+// An alarm sensor: it watches a box of space and notices anyone moving fast in it.
+struct Sensor {
+    std::string id;
+    glm::vec3 position{}; // of the device, on a wall or ceiling
+    glm::vec3 min{};      // the space watched
+    glm::vec3 max{};
+};
+
+// Something overhead the grappling hook can catch on.
+struct Anchor {
+    std::string id;
+    glm::vec3 position{}; // the ring the hook catches
+    glm::vec3 land{};     // on the floor, where the player ends up
 };
 
 // A wall switch for one or more lamps.
@@ -208,6 +235,9 @@ struct Level {
     std::vector<Objective> optionals;
     std::vector<Lift> lifts;
     std::vector<CameraSpawn> cameras;
+    std::vector<Laser> lasers;
+    std::vector<Sensor> sensors;
+    std::vector<Anchor> anchors;
     int startMinutes = 0;      // the clock when the mission starts, minutes after midnight
     float targetSeconds = 0.0f; // finishing faster earns a medal
 };

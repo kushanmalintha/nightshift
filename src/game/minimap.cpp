@@ -85,7 +85,8 @@ void MapTracker::update(const world::World& world, const ai::GuardSystem& guards
 }
 
 MapState MapTracker::state(const ai::GuardSystem& guards, const glm::vec3& feet,
-                           float yawDegrees, const std::optional<glm::vec3>& goal) const {
+                           float yawDegrees, const std::optional<glm::vec3>& goal,
+                           std::span<const MapHazard> hazards) const {
     MapState map;
     const auto floor = world::floorAt(floors_, feet.y);
     if (!floor) {
@@ -121,7 +122,15 @@ MapState MapTracker::state(const ai::GuardSystem& guards, const glm::vec3& feet,
         }
         map.cameras.push_back({place(camera.position()), camera.yawDegrees(),
                                camera.type().vision.fovDegrees, settings_.coneMetres,
-                               MapMood::Alert, true});
+                               MapMood::Alert, !camera.jammed()});
+    }
+    for (const MapHazard& hazard : hazards) {
+        if (!here(hazard.min)) {
+            continue;
+        }
+        const glm::vec2 a = place(hazard.min);
+        const glm::vec2 b = place(hazard.max);
+        (hazard.beam ? map.beams : map.zones).push_back({glm::min(a, b), glm::max(a, b)});
     }
     if (goal && here(*goal)) {
         map.goal = place(*goal);

@@ -33,12 +33,39 @@ struct CoinSettings {
     float lifetimeSeconds = 0.0f; // a coin that never lands is forgotten
 };
 
-// The parts of data/gadgets.json used so far.
+struct SmokeSettings {
+    float throwSpeed = 0.0f;
+    float cooldownSeconds = 0.0f;
+    float lifetimeSeconds = 0.0f; // a bomb that never lands is forgotten
+    float radius = 0.0f;          // of the cloud
+    float seconds = 0.0f;         // that the cloud lasts
+    float riseMetres = 0.0f;      // of its middle above where the bomb burst
+    float blockMetres = 0.0f;     // a line this far through it cannot be seen along
+};
+
+struct JammerSettings {
+    float radius = 0.0f;
+    float seconds = 0.0f;
+    float cooldownSeconds = 0.0f;
+};
+
+struct GrappleSettings {
+    float range = 0.0f;           // from the eye to the anchor
+    float aimDegrees = 0.0f;      // the anchor this near the middle of the view
+    float pullSpeed = 0.0f;       // metres per second
+    float cooldownSeconds = 0.0f;
+    float clearance = 0.0f;       // above the higher end of the pull
+};
+
+// Contents of data/gadgets.json.
 struct GadgetSettings {
     BatonSettings baton;
     DartSettings dart;
     LockpickSettings lockpick;
     CoinSettings coin;
+    SmokeSettings smoke;
+    JammerSettings jammer;
+    GrappleSettings grapple;
 };
 
 // Throws core::ConfigError for missing or unusable fields.

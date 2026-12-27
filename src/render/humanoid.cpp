@@ -103,6 +103,7 @@ Image makeFigurePalette() {
         {96, 214, 138, 0},    // cash, glowing
         {255, 66, 52, 0},     // a camera's lamp, glowing
         {90, 255, 150, 0},    // a button or a camera turned off, glowing
+        {255, 170, 40, 0},    // anchors, sensor spaces and jammed cameras, glowing
     }};
     Image image{count, 1, {}};
     for (const auto& color : colors) {

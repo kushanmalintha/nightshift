@@ -85,6 +85,7 @@ nightshift_add_module(render
         src/render/shader.cpp
         src/render/shadow.cpp
         src/render/shadow_maps.cpp
+        src/render/smoke.cpp
     DEPENDS nightshift_core nightshift_world glad::glad glm::glm
     PRIVATE_DEPENDS nightshift_platform
 )
@@ -104,6 +105,7 @@ nightshift_add_module(game
     SOURCES
         src/game/app_config.cpp
         src/game/awareness.cpp
+        src/game/grapple.cpp
         src/game/coins.cpp
         src/game/flow.cpp
         src/game/free_camera.cpp
@@ -120,6 +122,7 @@ nightshift_add_module(game
         src/game/progress.cpp
         src/game/session.cpp
         src/game/session_tools.cpp
+        src/game/security.cpp
         src/game/soundscape.cpp
     DEPENDS
         nightshift_core

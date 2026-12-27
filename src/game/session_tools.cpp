@@ -45,7 +45,7 @@ Interaction Session::interaction() const {
 }
 
 void Session::act(const TickInput& input) {
-    if (kit_.busy) {
+    if (kit_.busy || kit_.pull) {
         return;
     }
     if (input.use) {
@@ -167,11 +167,14 @@ void Session::leaveLocker() {
 }
 
 void Session::useGadget() {
-    if (kit_.cooldown > 0.0f) {
+    const auto selected = static_cast<std::size_t>(kit_.selected);
+    if (kit_.cooldown[selected] > 0.0f) {
         return;
     }
     const GadgetSettings& gadgets = settings_.gadgets;
-    const auto cool = [this](float seconds) { kit_.cooldown = kit_.cooldownFull = seconds; };
+    const auto cool = [this, selected](float seconds) {
+        kit_.cooldown[selected] = kit_.cooldownFull[selected] = seconds;
+    };
 
     switch (kit_.selected) {
     case Gadget::Baton:
@@ -195,8 +198,28 @@ void Session::useGadget() {
             cool(gadgets.coin.cooldownSeconds);
         }
         break;
+    case Gadget::Grapple:
+        if (auto shot = grappleAim()) {
+            makeNoise(player_.feet(), settings_.noise.grapple, world::NoiseSource::Grapple);
+            cue(audio::Sound::GrappleFire, player_.eyePosition(1.0f));
+            kit_.pull = Pull{std::move(*shot), 0.0f};
+            cool(gadgets.grapple.cooldownSeconds);
+        }
+        break;
+    case Gadget::SmokeBomb:
+        if (kit_.inventory.take(Gadget::SmokeBomb)) {
+            throwSmoke();
+            cool(gadgets.smoke.cooldownSeconds);
+        }
+        break;
+    case Gadget::Jammer:
+        if (kit_.inventory.take(Gadget::Jammer)) {
+            world_.jam(player_.eyePosition(1.0f), gadgets.jammer.radius, gadgets.jammer.seconds);
+            cue(audio::Sound::JammerPulse, player_.eyePosition(1.0f));
+            cool(gadgets.jammer.cooldownSeconds);
+        }
+        break;
     case Gadget::Lockpick: // used with the interaction key, at a locked door
-    case Gadget::Grapple:  // has done its work: it got the player in
     case Gadget::Count: break;
     }
 }
@@ -256,16 +279,48 @@ void Session::shootDart() {
     }
 }
 
-void Session::throwCoin() {
+Coin Session::thrown(float speed, float lifetime) const {
     const glm::vec3 eye = player_.eyePosition(1.0f);
     const glm::vec3 direction = player_.look().direction();
     glm::vec3 from = eye + direction * handAhead;
     if (world::blockedBetween(world_.solids(), eye, from)) {
         from = eye; // the hand is against a wall
     }
-    kit_.coins.push_back({from, from, direction * settings_.gadgets.coin.throwSpeed,
-                          settings_.gadgets.coin.lifetimeSeconds});
-    cue(audio::Sound::ThrowCoin, eye);
+    return {from, from, direction * speed, lifetime};
+}
+
+void Session::throwCoin() {
+    const CoinSettings& coin = settings_.gadgets.coin;
+    kit_.coins.push_back(thrown(coin.throwSpeed, coin.lifetimeSeconds));
+    cue(audio::Sound::ThrowCoin, player_.eyePosition(1.0f));
+}
+
+void Session::throwSmoke() {
+    const SmokeSettings& smoke = settings_.gadgets.smoke;
+    kit_.bombs.push_back(thrown(smoke.throwSpeed, smoke.lifetimeSeconds));
+    cue(audio::Sound::ThrowCoin, player_.eyePosition(1.0f));
+}
+
+std::optional<GrappleShot> Session::grappleAim() const {
+    const auto hook = static_cast<std::size_t>(Gadget::Grapple);
+    if (kit_.selected != Gadget::Grapple || !carries(Gadget::Grapple) || kit_.cooldown[hook] > 0.0f ||
+        kit_.pull || kit_.busy || kit_.carried || hiding()) {
+        return std::nullopt;
+    }
+    const PlayerConfig& player = settings_.player;
+    return grappleShot(world_, anchors_, player_.eyePosition(1.0f), player_.look().direction(),
+                       {player_.feet(), player.capsuleRadius, player.heightCrouched},
+                       settings_.gadgets.grapple);
+}
+
+void Session::updatePull(float stepSeconds) {
+    Pull& pull = *kit_.pull;
+    pull.metres += settings_.gadgets.grapple.pullSpeed * stepSeconds;
+    const bool arrived = pull.metres >= pathLength(pull.shot.path);
+    player_.haul(alongPath(pull.shot.path, pull.metres), arrived, stepSeconds);
+    if (arrived) {
+        kit_.pull.reset();
+    }
 }
 
 void Session::updateCoins(float stepSeconds) {
@@ -278,6 +333,14 @@ void Session::updateCoins(float stepSeconds) {
         }
         noises_.push_back({at, radius, world::NoiseSource::Coin});
         cue(audio::Sound::Coin, at);
+    }
+    const SmokeSettings& smoke = settings_.gadgets.smoke;
+    for (const glm::vec3& at :
+         flyCoins(kit_.bombs, world_.solids(), settings_.player.gravity, stepSeconds)) {
+        world_.addSmoke(at + glm::vec3(0.0f, smoke.riseMetres, 0.0f), smoke.radius, smoke.seconds,
+                        smoke.blockMetres);
+        noises_.push_back({at, settings_.noise.smoke, world::NoiseSource::Smoke});
+        cue(audio::Sound::SmokeBurst, at);
     }
 }
 
@@ -328,6 +391,8 @@ void Session::finish(const Interaction& what) {
         kit_.usedTerminals[i] = true;
         if (terminals_[i].action == world::TerminalAction::DisableCamera) {
             guards_.disableCamera(terminals_[i].camera);
+        } else if (terminals_[i].action == world::TerminalAction::DisableLaser) {
+            security_.disableLaser(terminals_[i].laser);
         } else {
             open(terminals_[i].door);
         }

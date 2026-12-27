@@ -24,6 +24,7 @@ enum class FigureColor {
     Cash,
     Red,
     Green,
+    Amber,
     Count
 };
 

@@ -24,6 +24,11 @@ float rateOf(const VisionSettings& vision, float visibility, float distance, flo
     return light * nearness * shown / vision.detectSecondsAtFullLight5m;
 }
 
+// By something solid or by smoke.
+bool hidden(const world::World& world, const glm::vec3& eye, const glm::vec3& point) {
+    return world::blockedBetween(world.solids(), eye, point) || world.smokeBetween(eye, point);
+}
+
 } // namespace
 
 Sight sightOf(const world::World& world, const VisionSettings& vision, const glm::vec3& feet,
@@ -46,7 +51,7 @@ Sight sightOf(const world::World& world, const VisionSettings& vision, const glm
     int clear = 0;
     for (const float share : target.sampleHeights) {
         const glm::vec3 point = target.feet + glm::vec3(0.0f, target.height * share, 0.0f);
-        clear += world::blockedBetween(world.solids(), eye, point) ? 0 : 1;
+        clear += hidden(world, eye, point) ? 0 : 1;
     }
     if (clear == 0) {
         return sight;
@@ -76,7 +81,7 @@ float bodySightRate(const world::World& world, const VisionSettings& vision,
     int clear = 0;
     for (const glm::vec3& offset : {-along, glm::vec3(0.0f), along}) {
         const glm::vec3 point = body.position + offset + glm::vec3(0.0f, lyingHeight, 0.0f);
-        clear += world::blockedBetween(world.solids(), eye, point) ? 0 : 1;
+        clear += hidden(world, eye, point) ? 0 : 1;
     }
     return rateOf(vision, body.visibility, distance, static_cast<float>(clear) / 3.0f);
 }

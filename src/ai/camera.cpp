@@ -35,7 +35,13 @@ void SecurityCamera::update(const world::World& world, const SightTarget* player
                             float stepSeconds) {
     previousYaw_ = yaw_;
     callOut_.reset();
-    if (disabled_) {
+    jammed_ = world.jammed(spawn_.position);
+    if (jammed_) { // what it was making out is lost
+        awareness_ = 0.0f;
+        holdLeft_ = 0.0f;
+        callLeft_ = 0.0f;
+    }
+    if (disabled_ || jammed_) {
         return;
     }
     Sight sight;

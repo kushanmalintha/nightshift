@@ -38,6 +38,12 @@ std::optional<float> raycast(const Aabb& box, const glm::vec3& origin, const glm
 // How much of the straight line between two points is inside the box, in metres.
 float lengthInside(const Aabb& box, const glm::vec3& from, const glm::vec3& to);
 
+// The point of the line from "from" to "to" that is nearest to "point".
+glm::vec3 nearestOnLine(const glm::vec3& point, const glm::vec3& from, const glm::vec3& to);
+
+// True if the straight line between two points passes through the capsule.
+bool touches(const Capsule& capsule, const glm::vec3& from, const glm::vec3& to);
+
 // True if a box stands between the two points.
 bool blockedBetween(std::span<const Aabb> boxes, const glm::vec3& from, const glm::vec3& to);
 

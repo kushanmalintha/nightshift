@@ -307,6 +307,12 @@ constexpr GadgetIcon pickIcon{"...........", "........##.", ".......#...", "....
 constexpr GadgetIcon hookIcon{".....#.....", ".....#.....", ".#...#...#.", "##...#...##",
                               "#....#....#", "#....#....#", "##...#...##", ".###.#.###.",
                               "...#####...", ".....#.....", "....###...."};
+constexpr GadgetIcon smokeIcon{"...###.....", "..#...###..", ".#...#...#.", ".#..#.....#",
+                               "#.........#", "#.........#", ".#.......#.", "..#######..",
+                               "....###....", "...#####...", "...#####..."};
+constexpr GadgetIcon jammerIcon{"#....#....#", ".#...#...#.", "..#..#..#..", "...#.#.#...",
+                                "....###....", "...#####...", "...#...#...", "...#.#.#...",
+                                "...#...#...", "...#.#.#...", "...#####..."};
 
 // What to do, top left (section 3.1).
 void drawObjectives(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
@@ -424,6 +430,26 @@ void drawMap(render::Canvas& canvas, const game::HudState& state, const HudConfi
                     wall);
     }
 
+    for (const game::MapRect& zone : map.zones) {
+        const glm::vec2 from = put(zone.min);
+        const glm::vec2 to = put(zone.max);
+        const float line = std::max(1.0f, at(1));
+        const glm::vec4 edge{config.warning.r, config.warning.g, config.warning.b, 0.7f};
+        canvas.rect(from.x, from.y, to.x - from.x, to.y - from.y,
+                    {edge.r, edge.g, edge.b, 0.1f});
+        canvas.rect(from.x, from.y, to.x - from.x, line, edge);
+        canvas.rect(from.x, to.y - line, to.x - from.x, line, edge);
+        canvas.rect(from.x, from.y, line, to.y - from.y, edge);
+        canvas.rect(to.x - line, from.y, line, to.y - from.y, edge);
+    }
+    for (const game::MapRect& beam : map.beams) {
+        const glm::vec2 from = put(beam.min);
+        const glm::vec2 to = put(beam.max);
+        const float thick = std::max(2.0f, at(2));
+        canvas.rect(from.x, from.y, std::max(thick, to.x - from.x), std::max(thick, to.y - from.y),
+                    config.danger);
+    }
+
     const auto moodColour = [&config](game::MapMood mood) {
         return mood == game::MapMood::Alert  ? config.danger
                : mood == game::MapMood::Wary ? config.warning
@@ -445,9 +471,13 @@ void drawMap(render::Canvas& canvas, const game::HudState& state, const HudConfi
         }
     };
     for (const game::MapMarker& camera : map.cameras) {
-        cone(camera, config.danger);
+        // A jammed camera is still marked, but sees nothing.
+        const glm::vec4 colour = camera.cone ? config.danger : textMuted;
+        if (camera.cone) {
+            cone(camera, colour);
+        }
         const glm::vec2 dot = put(camera.position);
-        canvas.ring(dot, 0.0f, std::max(2.0f, at(4)), 1.0f, config.danger);
+        canvas.ring(dot, 0.0f, std::max(2.0f, at(4)), 1.0f, colour);
     }
     for (const game::MapMarker& guard : map.guards) {
         const glm::vec4 colour = moodColour(guard.mood);
@@ -583,6 +613,13 @@ void drawGadgets(render::Canvas& canvas, const game::HudState& state, const HudC
     const std::string_view hint = gadgetHint(state.selected);
     const auto wide = static_cast<float>(render::textWidth(hint, labelSpacing) * small);
     canvas.text(right - wide, top - at(22), hint, small, labelSpacing, textMuted);
+    if (state.jamSeconds > 0.0f) {
+        const std::string left =
+            std::format("JAMMING {} S", static_cast<int>(std::ceil(state.jamSeconds)));
+        const auto leftWide =
+            static_cast<float>(render::textWidth(left, labelSpacing) * small);
+        canvas.text(right - leftWide, top - at(46), left, small, labelSpacing, config.accent);
+    }
 }
 
 // The dot at the centre, a ring over something to act on (section 3.10), and what the
@@ -595,17 +632,20 @@ void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudCo
     const glm::vec2 centre{std::round(static_cast<float>(width) / 2.0f),
                            std::round(static_cast<float>(height) / 2.0f)};
 
-    const bool object = state.prompt != Action::None && state.prompt != Action::DropBody;
+    // The hook is fired with the mouse, and only offered when E has nothing to do.
+    const bool grapple = state.prompt == Action::None && state.grappleReady;
+    const bool object =
+        grapple || (state.prompt != Action::None && state.prompt != Action::DropBody);
     if (object) {
         canvas.ring(centre, at(5), at(8), 1.0f, textPrimary);
     } else {
         canvas.ring(centre, 0.0f, std::max(1.0f, at(4)), 1.0f, textPrimary);
     }
-    if (state.prompt == Action::None) {
+    if (state.prompt == Action::None && !grapple) {
         return;
     }
 
-    std::string label(actionName(state.prompt));
+    std::string label(grapple ? std::string_view("GRAPPLE") : actionName(state.prompt));
     if (!state.promptDetail.empty()) {
         label += ' ';
         for (const char c : state.promptDetail) {
@@ -616,21 +656,27 @@ void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudCo
     const bool usable =
         state.prompt != Action::LockedDoor && state.prompt != Action::LiftStopped;
     const bool working = state.progress >= 0.0f;
+    const std::string_view keyName = grapple ? "LMB" : "E";
+    const int key = pixelFor(grapple ? 2.0f : 2.6f, scale);
     const float cap = at(36);
+    const float capWide =
+        grapple ? static_cast<float>(render::textWidth(keyName, 1) * key) + at(16) : cap;
     const float gap = at(12);
     const float textWide = static_cast<float>(render::textWidth(label, 1) * pixel);
     const float labelWide = textWide + at(28);
-    const float whole = labelWide + (usable ? cap + gap : 0.0f);
+    const float whole = labelWide + (usable ? capWide + gap : 0.0f);
     const float top = centre.y + at(110);
     float left = std::round(centre.x - whole / 2.0f);
 
     if (usable) {
-        canvas.panel(left, top, cap, cap, at(4), 0.0f, textPrimary, textPrimary);
-        const int key = pixelFor(2.6f, scale);
-        canvas.text(std::round(left + (cap - static_cast<float>(render::glyphWidth * key)) / 2),
+        canvas.panel(left, top, capWide, cap, at(4), 0.0f, textPrimary, textPrimary);
+        const int spacing = grapple ? 1 : 0;
+        const auto keyWide =
+            static_cast<float>(render::textWidth(keyName, spacing) * key);
+        canvas.text(std::round(left + (capWide - keyWide) / 2),
                     std::round(top + (cap - static_cast<float>(render::glyphHeight * key)) / 2),
-                    "E", key, 0, {0.0f, 0.0f, 0.0f, 1.0f});
-        left += cap + gap;
+                    keyName, key, spacing, {0.0f, 0.0f, 0.0f, 1.0f});
+        left += capWide + gap;
     }
     canvas.panel(left, top, labelWide, cap, at(4), std::max(1.0f, at(1)), panelFill, panelBorder);
     canvas.text(left + at(14),
@@ -670,7 +716,7 @@ void drawFailure(render::Canvas& canvas, game::Failure failure, const HudConfig&
 void drawGadgetIcon(render::Canvas& canvas, game::Gadget gadget, float x, float y, float pixel,
                     const glm::vec4& colour) {
     constexpr std::array<const GadgetIcon*, game::gadgetCount> icons{
-        &batonIcon, &pistolIcon, &coinIcon, &pickIcon, &hookIcon};
+        &batonIcon, &pistolIcon, &coinIcon, &pickIcon, &hookIcon, &smokeIcon, &jammerIcon};
     if (gadget >= game::Gadget::Count) {
         return;
     }
@@ -692,6 +738,18 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
     }
     if (state.hiding) {
         drawLocker(canvas, width, height);
+    }
+    if (state.smoke > 0.0f) {
+        canvas.rect(0, 0, static_cast<float>(width), static_cast<float>(height),
+                    {0.42f, 0.45f, 0.48f, 0.55f * state.smoke});
+    }
+    for (const game::AnchorMarker& anchor : state.anchors) {
+        const glm::vec2 point{anchor.position.x * static_cast<float>(width),
+                              anchor.position.y * static_cast<float>(height)};
+        const float scale = scaleFor(height);
+        const float radius = std::round((anchor.aimed ? 13.0f : 8.0f) * scale);
+        canvas.ring(point, radius - std::max(2.0f, std::round(3.0f * scale)), radius, 1.0f,
+                    anchor.aimed ? config.accent : textMuted);
     }
     drawDamage(canvas, state.damageFlash, config, width, height);
     for (const game::AwarenessMarker& marker : state.guards) {

@@ -7,6 +7,7 @@
 #include "render/shader.h"
 #include "render/shadow.h"
 #include "render/shadow_maps.h"
+#include "render/smoke.h"
 #include "world/level.h"
 #include "world/lighting.h"
 
@@ -75,6 +76,7 @@ public:
         std::span<const world::Light> flashlights; // one per figure, in the same order
         std::span<const GlowBox> glows;
         std::span<const FigurePart> props; // small things that cast no shadow
+        std::span<const SmokePuffs> smoke;
     };
 
     // Draws the level and what moves into the back buffer. Shadow maps that anything has
@@ -130,6 +132,7 @@ private:
     Batch propBatch_; // rebuilt every frame
     std::vector<std::size_t> drawn_; // the lights of this frame, as indices into lights_
     DebugLines debugLines_;
+    SmokeRenderer smoke_;
     std::vector<world::Light> lights_; // the lamps, then the flashlights
     std::size_t lampCount_ = 0;
     std::size_t torchCount_ = 0; // of the flashlights, those lit this frame

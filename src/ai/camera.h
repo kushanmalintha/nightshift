@@ -24,6 +24,8 @@ public:
     // Off for good, by a terminal.
     void disable();
     bool disabled() const { return disabled_; }
+    // Blind for now, by the player's jammer. It stops where it is.
+    bool jammed() const { return jammed_; }
 
     const std::string& id() const { return spawn_.id; }
     const CameraType& type() const { return type_; }
@@ -50,6 +52,7 @@ private:
     float holdLeft_ = 0.0f;
     float callLeft_ = 0.0f;
     bool disabled_ = false;
+    bool jammed_ = false;
     std::optional<glm::vec3> callOut_;
 };
 

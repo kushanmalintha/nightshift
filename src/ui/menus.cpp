@@ -417,6 +417,8 @@ int carriedCount(const game::CarryLimits& limits, Gadget gadget) {
     case Gadget::DartPistol: return limits.darts;
     case Gadget::Coin: return limits.coins;
     case Gadget::Lockpick: return limits.lockpicks;
+    case Gadget::SmokeBomb: return limits.smokeBombs;
+    case Gadget::Jammer: return limits.jammers;
     default: return -1;
     }
 }

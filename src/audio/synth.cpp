@@ -205,6 +205,31 @@ std::vector<float> synthesize(Sound sound, int sampleRate, std::uint64_t seed) {
     case Sound::Blow:
         return make(0.25f).noise(0, 0.12f, 60, 1800, 1.0f, 30).tone(0, 0.2f, 120, 55, 0.8f, 18)
             .take();
+    case Sound::SmokeBurst: // a pop and a long hiss
+        return make(1.3f)
+            .noise(0, 0.08f, 100, 2000, 1.0f, 40)
+            .tone(0, 0.12f, 140, 60, 0.6f, 25)
+            .noise(0.04f, 1.25f, 700, 5000, 0.4f, 2.5f)
+            .take();
+    case Sound::JammerPulse: // a rising electric whine
+        return make(0.6f)
+            .tone(0, 0.45f, 300, 2400, 0.45f, 3)
+            .tone(0, 0.45f, 305, 2430, 0.3f, 3)
+            .noise(0.4f, 0.18f, 1500, 6000, 0.3f, 18)
+            .take();
+    case Sound::GrappleFire: // the shot, the rope paying out and the hook catching
+        return make(0.55f)
+            .noise(0, 0.07f, 300, 3000, 0.9f, 45)
+            .noise(0.05f, 0.3f, 900, 3500, 0.25f, 5)
+            .tone(0.34f, 0.18f, 620, 590, 0.55f, 22)
+            .tone(0.34f, 0.12f, 1570, 1540, 0.3f, 30)
+            .take();
+    case Sound::SensorTrip: // three quick beeps
+        return make(0.45f)
+            .tone(0.0f, 0.09f, 1900, 1900, 0.55f, 2)
+            .tone(0.14f, 0.09f, 1900, 1900, 0.55f, 2)
+            .tone(0.28f, 0.12f, 2350, 2350, 0.6f, 6)
+            .take();
     case Sound::Alarm: // two tones, a second round, whole cycles in each half
         return make(1.0f)
             .tone(0.0f, 0.5f, 700, 700, 0.5f, 0)

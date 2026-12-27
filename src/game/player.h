@@ -64,6 +64,10 @@ public:
     // Stands the player somewhere else, facing this way, as a lift does.
     void teleport(const glm::vec3& feet, float yawDegrees);
 
+    // One tick of being pulled along on a rope, curled up, in place of update. On the last one
+    // arrived is true and the feet are on something.
+    void haul(const glm::vec3& feet, bool arrived, float stepSeconds);
+
     // One fixed tick: stance, jumping and movement against the solids.
     void update(const PlayerInput& input, std::span<const world::Aabb> solids, float stepSeconds);
 

@@ -226,6 +226,38 @@ float lengthInside(const Aabb& box, const glm::vec3& from, const glm::vec3& to) 
     return back ? std::max(0.0f, length - *back - *in) : 0.0f;
 }
 
+glm::vec3 nearestOnLine(const glm::vec3& point, const glm::vec3& from, const glm::vec3& to) {
+    const glm::vec3 line = to - from;
+    const float squared = glm::dot(line, line);
+    const float along =
+        squared > 1e-8f ? std::clamp(glm::dot(point - from, line) / squared, 0.0f, 1.0f) : 0.0f;
+    return from + line * along;
+}
+
+bool touches(const Capsule& capsule, const glm::vec3& from, const glm::vec3& to) {
+    // The capsule is everything within its radius of its upright axis.
+    const glm::vec3 low = capsule.feet + glm::vec3(0.0f, capsule.radius, 0.0f);
+    const glm::vec3 high =
+        capsule.feet + glm::vec3(0.0f, std::max(capsule.radius, capsule.height - capsule.radius),
+                                 0.0f);
+    // The distance between two lines is convex along either, so narrowing finds the nearest.
+    const auto apart = [&](float share) {
+        const glm::vec3 point = glm::mix(from, to, share);
+        return glm::distance(point, nearestOnLine(point, low, high));
+    };
+    float least = 0.0f;
+    float most = 1.0f;
+    for (int i = 0; i < 40; ++i) {
+        const float third = (most - least) / 3.0f;
+        if (apart(least + third) < apart(most - third)) {
+            most -= third;
+        } else {
+            least += third;
+        }
+    }
+    return apart((least + most) * 0.5f) < capsule.radius;
+}
+
 bool blockedBetween(std::span<const Aabb> boxes, const glm::vec3& from, const glm::vec3& to) {
     const glm::vec3 line = to - from;
     const float length = glm::length(line);

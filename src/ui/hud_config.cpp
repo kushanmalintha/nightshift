@@ -185,7 +185,9 @@ std::string_view gadgetHint(game::Gadget gadget) {
     case game::Gadget::DartPistol: return "DART PISTOL: PUTS A GUARD TO SLEEP";
     case game::Gadget::Coin: return "COIN: THROW TO DISTRACT";
     case game::Gadget::Lockpick: return "LOCKPICK: HOLD E AT A LOCKED DOOR";
-    case game::Gadget::Grapple: return "GRAPPLING HOOK: IT GOT YOU IN";
+    case game::Gadget::Grapple: return "GRAPPLING HOOK: AIM AT A RING";
+    case game::Gadget::SmokeBomb: return "SMOKE BOMB: BLOCKS SIGHT AND LIGHT";
+    case game::Gadget::Jammer: return "JAMMER: CAMERAS AND SENSORS OFF";
     case game::Gadget::Count: break;
     }
     return "";

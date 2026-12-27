@@ -43,6 +43,36 @@ std::string errorFor(const nlohmann::json& json) {
 
 } // namespace
 
+TEST_CASE("a level loads its laser gates, sensors and grappling anchors") {
+    nlohmann::json json = smallLevel();
+    json["lasers"] = nlohmann::json::parse(R"([{"id": "gate", "from": [0, 0, 0], "to": [2, 0, 0],
+        "heights": [0.4, 1.3], "onSeconds": 2, "offSeconds": 1}])");
+    json["sensors"] = nlohmann::json::parse(
+        R"([{"id": "eye", "pos": [0, 3, 0], "min": [-1, 0, -1], "max": [1, 3, 1]}])");
+    json["anchors"] =
+        nlohmann::json::parse(R"([{"id": "ring", "pos": [0, 4, 0], "land": [0, 3, 1]}])");
+    json["terminals"] = nlohmann::json::parse(R"([{"id": "panel", "pos": [0, 1.3, 1],
+        "action": "disableLaser", "target": "gate", "hackSeconds": 3}])");
+    std::vector<std::string> warnings;
+    const auto level = parseLevel(json, "test.json", warnings);
+
+    CHECK(warnings.empty());
+    REQUIRE(level.lasers.size() == 1);
+    CHECK(level.lasers[0].heights.size() == 2);
+    CHECK(level.lasers[0].onSeconds == 2.0f);
+    REQUIRE(level.sensors.size() == 1);
+    CHECK(level.sensors[0].max.y == 3.0f);
+    REQUIRE(level.anchors.size() == 1);
+    CHECK(level.anchors[0].land.y == 3.0f);
+    CHECK(level.terminals[0].laser == 0);
+
+    json["terminals"][0]["target"] = "nothing";
+    CHECK(errorFor(json).find("unknown laser") != std::string::npos);
+    json.erase("terminals");
+    json["lasers"][0]["heights"] = nlohmann::json::array();
+    CHECK(errorFor(json).find("heights") != std::string::npos);
+}
+
 TEST_CASE("a level loads its boxes, lights and entry points") {
     std::vector<std::string> warnings;
     const auto level = parseLevel(smallLevel(), "test.json", warnings);

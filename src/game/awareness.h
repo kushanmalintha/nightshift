@@ -8,6 +8,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -32,5 +33,11 @@ std::vector<EdgeMarker> edgeMarkers(std::span<const ai::Guard> guards, const glm
 std::vector<AwarenessMarker> cameraMarkers(const world::World& world,
                                            std::span<const ai::SecurityCamera> cameras,
                                            const glm::vec3& eye, const glm::mat4& viewProjection);
+
+// Rings on the grappling anchors in sight and within range of the hook.
+std::vector<AnchorMarker> anchorMarkers(const world::World& world,
+                                        std::span<const world::Anchor> anchors,
+                                        const glm::vec3& eye, const glm::mat4& viewProjection,
+                                        float range, std::optional<std::size_t> aimed);
 
 } // namespace ns::game

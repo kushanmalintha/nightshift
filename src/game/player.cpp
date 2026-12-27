@@ -62,7 +62,8 @@ PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fi
     config.carryLimits.coins = carry.integer("coins", 0, 999);
     config.carryLimits.lockpicks = carry.integer("lockpicks", 0, 999);
     config.carryLimits.darts = carry.integer("darts", 0, 999);
-    carry.ignore({"smokeBombs", "jammers"}); // later gadgets
+    config.carryLimits.smokeBombs = carry.integer("smokeBombs", 0, 999);
+    config.carryLimits.jammers = carry.integer("jammers", 0, 999);
     carry.finish();
     root.finish();
 
@@ -105,6 +106,20 @@ void Player::teleport(const glm::vec3& feet, float yawDegrees) {
 
 float Player::height() const {
     return crouched_ ? config_.heightCrouched : config_.heightStanding;
+}
+
+void Player::haul(const glm::vec3& feet, bool arrived, float stepSeconds) {
+    previousEye_ = body_.feet + glm::vec3(0, eyeHeight_, 0);
+    body_ = {feet, 0.0f, arrived};
+    crouched_ = true;
+    moving_ = true;
+    running_ = false;
+    landed_ = false;
+    fallHeight_ = 0.0f;
+    peakY_ = feet.y;
+    const float change = (config_.eyeHeightStanding - config_.eyeHeightCrouched) * stepSeconds /
+                         config_.crouchTransitionSeconds;
+    eyeHeight_ += std::clamp(config_.eyeHeightCrouched - eyeHeight_, -change, change);
 }
 
 world::Capsule Player::capsule() const {

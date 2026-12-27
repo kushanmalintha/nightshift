@@ -31,6 +31,10 @@ enum class Sound {
     GuardNotice,
     GuardAlert,
     Blow,
+    SmokeBurst,
+    JammerPulse,
+    GrappleFire,
+    SensorTrip,
     Alarm,     // loops
     Hum,       // loops
     Heartbeat, // loops

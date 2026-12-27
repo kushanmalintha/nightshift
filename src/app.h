@@ -102,7 +102,8 @@ private:
     std::vector<render::LineVertex> noiseDebugLines() const; // F4
     std::vector<render::Figure> guardFigures(float alpha) const;
     std::vector<render::GlowBox> glowBoxes(float alpha) const; // lamps, screens, coins
-    std::vector<render::FigurePart> props(float alpha) const;   // pickups, cameras, lifts
+    std::vector<render::SmokePuffs> smoke() const;
+    std::vector<render::FigurePart> props(float alpha) const;   // pickups, cameras, lifts, traps
     // The HUD while there is a mission, and the menu of the screen over it.
     void drawInterface(platform::Size size, const render::CameraView* view, float alpha);
     game::PlayerInput readPlayerInput() const;
