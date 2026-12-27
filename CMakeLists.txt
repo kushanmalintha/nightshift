@@ -6,6 +6,12 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+find_package(glad CONFIG REQUIRED)
+find_package(glfw3 CONFIG REQUIRED)
+find_package(glm CONFIG REQUIRED)
+find_package(imgui CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+
 # Compile settings shared by every target in this project.
 add_library(nightshift_options INTERFACE)
 target_compile_features(nightshift_options INTERFACE cxx_std_20)
@@ -17,31 +23,51 @@ target_compile_options(nightshift_options INTERFACE
 )
 
 # One static library per module. Dependencies point one way (docs/ARCHITECTURE.md section 2).
+# DEPENDS lists what users of the module also need; PRIVATE_DEPENDS what only its sources use.
 function(nightshift_add_module name)
-    cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS" ${ARGN})
+    cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS;PRIVATE_DEPENDS" ${ARGN})
     set(target nightshift_${name})
     add_library(${target} STATIC ${ARG_SOURCES})
     target_include_directories(${target} PUBLIC ${PROJECT_SOURCE_DIR}/src)
     target_link_libraries(${target}
         PUBLIC ${ARG_DEPENDS}
-        PRIVATE nightshift_options
+        PRIVATE nightshift_options ${ARG_PRIVATE_DEPENDS}
     )
 endfunction()
 
 nightshift_add_module(core
     SOURCES
         src/core/assert.cpp
+        src/core/fixed_timestep.cpp
+        src/core/json_reader.cpp
         src/core/log.cpp
+        src/core/png.cpp
+    DEPENDS nlohmann_json::nlohmann_json
 )
-nightshift_add_module(platform SOURCES src/platform/module.cpp)
-
-nightshift_add_module(world  SOURCES src/world/module.cpp  DEPENDS nightshift_core)
-nightshift_add_module(audio  SOURCES src/audio/module.cpp  DEPENDS nightshift_core)
-nightshift_add_module(render SOURCES src/render/module.cpp DEPENDS nightshift_core nightshift_world)
-nightshift_add_module(ai     SOURCES src/ai/module.cpp     DEPENDS nightshift_core nightshift_world)
+nightshift_add_module(platform
+    SOURCES
+        src/platform/files.cpp
+        src/platform/window.cpp
+    PRIVATE_DEPENDS glfw
+)
+nightshift_add_module(world SOURCES src/world/module.cpp DEPENDS nightshift_core)
+nightshift_add_module(audio SOURCES src/audio/module.cpp DEPENDS nightshift_core)
+nightshift_add_module(render
+    SOURCES
+        src/render/gl_context.cpp
+        src/render/mesh.cpp
+        src/render/procedural_texture.cpp
+        src/render/renderer.cpp
+        src/render/shader.cpp
+    DEPENDS nightshift_core nightshift_world glad::glad glm::glm
+    PRIVATE_DEPENDS nightshift_platform
+)
+nightshift_add_module(ai SOURCES src/ai/module.cpp DEPENDS nightshift_core nightshift_world)
 
 nightshift_add_module(game
-    SOURCES src/game/module.cpp
+    SOURCES
+        src/game/app_config.cpp
+        src/game/spinner.cpp
     DEPENDS
         nightshift_core
         nightshift_platform
@@ -50,9 +76,13 @@ nightshift_add_module(game
         nightshift_ai
         nightshift_audio
 )
-nightshift_add_module(ui SOURCES src/ui/module.cpp DEPENDS nightshift_core nightshift_render)
+nightshift_add_module(ui
+    SOURCES src/ui/debug_overlay.cpp
+    DEPENDS nightshift_core nightshift_render
+    PRIVATE_DEPENDS imgui::imgui
+)
 
-add_executable(nightshift src/main.cpp)
+add_executable(nightshift src/main.cpp src/app.cpp)
 target_link_libraries(nightshift PRIVATE
     nightshift_options
     nightshift_game

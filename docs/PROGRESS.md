@@ -4,16 +4,16 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M1: Window and a lit cube**
-- State: not started (M0 complete)
+- Current milestone: **M2: First-person camera and greybox world**
+- State: not started (M1 complete)
 - Last updated: 2026-12-27
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 7 of 7 pass in debug and release
+- Tests: 32 of 32 pass in debug and release
 
 ## Milestone checklist
 
 - [x] M0 Project setup
-- [ ] M1 Window and a lit cube
+- [x] M1 Window and a lit cube
 - [ ] M2 First-person camera and greybox world
 - [ ] M3 Collision and player movement
 - [ ] M4 Shadow-mapped lighting
@@ -34,7 +34,7 @@ Nothing yet.
 
 ## Next step
 
-Start M1. Add `glfw3`, `glad`, `glm` and `imgui` to `vcpkg.json`. Open a GLFW window with an OpenGL 4.5 context, then add the shader loader, fixed timestep loop, ImGui overlay and a lit cube.
+Start M2. Add mouse look and WASD with a captured cursor (free camera), a JSON level loader for boxes, a greybox of 3 rooms and a corridor, and concrete, carpet and metal textures.
 
 ## Known issues
 
@@ -42,6 +42,7 @@ Start M1. Add `glfw3`, `glad`, `glm` and `imgui` to `vcpkg.json`. Open a GLFW wi
 |---|---|---|---|---|
 | K-001 | The project is inside OneDrive, so `build/` is synced too. This can slow builds or lock files. | Build with OneDrive sync running | low | Open |
 | K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Open |
+| K-003 | The picture freezes while the window edge is being dragged (Windows blocks the event loop). | Drag the window border | low | Open |
 
 ## Open questions
 
@@ -51,6 +52,13 @@ Start M1. Add `glfw3`, `glad`, `glm` and `imgui` to `vcpkg.json`. Open a GLFW wi
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-27: M1 Window and a lit cube
+- GLFW window with OpenGL 4.5, GLAD, shader loader with reload (Ctrl+R), 60 Hz fixed timestep, ImGui overlay (F1), F9 screenshot.
+- Spinning cube with a procedural panel texture and Blinn-Phong light. Settings in `data/app.json`.
+- Checked on an RTX 2050: about 140 fps with vsync, resize, minimise, shader reload (including a broken shader), clean close, 0 OpenGL errors.
+- Decisions D-014 to D-016.
+- Next: begin M2.
 
 ### 2026-12-27: M0 Project setup
 - Installed VS 2026 Build Tools, CMake and vcpkg (`VCPKG_ROOT` is a user variable).

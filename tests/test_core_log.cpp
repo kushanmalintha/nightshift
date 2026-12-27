@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include "temp_dir.h"
+
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -12,25 +14,6 @@ using ns::core::Logger;
 using ns::core::LogLevel;
 
 namespace {
-
-// A fresh directory under the system temp folder, removed when the test ends.
-class TempDir {
-public:
-    explicit TempDir(const char* name) : path_(std::filesystem::temp_directory_path() / name) {
-        std::filesystem::remove_all(path_);
-    }
-    ~TempDir() {
-        std::error_code ec;
-        std::filesystem::remove_all(path_, ec);
-    }
-    TempDir(const TempDir&) = delete;
-    TempDir& operator=(const TempDir&) = delete;
-
-    const std::filesystem::path& path() const { return path_; }
-
-private:
-    std::filesystem::path path_;
-};
 
 std::string readAll(const std::filesystem::path& path) {
     std::ifstream in(path);

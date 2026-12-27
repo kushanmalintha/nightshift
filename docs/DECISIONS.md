@@ -111,3 +111,26 @@ Context: The project rules forbid global mutable state.
 Decision: `ns::core::Logger` is an ordinary object. `main` (later `App`) owns it and passes a reference to the systems that log. `NS_ASSERT` does not use it: a failed assertion prints to stderr, breaks into the debugger and aborts.
 Alternatives: A global logger with logging macros.
 Consequences: Loggers are easy to test. Systems that log take a `Logger&`. Assertion failures do not reach `logs/nightshift.log`. Revisit with crash logging in M14.
+
+## D-014: `App` lives at the root of `src/`
+Date: 2026-12-27
+Status: Accepted
+Context: The main loop needs `game` and `ui` together, and no module may depend on both.
+Decision: `src/app.h` and `src/app.cpp` are part of the executable. `App` owns the window and the systems.
+Alternatives: Put `App` in `game` (would make `game` depend on `ui`).
+Consequences: `src/main.cpp` only reads arguments and data, then runs `App`.
+
+## D-015: Screenshots use a small PNG writer of our own
+Date: 2026-12-27
+Status: Accepted
+Context: F9 saves a screenshot, and no image library is in the dependency list.
+Decision: `core::encodePng` writes uncompressed RGB PNG files.
+Alternatives: Add stb_image_write or libpng; write BMP files.
+Consequences: No new dependency. Screenshots are large (about width x height x 3 bytes).
+
+## D-016: M1 window and scene settings live in `data/app.json`
+Date: 2026-12-27
+Status: Accepted
+Context: Tuning values may not be hard-coded, and the settings file (DATA_FORMATS section 9) comes later.
+Decision: `data/app.json` holds the window settings and the test scene.
+Consequences: The window settings move to the user's `settings.json` when settings are built (M13). The test scene goes away when levels load (M2).

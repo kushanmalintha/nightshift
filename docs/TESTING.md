@@ -63,8 +63,12 @@ Headless mode: `nightshift --headless --scenario <file> --seed <n>` runs a scena
 | F10 | Step one tick while paused |
 | F11 | Toggle god mode (no detection) |
 | F12 | Open the level editor |
+| Ctrl+R | Reload shaders from `shaders/` |
+| Esc | Quit (until there is a pause menu) |
 
-Debug keys are compiled out of release builds, except F9.
+Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F9, Ctrl+R and Esc exist.
+
+To check rendering without pressing keys: `nightshift --frames 300 --screenshot shot.png` draws 300 frames, saves the last one and exits. The exit code is non-zero if OpenGL reported an error (debug builds).
 
 ## 3. Reporting a visual bug
 

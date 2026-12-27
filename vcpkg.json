@@ -2,7 +2,12 @@
   "name": "nightshift",
   "version-string": "0.1.0",
   "dependencies": [
-    "doctest"
+    "doctest",
+    { "name": "glad", "features": ["gl-api-45"] },
+    "glfw3",
+    "glm",
+    { "name": "imgui", "features": ["glfw-binding", "opengl3-binding"] },
+    "nlohmann-json"
   ],
   "builtin-baseline": "42b4d1e6837c17c1208345c539dc3589fa184084"
 }

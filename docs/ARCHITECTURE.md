@@ -4,7 +4,7 @@ This describes how the code is organised. If you change a structural rule, recor
 
 ## 1. Overview
 
-One executable. A single-threaded main loop at first. Systems are plain C++ classes owned by an `App` object. There is no engine layer and no ECS library. Entities are simple structs held in typed vectors.
+One executable. A single-threaded main loop at first. Systems are plain C++ classes owned by an `App` object (`src/app.cpp`, part of the executable, not a module). There is no engine layer and no ECS library. Entities are simple structs held in typed vectors.
 
 ```
                  +-----------------------------+
@@ -66,7 +66,7 @@ window.swap()
 Window and OpenGL context (GLFW), keyboard, mouse and gamepad state, high-resolution timer, file reading. No game logic.
 
 ### core
-Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, event bus (typed, synchronous), small utilities (handle types, ring buffers). Everything here is unit tested.
+Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fixed timestep, PNG encoding, event bus (typed, synchronous), small utilities (handle types, ring buffers). Everything here is unit tested.
 
 ### render
 - Forward renderer with one pass per shadow-casting light, then a main pass.

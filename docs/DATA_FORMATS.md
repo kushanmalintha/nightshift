@@ -6,6 +6,7 @@ Files in `data/`:
 
 ```
 data/
+  app.json
   player.json
   noise.json
   guards.json
@@ -14,6 +15,25 @@ data/
   economy.json
   missions/
     mission_01.json
+```
+
+## 0. app.json
+
+Window settings and the M1 test scene (see D-016). Colours are linear, 0 to 1.
+
+```json
+{
+  "version": 1,
+  "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
+  "testScene": {
+    "background": [0.04, 0.055, 0.08],
+    "textureSeed": 1001,
+    "camera": { "position": [1.6, 1.3, 2.1], "target": [0, 0, 0], "fovDegrees": 55 },
+    "cube": { "spinDegreesPerSecond": 40 },
+    "light": { "position": [2.2, 2.0, 0.8], "color": [1.0, 0.85, 0.62], "intensity": 1.4, "ambient": 0.1 },
+    "material": { "specular": 0.35, "shininess": 48 }
+  }
+}
 ```
 
 ## 1. player.json
