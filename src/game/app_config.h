@@ -25,6 +25,7 @@ struct AppConfig {
     CameraSettings camera;
     render::RenderSettings render;
     world::FlickerSettings flicker;
+    world::LightingSettings lighting;
 };
 
 // Throws core::ConfigError for missing or wrongly typed fields. Appends warnings for

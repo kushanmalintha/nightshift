@@ -3,6 +3,7 @@
 #include "core/rng.h"
 #include "world/collision.h"
 #include "world/level.h"
+#include "world/lighting.h"
 
 #include <cstddef>
 #include <optional>
@@ -20,10 +21,17 @@ struct FlickerSettings {
     float maxSeconds = 0.15f;
 };
 
+// What one lamp does to one point right now.
+struct LampLight {
+    float amount = 0.0f;  // brightness reaching the point, 0 if none
+    bool blocked = false; // it would light the point, but something solid is in the way
+};
+
 // The changing state of a loaded level: what is solid, the doors and the lamps.
 class World {
 public:
-    World(const Level& level, float doorOpenSeconds, const FlickerSettings& flicker = {});
+    World(const Level& level, float doorOpenSeconds, const FlickerSettings& flicker = {},
+          const LightingSettings& lighting = {});
 
     // Every solid box right now, doors included.
     std::span<const Aabb> solids() const { return solids_; }
@@ -58,6 +66,14 @@ public:
 
     bool lightOn(std::size_t index) const { return lights_[index].on; }
 
+    std::size_t lightCount() const { return lamps_.size(); }
+    const Light& light(std::size_t index) const { return lamps_[index]; }
+    float ambientLight() const { return ambient_; }
+    LampLight lampLight(std::size_t index, const glm::vec3& point) const;
+
+    // The material of the floor under someone standing at feet, if there is one.
+    std::optional<Material> surfaceUnder(const glm::vec3& feet) const;
+
     // Brightness of each lamp this tick: 0 when off, otherwise up to 1 (less while
     // flickering). Both the renderer and the visibility value use this.
     std::span<const float> lightLevels() const { return levels_; }
@@ -82,7 +98,11 @@ private:
 
     std::vector<Aabb> solids_; // static boxes first, then one per door
     std::size_t staticCount_ = 0;
+    std::vector<Material> materials_; // of the static boxes
     std::vector<DoorRuntime> doors_;
+    std::vector<Light> lamps_; // as loaded; lights_ holds what changes
+    float ambient_ = 0.0f;
+    LightingSettings lighting_;
     std::vector<Switch> switches_;
     std::vector<LampRuntime> lights_;
     std::vector<float> levels_;

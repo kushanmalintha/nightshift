@@ -14,9 +14,9 @@ namespace ns::game {
 PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fileName,
                                std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+    if (const int version = root.integer("version", 0, 1000000); version != 2) {
         throw core::ConfigError(
-            std::format("{}: version: expected 1, found {}", fileName, version));
+            std::format("{}: version: expected 2, found {}", fileName, version));
     }
 
     const auto read = [&root](const char* key, double min, double max) {
@@ -38,9 +38,21 @@ PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fi
     config.interactReach = read("interactReach", 0.1, 10.0);
     config.doorOpenSeconds = read("doorOpenSeconds", 0.05, 10.0);
 
+    config.visibility.profileCrouched = read("profileCrouched", 0.0, 1.0);
+    config.visibility.profileStill = read("profileStill", 0.0, 1.0);
+    auto visibility = root.object("visibility");
+    config.visibility.fullLightLevel =
+        static_cast<float>(visibility.number("fullLightLevel", 0.01, 100.0));
+    config.visibility.sampleHeights = visibility.numbers("sampleHeights", 0.0, 1.0);
+    visibility.finish();
+    if (config.visibility.sampleHeights.empty()) {
+        throw core::ConfigError(
+            std::format("{}: visibility.sampleHeights: needs at least one height", fileName));
+    }
+
     // Part of the format, used by later milestones.
     root.ignore({"health", "healthStep", "healthRegenPerSecond", "fallDamageStartsAt",
-                 "fallLethalAt", "carryLimits", "profileCrouched", "profileStill"});
+                 "fallLethalAt", "carryLimits"});
     root.finish();
 
     if (config.heightCrouched < config.capsuleRadius * 2.0f ||
@@ -73,6 +85,8 @@ world::Capsule Player::capsule() const {
 void Player::update(const PlayerInput& input, std::span<const world::Aabb> solids,
                     float stepSeconds) {
     previousEye_ = body_.feet + glm::vec3(0, eyeHeight_, 0);
+    const glm::vec3 before = body_.feet;
+    const bool wasOnGround = body_.onGround;
 
     if (input.crouch) {
         crouched_ = true;
@@ -100,6 +114,13 @@ void Player::update(const PlayerInput& input, std::span<const world::Aabb> solid
 
     world::moveBody(body_, {config_.capsuleRadius, height(), config_.stepHeight},
                     move * speed * stepSeconds, config_.gravity, stepSeconds, solids);
+
+    // Judged by what happened, so walking into a wall is not movement.
+    const float travelled =
+        glm::length(glm::vec2(body_.feet.x - before.x, body_.feet.z - before.z));
+    moving_ = travelled > 1e-4f || !body_.onGround;
+    running_ = input.run && !crouched_ && body_.onGround && travelled > 1e-4f;
+    landed_ = !wasOnGround && body_.onGround;
 
     // The view glides between standing and crouched height.
     const float target = crouched_ ? config_.eyeHeightCrouched : config_.eyeHeightStanding;

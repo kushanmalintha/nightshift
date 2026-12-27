@@ -56,7 +56,7 @@ Panel 420 px wide at (32, bottom 32). Label "VISIBILITY" with the band name on t
 | 34 to 66 | DIM | Amber |
 | 67 to 100 | LIT | Red |
 
-The bar colour changes and the band label changes together, so colour is never the only signal. The value smooths over 0.15 s.
+The bar colour changes and the band label changes together, so colour is never the only signal. The value smooths over 0.15 s. HIDDEN appears on the scale under the bar; the band label is always one of the three in the table. The band limits and smoothing time are in `data/hud.json`.
 
 ### 3.5 Noise meter and stance (same panel)
 Five rising bars. Lit bars show the current noise level.
@@ -69,7 +69,7 @@ Five rising bars. Lit bars show the current noise level.
 | 4 | up to 14 m | Landing, fast movement |
 | 5 | 15 m or more | Running |
 
-Label "NOISE" with LOW, MEDIUM, HIGH. Stance tag to the right: STANDING, CROUCHING, RUNNING.
+Label "NOISE" with LOW (1 or 2 bars), MEDIUM (3), HIGH (4 or 5). The radius includes the floor surface, so walking on carpet shows fewer bars than on metal. A landing stays on the meter for 0.4 s. Stance tag to the right: STANDING, CROUCHING, RUNNING.
 
 ### 3.6 Gadget slots (bottom right)
 Four 76 x 76 slots with 10 px gaps, numbered 1 to 4, with an icon and the count at the bottom right. The selected slot has a 2 px accent border and a tinted fill. A one-line hint above the row describes the selected gadget. A slot with zero items is dimmed. Cooldowns show as a fill sweep.

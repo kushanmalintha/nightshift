@@ -91,6 +91,22 @@ std::vector<std::string> JsonObject::strings(std::string_view key) {
     return value.get<std::vector<std::string>>();
 }
 
+std::vector<float> JsonObject::numbers(std::string_view key, double min, double max) {
+    const auto& value = require(key);
+    if (!value.is_array() ||
+        !std::all_of(value.begin(), value.end(), [](const auto& v) { return v.is_number(); })) {
+        fail(fieldName(key), "expected an array of numbers");
+    }
+    std::vector<float> result;
+    result.reserve(value.size());
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        const std::string field = std::format("{}[{}]", fieldName(key), i);
+        result.push_back(
+            static_cast<float>(clampWithWarning(field, value[i].get<double>(), min, max)));
+    }
+    return result;
+}
+
 std::array<float, 3> JsonObject::vec3(std::string_view key, double min, double max) {
     const auto& value = require(key);
     if (!value.is_array() || value.size() != 3 ||

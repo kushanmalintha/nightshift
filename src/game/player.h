@@ -2,6 +2,7 @@
 
 #include "game/look.h"
 #include "world/collision.h"
+#include "world/visibility.h"
 
 #include <nlohmann/json.hpp>
 
@@ -27,6 +28,7 @@ struct PlayerConfig {
     float gravity = 0.0f;
     float interactReach = 0.0f;
     float doorOpenSeconds = 0.0f;
+    world::VisibilitySettings visibility;
 };
 
 // Throws core::ConfigError for missing or unusable fields.
@@ -56,6 +58,10 @@ public:
     const glm::vec3& feet() const { return body_.feet; }
     bool onGround() const { return body_.onGround; }
     bool crouched() const { return crouched_; }
+    // About the last tick: changed place, ran, touched down.
+    bool moving() const { return moving_; }
+    bool running() const { return running_; }
+    bool landed() const { return landed_; }
     const Look& look() const { return look_; }
 
     // alpha is how far the frame is between the previous tick (0) and the current one (1).
@@ -68,6 +74,9 @@ private:
     world::Body body_;
     Look look_;
     bool crouched_ = false;
+    bool moving_ = false;
+    bool running_ = false;
+    bool landed_ = false;
     float eyeHeight_;
     glm::vec3 previousEye_;
 };

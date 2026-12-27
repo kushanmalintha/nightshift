@@ -4,11 +4,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M5: Visibility meter**
-- State: not started (M4 complete)
+- Current milestone: **M6: Patrolling guard**
+- State: not started (M5 complete)
 - Last updated: 2026-12-27
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 76 of 76 pass in debug and release
+- Tests: 98 of 98 pass in debug and release
 
 ## Milestone checklist
 
@@ -17,7 +17,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M2 First-person camera and greybox world
 - [x] M3 Collision and player movement
 - [x] M4 Shadow-mapped lighting
-- [ ] M5 Visibility meter
+- [x] M5 Visibility meter
 - [ ] M6 Patrolling guard
 - [ ] M7 Senses
 - [ ] M8 Alert state machine
@@ -34,17 +34,17 @@ Nothing yet.
 
 ## Next step
 
-Start M5. One visibility function in the world, used by the HUD meter and later by guards (D-009): the same falloff and cone as `lit.frag`, current lamp brightness, and a raycast for shadow. Then the F2 debug view and the first HUD element.
+Start M6. Navigation grid from the level geometry, A* with smoothing, a blocky guard with walk animation and flashlight, routes and waits from the level JSON. Decide how a moving guard and flashlight affect the cached shadow maps (D-022), and add the flashlight to the visibility function (D-024).
 
 ## Known issues
 
 | ID | Description | How to reproduce | Priority | Status |
 |---|---|---|---|---|
-| K-001 | The project is inside OneDrive, so `build/` is synced too. This can slow builds or lock files. An incremental debug build once failed with `LNK1235` (corrupt library); `--clean-first` fixed it. | Build with OneDrive sync running | low | Open |
+| K-001 | The project is inside OneDrive, so `build/` is synced too. This can slow builds or lock files. Incremental debug builds have twice failed with `LNK1235` (corrupt library); `--clean-first` fixes it. Script edits have also hit a brief file lock. | Build with OneDrive sync running | low | Open |
 | K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Open |
 | K-003 | The picture freezes while the window edge is being dragged (Windows blocks the event loop). | Drag the window border | low | Open |
 | K-006 | `stairs` and `ramp` level geometry are not loaded. Steps are built from boxes. | Use `type: stairs` | medium | Needed by M10 |
-| K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fix with the HUD (M5, M9) |
+| K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fix with interactions (M9) |
 | K-008 | No fall damage yet. | Fall from a height | low | With health (M8) |
 | K-009 | Only the first 16 lights of a level are used (a warning is logged). | Load a level with 17 lights | medium | Check in M10 |
 | K-010 | Lamps have no visible fixture, so light and reflections have no visible source. | Look up in any room | low | Open |
@@ -52,11 +52,21 @@ Start M5. One visibility function in the world, used by the HUD meter and later 
 ## Open questions
 
 1. Mission 1, entry point 2 (window ledge) needs the grappling hook, which unlocks in Mission 3. Options: give the hook in Mission 1, or replace entry 2 with a service lift. Decide and record in `DECISIONS.md`.
-2. Bitmap font style for the HUD: generate in code from a small embedded pixel font. Confirm the look against `docs/ui/`.
+2. The HUD pixel font and panel sizes (D-026) await the user's opinion against `docs/ui/hud.png`.
 
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-27: M5 Visibility meter
+- `world::visibility`: light at three body heights with the renderer's falloff, cones, lamp levels and shadow blocking.
+- HUD panel (bottom left): value, band, segmented bar, noise bars and stance, drawn with our own pixel font. F2 debug view.
+- Noise radius from movement and floor surface (`data/noise.json`), ready for hearing in M7.
+- `data/app.json` version 5 (`lighting`), `data/player.json` version 2 (`visibility`), new `data/hud.json`.
+- Checked by screenshots: 100 under a corridor lamp, 63 still in the store room, 23 between lamps, 6 behind a server rack; walking, crouching, landing and F2 by key messages.
+- Not seen in the running game: the RUNNING tag and run noise, because posted messages cannot hold Shift. Unit tests cover them.
+- Decisions D-024 to D-026.
+- Next: begin M6.
 
 ### 2026-12-27: M4 Shadow-mapped lighting
 - Shadow maps for every lamp (up to 16), cached and redrawn only when a door moves in range: flat maps for spots, cube maps for points, 3x3 filtering. F6 shows the maps.

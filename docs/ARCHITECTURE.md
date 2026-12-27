@@ -107,16 +107,18 @@ In-game level editor (ImGui): place boxes, lights, doors, guards and routes, and
 
 ### Visibility
 ```
-visibility(position, crouched, moving):
-    sum = ambient
-    for each light that reaches position:
-        if light.shadowFlag and raycast(light, position) is blocked: skip
-        sum += light.intensity * falloff(distance) * coneFactor
-    profile = crouched ? 0.6 : 1.0
-    profile *= moving ? 1.0 : 0.8
-    return clamp(sum * profile, 0, 1) * 100
+visibility(feet, height, crouched, moving):
+    for each sample height on the body:
+        sum += ambient
+        for each light that reaches the point:
+            if light.shadowFlag and raycast(light, point) is blocked: skip
+            sum += luminance(light.colour) * light.intensity * light.level * falloff(distance) * coneFactor
+    sum /= number of samples
+    profile = crouched ? profileCrouched : 1.0
+    profile *= moving ? 1.0 : profileStill
+    return clamp(sum * profile / fullLightLevel, 0, 1) * 100
 ```
-The HUD meter and the AI read the same function. Evaluate it once per tick at the player's torso position and cache the result.
+The HUD meter and the AI read the same function (`world::visibility`, D-024). Evaluate it once per tick for the player and cache the result.
 
 ### Noise events
 ```

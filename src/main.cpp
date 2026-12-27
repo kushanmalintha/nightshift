@@ -82,22 +82,27 @@ int main(int argc, char** argv) {
         log.info("NIGHTSHIFT starting");
 
         std::vector<std::string> warnings;
-        const auto json = ns::core::loadJsonFile(root / "data" / "app.json");
-        auto config = ns::game::parseAppConfig(json, "data/app.json", warnings);
-        config.window.vsync = config.window.vsync && options.vsync;
+        const auto load = [&root](const char* file) {
+            return ns::core::loadJsonFile(root / "data" / file);
+        };
+        ns::Settings settings;
+        settings.app = ns::game::parseAppConfig(load("app.json"), "data/app.json", warnings);
+        settings.app.window.vsync = settings.app.window.vsync && options.vsync;
         const std::filesystem::path levelPath =
-            options.level ? *options.level : root / "data" / config.level;
+            options.level ? *options.level : root / "data" / settings.app.level;
         const auto levelJson = ns::core::loadJsonFile(levelPath);
         const auto level =
             ns::world::parseLevel(levelJson, levelPath.generic_string(), warnings);
-        const auto playerJson = ns::core::loadJsonFile(root / "data" / "player.json");
-        const auto player =
-            ns::game::parsePlayerConfig(playerJson, "data/player.json", warnings);
+        settings.player =
+            ns::game::parsePlayerConfig(load("player.json"), "data/player.json", warnings);
+        settings.noise =
+            ns::game::parseNoiseSettings(load("noise.json"), "data/noise.json", warnings);
+        settings.hud = ns::ui::parseHudConfig(load("hud.json"), "data/hud.json", warnings);
         for (const std::string& warning : warnings) {
             log.warn("{}", warning);
         }
 
-        ns::App app(log, config, player, level, root);
+        ns::App app(log, settings, level, root);
         const int result = app.run(options);
         log.info("NIGHTSHIFT closing");
         return result;

@@ -42,6 +42,7 @@ public:
     bool boolean(std::string_view key);
     std::string string(std::string_view key);
     std::vector<std::string> strings(std::string_view key); // an array of strings
+    std::vector<float> numbers(std::string_view key, double min, double max); // an array
     std::array<float, 3> vec3(std::string_view key, double min, double max);
 
     void finish();

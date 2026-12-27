@@ -188,3 +188,26 @@ Context: M4 needs lamps that turn off and on and lamps that flicker.
 Decision: A wall switch lists the lamps it controls. Using it turns them all off if any is on, otherwise all on. A flickering lamp picks a new brightness between `1 - flicker` and 1 at random intervals, from its own random stream seeded by the level `seed`. Switching and flicker change brightness only, so no shadow map is redrawn.
 Consequences: Flicker repeats exactly for the same level and ticks. The visibility function (D-009) must use the same current brightness as the renderer.
 
+## D-024: How visibility is measured
+Date: 2026-12-27
+Status: Accepted
+Context: The meter must match what the eye sees. A single point at the torso reads "in shadow" on floor that is visibly lit, because a spot cone is much wider at the floor than at chest height, and it cannot tell partial cover from full cover.
+Decision: Light is measured at several heights of the body (10, 55 and 90 percent) and averaged. Each lamp counts by the perceived brightness (luminance) of its colour, with the same falloff, cone, level and shadow blocking as the renderer, and the ambient light is added. The result times the posture profile, divided by `fullLightLevel`, is clamped to 0 to 100. One function, `world::visibility`, does this.
+Alternatives: One torso point (the earlier text of ARCHITECTURE section 5); reading back rendered pixels.
+Consequences: Low cover gives a partial value. The heights and `fullLightLevel` are in `data/player.json`. Lights added later that are not level lamps, such as guard flashlights, must be added to this function.
+
+## D-025: One set of lighting constants
+Date: 2026-12-27
+Status: Accepted
+Context: D-009 and D-018 require the visibility value and the shader to agree.
+Decision: The falloff strength and the inner part of a spot cone are in `data/app.json` under `lighting`. `world/lighting` holds the formula; the renderer passes the same numbers to `lit.frag`.
+Consequences: A change to the formula must be made in both `world/lighting.cpp` and `lit.frag`.
+
+## D-026: The HUD is flat shapes with our own pixel font
+Date: 2026-12-27
+Status: Accepted
+Context: The HUD needs text, and no font files may be used.
+Decision: A 5 x 7 pixel font written as data in `render/bitmap_font.cpp`, with capitals, digits and punctuation. `render::Canvas` turns boxes and text into coloured triangles; `ui` lays them out from a `HudState` that `game` fills each tick. Sizes and the palette that may change are in `data/hud.json`.
+Alternatives: ImGui for the HUD (excluded by ARCHITECTURE); a generated font texture.
+Consequences: Text is crisp at whole pixel sizes and no texture is needed. Small letters show as capitals until the objectives and briefing screens need them (M10).
+

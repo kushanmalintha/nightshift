@@ -66,7 +66,7 @@ Headless mode: `nightshift --headless --scenario <file> --seed <n>` runs a scena
 | Ctrl+R | Reload shaders from `shaders/` |
 | Esc | Free the mouse, then quit (until there is a pause menu) |
 
-Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F5, F6, F9, Ctrl+R and Esc exist. F6 shows the shadow map of one lamp at a time, then turns off.
+Debug keys are compiled out of release builds, except F9 and Esc. So far F1, F2, F5, F6, F9, Ctrl+R and Esc exist. F2 adds the raw visibility value, the noise radius and each lamp's share to the debug panel. F6 shows the shadow map of one lamp at a time, then turns off.
 
 Player controls: mouse to look, W A S D to move, left Shift to run, Space to jump, C or left Ctrl (held) to crouch, E to use a door or a light switch. Click to capture the mouse again. In the F5 free camera, Space and C fly up and down and Shift is faster.
 

@@ -37,7 +37,7 @@ TEST_CASE("app config rejects a missing field and an unknown version") {
                          ns::core::ConfigError);
 
     auto future = shippedConfig();
-    future["version"] = 5;
+    future["version"] = 6;
     CHECK_THROWS_WITH_AS(ns::game::parseAppConfig(future, "app.json", warnings),
-                         "app.json: version: expected 4, found 5", ns::core::ConfigError);
+                         "app.json: version: expected 5, found 6", ns::core::ConfigError);
 }

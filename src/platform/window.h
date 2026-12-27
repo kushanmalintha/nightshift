@@ -10,7 +10,7 @@ struct GLFWwindow;
 namespace ns::platform {
 
 enum class Key {
-    Escape, F1, F9, R, LeftControl, RightControl,
+    Escape, F1, F2, F9, R, LeftControl, RightControl,
     W, A, S, D, C, Space, LeftShift, E, F5, F6,
     Count
 };

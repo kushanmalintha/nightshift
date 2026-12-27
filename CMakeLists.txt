@@ -54,12 +54,17 @@ nightshift_add_module(world
     SOURCES
         src/world/collision.cpp
         src/world/level.cpp
+        src/world/lighting.cpp
+        src/world/visibility.cpp
         src/world/world.cpp
     DEPENDS nightshift_core glm::glm
 )
 nightshift_add_module(audio SOURCES src/audio/module.cpp DEPENDS nightshift_core)
 nightshift_add_module(render
     SOURCES
+        src/render/bitmap_font.cpp
+        src/render/canvas.cpp
+        src/render/canvas_renderer.cpp
         src/render/gl_context.cpp
         src/render/mesh.cpp
         src/render/procedural_texture.cpp
@@ -76,7 +81,9 @@ nightshift_add_module(game
     SOURCES
         src/game/app_config.cpp
         src/game/free_camera.cpp
+        src/game/hud_state.cpp
         src/game/look.cpp
+        src/game/noise.cpp
         src/game/player.cpp
     DEPENDS
         nightshift_core
@@ -87,8 +94,11 @@ nightshift_add_module(game
         nightshift_audio
 )
 nightshift_add_module(ui
-    SOURCES src/ui/debug_overlay.cpp
-    DEPENDS nightshift_core nightshift_render
+    SOURCES
+        src/ui/debug_overlay.cpp
+        src/ui/hud.cpp
+        src/ui/hud_config.cpp
+    DEPENDS nightshift_core nightshift_render nightshift_game
     PRIVATE_DEPENDS imgui::imgui
 )
 

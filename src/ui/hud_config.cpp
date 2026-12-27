@@ -1,0 +1,110 @@
+#include "ui/hud_config.h"
+
+#include "core/json_reader.h"
+
+#include <charconv>
+#include <cmath>
+#include <format>
+
+namespace ns::ui {
+namespace {
+
+// "#RRGGBB"
+glm::vec4 readColour(core::JsonObject& object, const char* key, const std::string& fileName) {
+    const std::string text = object.string(key);
+    unsigned value = 0;
+    if (text.size() == 7 && text[0] == '#') {
+        const auto [end, error] = std::from_chars(text.data() + 1, text.data() + 7, value, 16);
+        if (error == std::errc() && end == text.data() + 7) {
+            return {static_cast<float>(value >> 16 & 255u) / 255.0f,
+                    static_cast<float>(value >> 8 & 255u) / 255.0f,
+                    static_cast<float>(value & 255u) / 255.0f, 1.0f};
+        }
+    }
+    throw core::ConfigError(
+        std::format("{}: colours.{}: expected a colour such as \"#8FD3FF\"", fileName, key));
+}
+
+} // namespace
+
+HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName,
+                         std::vector<std::string>& warnings) {
+    core::JsonObject root(json, fileName, "", warnings);
+    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+        throw core::ConfigError(
+            std::format("{}: version: expected 1, found {}", fileName, version));
+    }
+
+    const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
+        return static_cast<float>(object.number(key, min, max));
+    };
+    HudConfig config;
+
+    auto visibility = root.object("visibility");
+    config.dimFrom = read(visibility, "dimFrom", 1.0, 100.0);
+    config.litFrom = read(visibility, "litFrom", 1.0, 100.0);
+    config.timings.smoothingSeconds = read(visibility, "smoothingSeconds", 0.01, 2.0);
+    visibility.finish();
+
+    auto noise = root.object("noise");
+    const std::vector<float> bars = noise.numbers("barMetres", 0.0, 100.0);
+    if (bars.size() != config.noiseBarMetres.size()) {
+        throw core::ConfigError(
+            std::format("{}: noise.barMetres: expected 4 distances", fileName));
+    }
+    std::copy(bars.begin(), bars.end(), config.noiseBarMetres.begin());
+    config.timings.noiseHoldSeconds = read(noise, "holdSeconds", 0.0, 5.0);
+    noise.finish();
+
+    auto colours = root.object("colours");
+    config.accent = readColour(colours, "accent", fileName);
+    config.warning = readColour(colours, "warning", fileName);
+    config.danger = readColour(colours, "danger", fileName);
+    colours.finish();
+
+    root.finish();
+    return config;
+}
+
+Band bandFor(float visibility, const HudConfig& config) {
+    const float shown = std::round(visibility);
+    if (shown >= config.litFrom) {
+        return Band::Lit;
+    }
+    return shown >= config.dimFrom ? Band::Dim : Band::InShadow;
+}
+
+std::string_view bandName(Band band) {
+    switch (band) {
+    case Band::Lit: return "LIT";
+    case Band::Dim: return "DIM";
+    case Band::InShadow: break;
+    }
+    return "IN SHADOW";
+}
+
+int noiseBars(float metres, const HudConfig& config) {
+    int bars = 1;
+    for (const float limit : config.noiseBarMetres) {
+        bars += metres > limit ? 1 : 0;
+    }
+    return bars;
+}
+
+std::string_view noiseName(int bars) {
+    if (bars >= 4) {
+        return "HIGH";
+    }
+    return bars == 3 ? "MEDIUM" : "LOW";
+}
+
+std::string_view stanceName(game::Stance stance) {
+    switch (stance) {
+    case game::Stance::Crouching: return "CROUCHING";
+    case game::Stance::Running: return "RUNNING";
+    case game::Stance::Standing: break;
+    }
+    return "STANDING";
+}
+
+} // namespace ns::ui

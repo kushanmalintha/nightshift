@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "level": "missions/greybox.json",
   "camera": {
@@ -24,5 +24,6 @@
       "pcfRadiusTexels": 1.2
     }
   },
-  "flicker": { "minSeconds": 0.04, "maxSeconds": 0.18 }
+  "flicker": { "minSeconds": 0.04, "maxSeconds": 0.18 },
+  "lighting": { "falloffPerSquareMetre": 0.2, "coneInnerFraction": 0.8 }
 }

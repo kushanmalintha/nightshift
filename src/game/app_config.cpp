@@ -16,9 +16,9 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 4) {
+    if (const int version = root.integer("version", 0, 1000000); version != 5) {
         throw core::ConfigError(
-            std::format("{}: version: expected 4, found {}", fileName, version));
+            std::format("{}: version: expected 5, found {}", fileName, version));
     }
 
     AppConfig config;
@@ -69,6 +69,12 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
     config.flicker.minSeconds = readFloat(flicker, "minSeconds", 0.01, 5.0);
     config.flicker.maxSeconds = readFloat(flicker, "maxSeconds", 0.01, 5.0);
     flicker.finish();
+
+    auto lighting = root.object("lighting");
+    config.lighting.falloffPerSquareMetre =
+        readFloat(lighting, "falloffPerSquareMetre", 0.0, 10.0);
+    config.lighting.coneInnerFraction = readFloat(lighting, "coneInnerFraction", 0.0, 0.99);
+    lighting.finish();
 
     root.finish();
     return config;

@@ -1,6 +1,7 @@
 #include "world/world.h"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 #include <algorithm>
 
@@ -10,12 +11,25 @@ namespace {
 
 constexpr float switchSize = 0.16f; // a small cube, half sunk into its wall
 
+// Feet can sit this far above or below a floor's top and still stand on it.
+constexpr float floorReach = 0.3f;
+
 } // namespace
 
-World::World(const Level& level, float doorOpenSeconds, const FlickerSettings& flicker)
-    : switches_(level.switches), openSeconds_(doorOpenSeconds), flicker_(flicker) {
+World::World(const Level& level, float doorOpenSeconds, const FlickerSettings& flicker,
+             const LightingSettings& lighting)
+    : lamps_(level.lights),
+      ambient_(level.ambientLight),
+      lighting_(lighting),
+      switches_(level.switches),
+      openSeconds_(doorOpenSeconds),
+      flicker_(flicker) {
+    if (lamps_.size() > maxLights) {
+        lamps_.resize(maxLights); // the renderer draws no more, so no more may count
+    }
     for (const Box& box : level.boxes) {
         solids_.push_back(Aabb::fromCenter(box.center, box.size));
+        materials_.push_back(box.material);
     }
     staticCount_ = solids_.size();
     for (const Door& door : level.doors) {
@@ -146,6 +160,47 @@ bool World::useSwitch(std::size_t index) {
         levels_[light] = anyOn ? 0.0f : lights_[light].brightness;
     }
     return !anyOn;
+}
+
+LampLight World::lampLight(std::size_t index, const glm::vec3& point) const {
+    const Light& lamp = lamps_[index];
+    const float level = levels_[index];
+    const glm::vec3 fromLamp = point - lamp.position;
+    const float distance = glm::length(fromLamp);
+    if (level <= 0.0f || distance >= lamp.range) {
+        return {};
+    }
+    const glm::vec3 direction = distance > 1e-4f ? fromLamp / distance : lamp.direction;
+    const float amount = luminance(lamp.color) * lamp.intensity * level *
+                         lightFalloff(lamp, distance, lighting_) *
+                         coneFactor(lamp, direction, lighting_);
+    if (amount <= 0.0f) {
+        return {};
+    }
+    if (lamp.castsShadow) {
+        for (const Aabb& solid : solids_) {
+            const auto hit = raycast(solid, lamp.position, direction);
+            if (hit && *hit < distance - 0.01f) {
+                return {0.0f, true};
+            }
+        }
+    }
+    return {amount, false};
+}
+
+std::optional<Material> World::surfaceUnder(const glm::vec3& feet) const {
+    std::optional<Material> found;
+    float highest = feet.y - floorReach;
+    for (std::size_t i = 0; i < staticCount_; ++i) {
+        const Aabb& box = solids_[i];
+        const bool over = feet.x >= box.min.x && feet.x <= box.max.x && feet.z >= box.min.z &&
+                          feet.z <= box.max.z;
+        if (over && box.max.y >= highest && box.max.y <= feet.y + floorReach) {
+            highest = box.max.y;
+            found = materials_[i];
+        }
+    }
+    return found;
 }
 
 Box World::switchBox(std::size_t index) const {

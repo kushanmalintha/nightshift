@@ -6,6 +6,7 @@
 #include "render/shadow.h"
 #include "render/shadow_maps.h"
 #include "world/level.h"
+#include "world/lighting.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -20,7 +21,7 @@
 namespace ns::render {
 
 // How many lights the shader can use at once. Each one that casts shadows gets a map.
-inline constexpr std::size_t maxLights = 16;
+inline constexpr std::size_t maxLights = world::maxLights;
 
 struct RenderSettings {
     ShadowSettings shadows;
@@ -40,7 +41,8 @@ struct CameraView {
 class Renderer {
 public:
     // Throws std::runtime_error if the shaders cannot be built.
-    Renderer(const std::filesystem::path& shaderDirectory, const RenderSettings& settings);
+    Renderer(const std::filesystem::path& shaderDirectory, const RenderSettings& settings,
+             const world::LightingSettings& lighting);
 
     // Builds the static meshes, one per material, and the shadow maps of the lights.
     void setLevel(const world::Level& level);
@@ -81,6 +83,7 @@ private:
     void drawGeometry() const;
 
     RenderSettings settings_;
+    world::LightingSettings lighting_;
     ShaderProgram litShader_;
     ShadowMaps shadowMaps_;
     ShadowCache shadowCache_;

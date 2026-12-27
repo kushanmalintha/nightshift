@@ -7,6 +7,7 @@ Files in `data/`:
 ```
 data/
   app.json
+  hud.json
   player.json
   noise.json
   guards.json
@@ -20,11 +21,11 @@ data/
 
 ## 0. app.json
 
-Window, free camera, drawing and flicker settings (see D-016). Colours are linear, 0 to 1. `level` is a path inside `data/`. `fovDegrees` is the vertical field of view. `metresPerTile` is how far a material texture stretches before repeating.
+Window, free camera, drawing, flicker and lighting settings (see D-016). Colours are linear, 0 to 1. `level` is a path inside `data/`. `fovDegrees` is the vertical field of view. `metresPerTile` is how far a material texture stretches before repeating.
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "level": "missions/greybox.json",
   "camera": {
@@ -49,17 +50,31 @@ Window, free camera, drawing and flicker settings (see D-016). Colours are linea
       "pcfRadiusTexels": 1.2
     }
   },
-  "flicker": { "minSeconds": 0.04, "maxSeconds": 0.18 }
+  "flicker": { "minSeconds": 0.04, "maxSeconds": 0.18 },
+  "lighting": { "falloffPerSquareMetre": 0.2, "coneInnerFraction": 0.8 }
 }
 ```
 
-`spotMapSize` and `pointMapSize` are the width in pixels of a flat shadow map and of one cube map face. `depthBias` (metres) and `normalOffsetTexels` keep a surface from shadowing itself: raise them if speckles appear, lower them if shadows detach from objects. `pcfRadiusTexels` softens shadow edges. `flicker` is how long a flickering lamp holds one brightness.
+`spotMapSize` and `pointMapSize` are the width in pixels of a flat shadow map and of one cube map face. `depthBias` (metres) and `normalOffsetTexels` keep a surface from shadowing itself: raise them if speckles appear, lower them if shadows detach from objects. `pcfRadiusTexels` softens shadow edges. `flicker` is how long a flickering lamp holds one brightness. `lighting` shapes lamp light for both the picture and the visibility value (D-025): a higher `falloffPerSquareMetre` makes light fade sooner, and `coneInnerFraction` is the part of a spot cone at full strength.
+
+## 0a. hud.json
+
+```json
+{
+  "version": 1,
+  "visibility": { "dimFrom": 34, "litFrom": 67, "smoothingSeconds": 0.15 },
+  "noise": { "barMetres": [1, 3, 8, 14], "holdSeconds": 0.4 },
+  "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D" }
+}
+```
+
+`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter.
 
 ## 1. player.json
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "health": 100,
   "healthStep": 25,
   "healthRegenPerSecond": 2.0,
@@ -81,11 +96,12 @@ Window, free camera, drawing and flicker settings (see D-016). Colours are linea
   "fallLethalAt": 12.0,
   "carryLimits": { "coins": 10, "lockpicks": 3, "smokeBombs": 2, "jammers": 1, "darts": 6 },
   "profileCrouched": 0.6,
-  "profileStill": 0.8
+  "profileStill": 0.8,
+  "visibility": { "fullLightLevel": 0.8, "sampleHeights": [0.1, 0.55, 0.9] }
 }
 ```
 
-`heightStanding` and `heightCrouched` are the capsule heights, including both rounded ends. `gravity` is in m/s². `interactReach` is how far away a door can be used. The health, fall damage, carry limit and profile fields are not read yet.
+`heightStanding` and `heightCrouched` are the capsule heights, including both rounded ends. `gravity` is in m/s². `interactReach` is how far away a door can be used. `profileCrouched` and `profileStill` scale the visibility value. `fullLightLevel` is the light on the body that reads as 100: lower it to make the player show up more. `sampleHeights` are the shares of body height where light is measured (D-024). The health, fall damage and carry limit fields are not read yet.
 
 ## 2. noise.json
 
@@ -98,11 +114,13 @@ Noise radius (metres) per action, and surface and wall modifiers.
     "crouchWalk": 3, "walk": 8, "run": 18, "land": 14,
     "coin": 12, "dart": 5, "lockpick": 2
   },
-  "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5 },
+  "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5, "glass": 1.0 },
   "closedDoorMultiplier": 0.4,
   "wallAttenuationPerMetre": 0.35
 }
 ```
+
+Loaded so far: `crouchWalk`, `walk`, `run`, `land` and `surfaceMultiplier` (all four materials are required). The gadget radii and wall fields are read from M7 and M9.
 
 ## 3. guards.json
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 struct GLFWwindow;
 
@@ -20,6 +21,7 @@ struct FrameStats {
     float pitchDegrees = 0.0f;
     const char* mode = "";   // standing, crouched, in the air, free camera
     std::string prompt;      // what E would do
+    std::vector<std::string> visibility; // F2: the value and what makes it
 };
 
 // The Dear ImGui debug panel. The window and its OpenGL context must outlive this object.

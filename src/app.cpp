@@ -3,6 +3,7 @@
 #include "core/fixed_timestep.h"
 #include "core/png.h"
 #include "platform/files.h"
+#include "ui/hud.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -31,23 +32,27 @@ game::Player playerAtEntry(const game::PlayerConfig& config, const world::EntryP
 
 } // namespace
 
-App::App(core::Logger& log, const game::AppConfig& config, const game::PlayerConfig& playerConfig,
-         const world::Level& level, const std::filesystem::path& root)
+App::App(core::Logger& log, const Settings& settings, const world::Level& level,
+         const std::filesystem::path& root)
     : log_(log),
-      config_(config),
-      playerConfig_(playerConfig),
+      config_(settings.app),
+      playerConfig_(settings.player),
+      noise_(settings.noise),
+      hudConfig_(settings.hud),
       root_(root),
-      window_(windowDesc(config.window)),
-      world_(level, playerConfig.doorOpenSeconds, config.flicker),
-      player_(playerAtEntry(playerConfig, level.entryPoints.front())) {
+      window_(windowDesc(settings.app.window)),
+      world_(level, settings.player.doorOpenSeconds, settings.app.flicker, settings.app.lighting),
+      player_(playerAtEntry(settings.player, level.entryPoints.front())),
+      hud_(settings.hud.timings) {
     render::loadGl(&platform::Window::getGlProcAddress);
     log_.info("Graphics: {}", render::describeGl());
 
     if (debugBuild) {
         glDebug_.emplace(log_);
     }
-    renderer_.emplace(root_ / "shaders", config_.render);
+    renderer_.emplace(root_ / "shaders", config_.render, config_.lighting);
     renderer_->setLevel(level);
+    canvasRenderer_.emplace(root_ / "shaders");
     log_.info("Level \"{}\": {} boxes, {} doors, {} lights", level.name, level.boxes.size(),
               level.doors.size(), level.lights.size());
     if (level.lights.size() > render::maxLights) {
@@ -56,6 +61,7 @@ App::App(core::Logger& log, const game::AppConfig& config, const game::PlayerCon
     if (debugBuild) {
         overlay_.emplace(window_.handle());
     }
+    sense(0.0f); // the meter is right from the first frame
 }
 
 int App::run(const RunOptions& options) {
@@ -122,6 +128,8 @@ int App::run(const RunOptions& options) {
                      : player_.crouched()  ? "crouched"
                                            : "standing";
         stats.prompt = prompt();
+        stats.visibility = showVisibility_ ? visibilityLines() : std::vector<std::string>{};
+        drawInterface(size);
         if (overlay_ && showOverlay_) {
             overlay_->draw(stats);
         }
@@ -163,6 +171,7 @@ int App::run(const RunOptions& options) {
                   totalFrames / seconds);
     }
     log_.info("Shadow maps drawn: {}", shadowMapsDrawn);
+    log_.info("Visibility {:.0f}, noise {:.1f} m", visibility_, noiseMetres_);
     const glm::vec3 feet = player_.feet();
     log_.info("Player at ({:.2f}, {:.2f}, {:.2f}), yaw {:.0f}, {}", feet.x, feet.y, feet.z,
               player_.look().yawDegrees(), player_.crouched() ? "crouched" : "standing");
@@ -213,6 +222,9 @@ void App::handleInput() {
     if (window_.wasPressed(Key::F1)) {
         showOverlay_ = !showOverlay_;
     }
+    if (window_.wasPressed(Key::F2)) {
+        showVisibility_ = !showVisibility_;
+    }
     if (window_.wasPressed(Key::F6)) { // off, then each light in turn
         const std::size_t next = shadowView_ ? *shadowView_ + 1 : 0;
         if (next < static_cast<std::size_t>(renderer_->lightCount())) {
@@ -224,7 +236,7 @@ void App::handleInput() {
     const bool control = window_.isDown(Key::LeftControl) || window_.isDown(Key::RightControl);
     if (control && window_.wasPressed(Key::R)) {
         std::string error;
-        if (renderer_->reloadShaders(error)) {
+        if (renderer_->reloadShaders(error) && canvasRenderer_->reloadShaders(error)) {
             log_.info("Shaders reloaded");
         } else {
             log_.error("Shader reload failed, keeping the old shaders: {}", error);
@@ -245,6 +257,50 @@ void App::tick(float stepSeconds) {
         }
     }
     world_.update(stepSeconds, player_.capsule());
+    sense(stepSeconds);
+}
+
+world::Pose App::playerPose() const {
+    const bool moving = !freeCamera_ && player_.moving();
+    return {player_.feet(), player_.capsule().height, player_.crouched(), moving};
+}
+
+void App::sense(float stepSeconds) {
+    const world::Pose pose = playerPose();
+    visibility_ = world::visibility(world_, pose, playerConfig_.visibility);
+
+    const bool frozen = freeCamera_.has_value();
+    const game::Movement movement{pose.moving, pose.crouched, !frozen && player_.running(),
+                                  player_.onGround(), !frozen && player_.landed()};
+    noiseMetres_ = game::movementNoise(noise_, movement, world_.surfaceUnder(pose.feet));
+
+    const game::Stance stance = movement.crouched  ? game::Stance::Crouching
+                                : movement.running ? game::Stance::Running
+                                                   : game::Stance::Standing;
+    hud_.update(stepSeconds, {visibility_, noiseMetres_, movement.landed, stance});
+}
+
+std::vector<std::string> App::visibilityLines() const {
+    const world::Pose pose = playerPose();
+    std::vector<std::string> lines{
+        std::format("Visibility {:.0f}, noise {:.1f} m", visibility_, noiseMetres_),
+        std::format("Ambient    {:.2f}", world_.ambientLight())};
+    for (const world::LampShare& share :
+         world::lampShares(world_, pose, playerConfig_.visibility)) {
+        lines.push_back(std::format("{}  {:.2f}{}", world_.light(share.light).id, share.amount,
+                                    share.blockedSamples > 0
+                                        ? std::format("  ({} of {} points in shadow)",
+                                                      share.blockedSamples,
+                                                      playerConfig_.visibility.sampleHeights.size())
+                                        : std::string()));
+    }
+    return lines;
+}
+
+void App::drawInterface(platform::Size size) {
+    canvas_.clear();
+    ui::drawHud(canvas_, hud_.state(), hudConfig_, size.width, size.height);
+    canvasRenderer_->draw(canvas_, size.width, size.height);
 }
 
 void App::interact() {

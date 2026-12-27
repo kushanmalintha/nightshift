@@ -4,7 +4,6 @@
 #include "render/procedural_texture.h"
 
 #include <glm/gtc/type_ptr.hpp>
-#include <glm/trigonometric.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -41,8 +40,10 @@ void setAttribute(GLuint vertexArray, GLuint index, GLint components, std::size_
 
 } // namespace
 
-Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSettings& settings)
+Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSettings& settings,
+                   const world::LightingSettings& lighting)
     : settings_(settings),
+      lighting_(lighting),
       litShader_(shaderDirectory / "lit.vert", shaderDirectory / "lit.frag"),
       shadowMaps_(shaderDirectory, settings.shadows) {
     std::string error;
@@ -139,6 +140,7 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera,
     glProgramUniform1f(program, location("uAmbient"), ambient_);
     glProgramUniform1f(program, location("uSpecular"), settings_.specular);
     glProgramUniform1f(program, location("uShininess"), settings_.shininess);
+    glProgramUniform1f(program, location("uFalloff"), lighting_.falloffPerSquareMetre);
     glProgramUniform1f(program, location("uDepthBias"), settings_.shadows.depthBias);
     glProgramUniform1f(program, location("uNormalOffsetTexels"),
                        settings_.shadows.normalOffsetTexels);
@@ -192,23 +194,15 @@ void Renderer::uploadLights(std::span<const float> lightLevels) const {
             return glGetUniformLocation(program, std::format("uLights[{}].{}", i, field).c_str());
         };
 
-        // Point lights get cone limits that every direction passes.
-        float cosOuter = -3.0f;
-        float cosInner = -2.0f;
-        if (light.type == world::LightType::Spot) {
-            const float half = glm::radians(light.coneDegrees) * 0.5f;
-            cosOuter = glm::cos(half);
-            cosInner = glm::cos(half * 0.8f); // the outer fifth of the cone fades out
-        }
-
+        const world::ConeCosines cone = world::coneCosines(light, lighting_);
         const float level = i < lightLevels.size() ? lightLevels[i] : 1.0f;
         const glm::vec3 color = light.color * light.intensity * level;
         glProgramUniform3fv(program, location("position"), 1, glm::value_ptr(light.position));
         glProgramUniform3fv(program, location("direction"), 1, glm::value_ptr(light.direction));
         glProgramUniform3fv(program, location("color"), 1, glm::value_ptr(color));
         glProgramUniform1f(program, location("range"), light.range);
-        glProgramUniform1f(program, location("cosOuter"), cosOuter);
-        glProgramUniform1f(program, location("cosInner"), cosInner);
+        glProgramUniform1f(program, location("cosOuter"), cone.outer);
+        glProgramUniform1f(program, location("cosInner"), cone.inner);
 
         const ShadowSlot& slot = shadowMaps_.slot(i);
         glProgramUniform1i(program, location("shadowKind"), static_cast<int>(slot.kind));

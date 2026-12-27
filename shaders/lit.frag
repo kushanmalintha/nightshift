@@ -31,6 +31,7 @@ uniform vec3 uCameraPosition;
 uniform float uAmbient;
 uniform float uSpecular;
 uniform float uShininess;
+uniform float uFalloff; // same formula as world::lightFalloff
 uniform float uDepthBias;
 uniform float uNormalOffsetTexels;
 uniform float uPcfRadiusTexels;
@@ -95,7 +96,7 @@ void main() {
 
         // Fades to exactly zero at the light's range.
         float window = clamp(1.0 - pow(distanceToLight / uLights[i].range, 4.0), 0.0, 1.0);
-        float attenuation = window * window / (1.0 + 0.2 * distanceToLight * distanceToLight);
+        float attenuation = window * window / (1.0 + uFalloff * distanceToLight * distanceToLight);
         attenuation *= smoothstep(uLights[i].cosOuter, uLights[i].cosInner,
                                   dot(-lightDir, uLights[i].direction));
 

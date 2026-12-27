@@ -52,8 +52,15 @@ void DebugOverlay::draw(const FrameStats& stats) {
         ImGui::TextUnformatted("WASD move, Shift run, Space jump\n"
                                "C or Ctrl crouch, E use door or switch\n"
                                "Click to look around\n"
-                               "F5 free camera, F6 shadow maps, Ctrl+R reload shaders\n"
+                               "F2 visibility, F5 free camera, F6 shadow maps\n"
+                               "Ctrl+R reload shaders\n"
                                "F9 screenshot, Esc free mouse, then quit");
+        if (!stats.visibility.empty()) {
+            ImGui::Separator();
+            for (const std::string& line : stats.visibility) {
+                ImGui::TextUnformatted(line.c_str());
+            }
+        }
         if (!stats.shadowView.empty()) {
             ImGui::Separator();
             ImGui::TextUnformatted(stats.shadowView.c_str());

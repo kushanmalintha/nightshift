@@ -14,6 +14,9 @@ enum class Material { Concrete, Carpet, Metal, Glass, Count };
 
 inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::Count);
 
+// How many of a level's lights are used, by the renderer and the visibility value alike.
+inline constexpr std::size_t maxLights = 16;
+
 // An axis-aligned box; position is its centre.
 struct Box {
     std::string id;

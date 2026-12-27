@@ -11,15 +11,20 @@ add_executable(nightshift_tests
     test_core_rng.cpp
     test_game_app_config.cpp
     test_game_free_camera.cpp
+    test_game_hud_state.cpp
+    test_game_noise.cpp
     test_game_player.cpp
     test_platform_files.cpp
+    test_render_canvas.cpp
     test_render_mesh.cpp
     test_render_shadow.cpp
     test_render_texture.cpp
+    test_ui_hud.cpp
     test_world_collision.cpp
     test_world_doors.cpp
     test_world_level.cpp
     test_world_lights.cpp
+    test_world_visibility.cpp
 )
 target_link_libraries(nightshift_tests PRIVATE
     nightshift_options
@@ -28,6 +33,7 @@ target_link_libraries(nightshift_tests PRIVATE
     nightshift_world
     nightshift_render
     nightshift_game
+    nightshift_ui
     doctest::doctest
 )
 target_compile_definitions(nightshift_tests PRIVATE
