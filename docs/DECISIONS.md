@@ -305,3 +305,11 @@ Status: Accepted
 Context: UI_SPEC gives the LOCKDOWN banner "a countdown", but a lockdown has no end to count to. The mission failed screen was still to be designed.
 Decision: The countdown is to the start of the lockdown, shown under SPOTTED while the alarm rings. The failure screen is a plain panel over the dimmed view with the reason, Enter to retry and Esc to quit.
 Consequences: The full menu version of the failure screen (with "Abandon") comes with the menus in M10.
+
+## D-039: Lockpicks open sealed doors, more slowly
+Date: 2026-12-27
+Status: Accepted (to be built in M9)
+Context: A lockdown seals every door against the player (D-035), so a player inside a room had no way out.
+Decision: The lockpick opens a door sealed by a lockdown, taking longer than on an ordinary lock. How much longer is a value in `data/`.
+Alternatives: The same pick time as usual; sealed doors that cannot be picked, ending the mission instead.
+Consequences: A lockdown stays dangerous but is not a dead end.

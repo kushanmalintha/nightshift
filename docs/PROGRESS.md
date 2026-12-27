@@ -34,7 +34,7 @@ Nothing yet.
 
 ## Next step
 
-Start M9: interaction prompts, lockpicking, terminal hacking, takedown and body hiding, gadgets and HUD slots, synthesized audio. A body found by a guard raises its alert: add it to `ai::AlertSignals`. Anything new in the mission state goes in `game::Session::Snapshot` (D-036).
+Start M9: interaction prompts, lockpicking, terminal hacking, takedown and body hiding, gadgets and HUD slots, synthesized audio. Lockpicks also open doors sealed by a lockdown, more slowly (D-039). A body found by a guard raises its alert: add it to `ai::AlertSignals`. Anything new in the mission state goes in `game::Session::Snapshot` (D-036).
 
 ## Known issues
 
@@ -63,8 +63,6 @@ Start M9: interaction prompts, lockpicking, terminal hacking, takedown and body 
 1. Mission 1, entry point 2 (window ledge) needs the grappling hook, which unlocks in Mission 3. Options: give the hook in Mission 1, or replace entry 2 with a service lift. Decide and record in `DECISIONS.md`.
 2. The HUD pixel font and panel sizes (D-026) await the user's opinion against `docs/ui/hud.png`.
 3. Crouch-walking is heard at 3 m on concrete, so creeping up for a takedown only works on carpet (1.5 m). Check before M9.
-4. A lockdown can shut the player in a room until lockpicking exists (D-035). Should lockpicks open sealed doors in M9?
-
 ## Session log
 
 Add the newest entry at the top.
