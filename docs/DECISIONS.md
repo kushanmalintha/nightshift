@@ -432,3 +432,11 @@ Context: UI_SPEC section 5 asked for the screens to be designed before they are 
 Decision: Main menu, briefing, loadout, pause, failed and debrief were built in the HUD's style and are recorded in UI_SPEC as built. Settings, gamepad input and the upgrade shop are left for M13. The bitmap font gained lowercase letters. The debug overlay (F1) starts hidden, because it covers the objectives.
 Alternatives: Mockups first, then building.
 Consequences: The user has not yet approved the look of these screens.
+
+## D-055: Mission 1 is accepted at its current length
+Date: 2026-12-28
+Status: Accepted
+Context: M10 and GDD asked for a playthrough of about 15 to 25 minutes. The user finished Mission 1 in 8 minutes 44 seconds. The unlocked stairwell is a likely reason: it leads from any entry to floor 14 without crossing the floors between.
+Decision: The mission stays as it is and M10 is accepted. The user chose this over blocking the stairs to force a longer route.
+Alternatives: Block the stairs below the vault floor and on the way down from the roof.
+Consequences: The length target no longer applies to Mission 1. Its `targetSeconds` stays at 900, so the time medal is easy to earn. Look at the length of stairwell-style shortcuts when the levels of M11 are designed.

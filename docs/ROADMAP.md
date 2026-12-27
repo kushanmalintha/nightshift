@@ -79,6 +79,7 @@ Goal: the vertical slice.
 - Meridian Tower level data (6 floors, 6 guards, 4 entry points, vault, data core), objectives and optional goals.
 - Main menu, briefing screen, loadout, pause, debrief, save and load. Security camera enemy.
 - Acceptance: a full playthrough from menu to debrief is possible in about 15 to 25 minutes. All optional goals can be earned or failed. Runs at 60 fps. No crashes in 5 consecutive playthroughs.
+- Accepted 2026-12-28 at about 9 minutes; the length target was dropped for Mission 1 (D-055).
 
 ## After the slice
 

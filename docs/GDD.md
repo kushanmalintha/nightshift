@@ -167,7 +167,7 @@ Out of scope: multiplayer, lethal weapons, voice acting, imported assets, mod su
 
 ## 18. Success criteria for the vertical slice
 
-- A new player can finish Mission 1 in about 15 to 25 minutes.
+- A new player can finish Mission 1 in about 15 to 25 minutes. (Accepted shorter, at about 9 minutes: D-055.)
 - Guards behave readably, and the player can explain why they were caught.
 - The game holds 60 fps at 1080p with 4 shadow-casting lights on a mid-range GPU.
 - Detection and noise values are tunable in `data/` without recompiling.

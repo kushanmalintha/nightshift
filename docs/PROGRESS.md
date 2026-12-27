@@ -4,9 +4,9 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M10: Mission 1 playable**
-- State: built and checked by tests and scripts; **not accepted**: nobody has played it through, so the 15 to 25 minute length is unmeasured
-- Last updated: 2026-12-27
+- Current milestone: **M11: Missions 2 and 3**
+- State: not started (M10 accepted)
+- Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
 - Tests: 269 of 269 pass in debug and release
 
@@ -22,7 +22,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M7 Senses
 - [x] M8 Alert state machine
 - [x] M9 Interactions, gadgets and audio
-- [ ] M10 Mission 1 playable
+- [x] M10 Mission 1 playable
 - [ ] M11 Missions 2 and 3
 - [ ] M12 Missions 4 to 6
 - [ ] M13 Progression and polish
@@ -30,11 +30,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-M10 acceptance: a person's playthrough.
+Nothing yet.
 
 ## Next step
 
-Play Mission 1 by hand with sound on, from the main menu to the debrief. Note how long it takes, where guards feel unfair or absent, whether rooms are too dark or too bright, and whether the menus read well. Tune the data, then tick M10 and start M11.
+Start M11: the camera jammer, smoke bomb, working grappling hook, laser grids and alarm sensors, then the levels Harbor Vault and Glass Museum.
 
 ## Known issues
 
@@ -62,14 +62,21 @@ Play Mission 1 by hand with sound on, from the main menu to the debrief. Note ho
 | K-022 | A mission in progress is lost on quitting: checkpoints are not written to disk. | Quit mid-mission | low | Open (D-052) |
 | K-023 | No settings screen, so volume and mouse sensitivity are changed in `data/`. | Look in the menus | medium | M13 |
 | K-024 | Leaning round corners (GDD section 4) is not built and is in no milestone. | n/a | low | Open |
+| K-025 | The stairwell leads to floor 14 without crossing the other floors, so Mission 1 is shorter than designed. | Take the stairs from any entry | low | Accepted (D-055) |
 
 ## Open questions
 
-1. The HUD pixel font and panel sizes (D-026) await the user's opinion against `docs/ui/hud.png`, and so do the menus of M10 (D-054).
-2. Creeping up for a takedown: crouch-walking is heard at 3 m on concrete and 1.5 m on carpet, the baton reaches 1.4 m, and crouching (1.8 m/s) is slower than a patrol (2.5 m/s). So in practice it works on a guard standing still on carpet. Try it by hand, then tune `noise.json` or `gadgets.json`.
+1. Creeping up for a takedown: crouch-walking is heard at 3 m on concrete and 1.5 m on carpet, the baton reaches 1.4 m, and crouching (1.8 m/s) is slower than a patrol (2.5 m/s). So in practice it works on a guard standing still on carpet. Try it by hand, then tune `noise.json` or `gadgets.json`.
+
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M10 playtest and acceptance
+- The user played the release build twice. The second run finished the mission in 8 min 44 s (save file): detected, a guard knocked out, loot taken, $6,500, the time medal only.
+- The user judged the game okay as it is, so M10 is accepted, including the HUD and menus (D-055). No bugs were reported.
+- Of the acceptance criteria, the 15 to 25 minute length was not met and was dropped. Earning the optional goals has only been tested, not played. Five playthroughs without a crash were covered by scripted and automated runs, not five by hand.
+- Next: begin M11.
 
 ### 2026-12-27: M10 Mission 1 playable
 - Meridian Tower (`data/missions/mission_01.json`): six floors, six guards and two reinforcements, two cameras, four ways in, vault, data core, keycard, loot, lifts and stairs.
