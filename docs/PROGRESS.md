@@ -58,6 +58,7 @@ Add the newest entry at the top.
 - Spinning cube with a procedural panel texture and Blinn-Phong light. Settings in `data/app.json`.
 - Checked on an RTX 2050: about 140 fps with vsync, resize, minimise, shader reload (including a broken shader), clean close, 0 OpenGL errors.
 - Decisions D-014 to D-016.
+- Added a root `README.md`. Keep its progress table current; M14 turns it into the release version.
 - Next: begin M2.
 
 ### 2026-12-27: M0 Project setup
