@@ -271,10 +271,10 @@ std::vector<Rect> missionList(Page& page, const Flow& flow, const MenuContext& c
         page.badge(118, top + 46, item.index + 1, focused && item.enabled);
         page.fitted(156, top + 18, level.name, 3.6f, 700,
                     {textPrimary.r, textPrimary.g, textPrimary.b, alpha});
-        const std::vector<std::string> lines = wrap(level.description, page.fits(940, 1.6f));
-        if (!lines.empty()) {
-            page.fitted(156, top + 62, lines.front(), 1.6f, 940,
-                        {textMuted.r, textMuted.g, textMuted.b, alpha});
+        float line = top + 56;
+        for (const std::string& words : wrap(level.description, page.fits(900, 1.6f))) {
+            page.text(156, line, words, 1.6f, {textMuted.r, textMuted.g, textMuted.b, alpha});
+            line += 16;
         }
 
         const auto record = context.save.missions.find(level.id);
@@ -380,10 +380,18 @@ void drawSection(Page& page, const Flow& flow, const world::Level& level) {
         page.diamond(atX, atY, 19, page.config.warning);
         page.textCentred(atX, atY + 26, upper(target->name), 1.6f, page.config.warning, spaced);
     }
+    std::vector<glm::vec2> placed;
     for (std::size_t i = 0; i < level.entryPoints.size(); ++i) {
         const world::EntryPoint& entry = level.entryPoints[i];
-        page.badge(across(entry.position.x), middle(floorOf(entry.position.y)), i + 1,
-                   flow.entry() == i);
+        glm::vec2 at{across(entry.position.x), middle(floorOf(entry.position.y))};
+        // Side by side where two ways in are too near to show apart.
+        while (std::any_of(placed.begin(), placed.end(), [&at](const glm::vec2& other) {
+            return std::abs(other.x - at.x) < 34.0f && other.y == at.y;
+        })) {
+            at.x += 34.0f;
+        }
+        placed.push_back(at);
+        page.badge(at.x, at.y, i + 1, flow.entry() == i);
     }
 }
 
@@ -514,7 +522,7 @@ std::vector<Rect> loadout(Page& page, const Flow& flow, const MenuContext& conte
         const float pixel = page.size(10);
         drawGadgetIcon(page.canvas, gadget, page.x(left + cardWidth / 2) - 5.5f * pixel,
                        page.y(cardTop + 44), pixel, ink);
-        page.fitted(left + cardWidth / 2, cardTop + 184, item.label, 2, cardWidth - 16, ink, 1,
+        page.fitted(left + cardWidth / 2, cardTop + 184, item.label, 2, cardWidth - 6, ink, 1,
                     true);
         const int count = carriedCount(context.carried, gadget);
         page.textCentred(left + cardWidth / 2, cardTop + 216,

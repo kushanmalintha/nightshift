@@ -307,9 +307,9 @@ constexpr GadgetIcon pickIcon{"...........", "........##.", ".......#...", "....
 constexpr GadgetIcon hookIcon{".....#.....", ".....#.....", ".#...#...#.", "##...#...##",
                               "#....#....#", "#....#....#", "##...#...##", ".###.#.###.",
                               "...#####...", ".....#.....", "....###...."};
-constexpr GadgetIcon smokeIcon{"...###.....", "..#...###..", ".#...#...#.", ".#..#.....#",
-                               "#.........#", "#.........#", ".#.......#.", "..#######..",
-                               "....###....", "...#####...", "...#####..."};
+constexpr GadgetIcon smokeIcon{"......##...", ".....#..##.", "....#......", "..#####....",
+                               ".#######...", ".##...##...", ".##...##...", ".#######...",
+                               ".##...##...", ".#######...", "..#####...."};
 constexpr GadgetIcon jammerIcon{"#....#....#", ".#...#...#.", "..#..#..#..", "...#.#.#...",
                                 "....###....", "...#####...", "...#...#...", "...#.#.#...",
                                 "...#...#...", "...#.#.#...", "...#####..."};
@@ -747,7 +747,7 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
         const glm::vec2 point{anchor.position.x * static_cast<float>(width),
                               anchor.position.y * static_cast<float>(height)};
         const float scale = scaleFor(height);
-        const float radius = std::round((anchor.aimed ? 13.0f : 8.0f) * scale);
+        const float radius = std::round((anchor.aimed ? 24.0f : 17.0f) * scale);
         canvas.ring(point, radius - std::max(2.0f, std::round(3.0f * scale)), radius, 1.0f,
                     anchor.aimed ? config.accent : textMuted);
     }

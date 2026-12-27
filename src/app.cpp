@@ -1025,7 +1025,10 @@ std::vector<render::FigurePart> App::props(float alpha) const {
         // The watched space, dashed out on the floor.
         constexpr float dash = 0.3f;
         constexpr float line = 0.04f;
-        const float y = sensor.min.y + 0.012f;
+        // The box may reach below the floor to catch feet, so draw on the floor itself.
+        const auto storey = world::floorAt(level().floors, sensor.min.y);
+        const float floorY = storey ? level().floors[*storey].y : sensor.min.y;
+        const float y = std::max(sensor.min.y, floorY) + 0.012f;
         const auto dashes = [&](const glm::vec3& from, const glm::vec3& to) {
             const float length = glm::distance(from, to);
             const int count = std::max(1, static_cast<int>(length / (dash * 2.0f)));
