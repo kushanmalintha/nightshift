@@ -46,6 +46,13 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
     config.render.specular = readFloat(renderer, "specular", 0.0, 1.0);
     config.render.shininess = readFloat(renderer, "shininess", 1.0, 1000.0);
     config.render.toneKnee = readFloat(renderer, "toneKnee", 0.5, 0.95);
+    config.render.emissiveStrength = readFloat(renderer, "emissiveStrength", 0.0, 20.0);
+    auto bloom = renderer.object("bloom");
+    config.render.bloom.strength = readFloat(bloom, "strength", 0.0, 4.0);
+    config.render.bloom.threshold = readFloat(bloom, "threshold", 0.5, 10.0);
+    config.render.bloom.softKnee = readFloat(bloom, "softKnee", 0.0, 1.0);
+    config.render.bloom.levels = bloom.integer("levels", 1, 8);
+    bloom.finish();
     auto grade = renderer.object("grade");
     config.render.grade = world::readColorGrade(grade);
     config.render.textureSeed =

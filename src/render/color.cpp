@@ -37,4 +37,17 @@ glm::vec3 applyGrade(const glm::vec3& shown, const world::ColorGrade& grade) {
     return glm::clamp(color, 0.0f, 1.0f);
 }
 
+std::vector<glm::ivec2> bloomSizes(int width, int height, int levels) {
+    std::vector<glm::ivec2> sizes;
+    glm::ivec2 size(width, height);
+    for (int i = 0; i < levels; ++i) {
+        size /= 2;
+        if (size.x < 2 || size.y < 2) {
+            break;
+        }
+        sizes.push_back(size);
+    }
+    return sizes;
+}
+
 } // namespace ns::render

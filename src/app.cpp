@@ -1142,8 +1142,9 @@ std::vector<render::GlowBox> App::glowBoxes(float alpha) const {
         if (!world.light(i).fixture) {
             continue;
         }
-        const bool lit = i < world.lightLevels().size() && world.lightLevels()[i] > 0.05f;
-        glows.push_back({world.light(i).position + above, fixtureSize, lit});
+        const float level = i < world.lightLevels().size() ? world.lightLevels()[i] : 0.0f;
+        glows.push_back({world.light(i).position + above, fixtureSize, level > 0.05f,
+                         world.light(i).color, level});
     }
     for (std::size_t i = 0; i < session_->terminals().size(); ++i) {
         glows.push_back({session_->terminals()[i].position, glm::vec3(game::terminalSize),

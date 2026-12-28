@@ -36,6 +36,8 @@ struct RenderSettings {
     float specular = 0.0f;
     float toneKnee = 0.8f;     // linear light above this is eased towards white
     world::ColorGrade grade;   // for a level without its own
+    float emissiveStrength = 1.0f; // how brightly glowing things glow, in linear light
+    BloomSettings bloom;
     float shininess = 1.0f;
     std::uint64_t textureSeed = 0;
     std::array<float, world::materialCount> metresPerTile{}; // indexed by world::Material
@@ -53,6 +55,8 @@ struct GlowBox {
     glm::vec3 center{};
     glm::vec3 size{};
     bool on = true;
+    glm::vec3 color{1.0f}; // linear: a lamp glows in its own colour
+    float brightness = 1.0f;
 };
 
 class Renderer {
@@ -113,6 +117,7 @@ private:
 
     static void upload(Batch& batch, const MeshData& mesh);
 
+    void updateGlows(std::span<const GlowBox> glows);
     void uploadLights(std::span<const float> lightLevels) const;
     void updateFigures(std::span<const Figure> figures, std::vector<world::Box>& bounds);
     // skipFigure leaves one guard out, so its own flashlight is not blocked by its holder.
@@ -131,7 +136,9 @@ private:
     std::array<Batch, world::materialCount> movingBatches_; // rebuilt every frame
     Texture palette_;                   // the colours of the guards
     std::vector<Batch> figureBatches_;  // one per figure, rebuilt every frame
-    Batch glowBatch_; // rebuilt every frame
+    // The glowing boxes, one batch for each colour they are drawn in. Rebuilt every frame.
+    std::vector<Batch> glowBatches_;
+    std::vector<glm::vec3> glowTints_;
     Batch propBatch_; // rebuilt every frame
     std::vector<std::size_t> drawn_; // the lights of this frame, as indices into lights_
     DebugLines debugLines_;

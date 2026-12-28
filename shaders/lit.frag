@@ -31,6 +31,8 @@ uniform vec3 uCameraPosition;
 uniform float uAmbient;
 uniform float uSpecular;
 uniform float uShininess;
+uniform float uEmissive;
+uniform vec3 uTint; // of the surface: the colour of a glowing box, otherwise white
 uniform float uFalloff; // same formula as world::lightFalloff
 uniform float uDepthBias;
 uniform float uNormalOffsetTexels;
@@ -84,7 +86,7 @@ float shadowFactor(int i, vec3 normal, float cosIncidence, float distanceToLight
 
 void main() {
     vec4 texel = texture(uAlbedo, vUv); // colour already linear (sRGB texture)
-    vec3 albedo = texel.rgb;
+    vec3 albedo = texel.rgb * uTint;
     vec3 normal = normalize(vNormal);
     vec3 viewDir = normalize(uCameraPosition - vWorldPosition);
 
@@ -116,7 +118,7 @@ void main() {
     }
 
     // Alpha below 1 marks a surface that glows by itself, such as a flashlight lens.
-    color += albedo * (1.0 - texel.a) * 1.5;
+    color += albedo * (1.0 - texel.a) * uEmissive;
 
     // Linear light: the composite pass turns it into the picture.
     fragColor = vec4(color, 1.0);

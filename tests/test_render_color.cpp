@@ -85,6 +85,23 @@ TEST_CASE("every shipped grade keeps black black and shadows about as dark") {
     }
 }
 
+TEST_CASE("the bloom chain halves down and stops before it vanishes") {
+    const auto sizes = ns::render::bloomSizes(1920, 1080, 6);
+    REQUIRE(sizes.size() == 6);
+    CHECK(sizes.front() == glm::ivec2(960, 540));
+    CHECK(sizes.back() == glm::ivec2(30, 16));
+    CHECK(ns::render::bloomSizes(64, 16, 8).size() == 3); // 32x8, 16x4, 8x2
+    CHECK(ns::render::bloomSizes(1, 1, 6).empty());
+}
+
+TEST_CASE("shipped glows are bright enough to bloom and lit walls are not") {
+    std::vector<std::string> warnings;
+    const auto config = ns::game::parseAppConfig(
+        ns::core::loadJsonFile(dataDirectory / "app.json"), "data/app.json", warnings);
+    CHECK(config.render.emissiveStrength > config.render.bloom.threshold);
+    CHECK(config.render.bloom.threshold > 1.0f); // above a white surface at full light
+}
+
 TEST_CASE("a level may carry its own grade, within limits") {
     std::vector<std::string> warnings;
     auto json = ns::core::loadJsonFile(dataDirectory / "missions" / "greybox.json");

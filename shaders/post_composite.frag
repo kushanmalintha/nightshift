@@ -4,13 +4,16 @@
 
 layout(binding = 0) uniform sampler2D uScene;
 layout(binding = 1) uniform sampler2D uDepth;
+layout(binding = 2) uniform sampler2D uBloom;
 
 uniform float uKnee;
+uniform float uBloomStrength;
 uniform float uSaturation;
 uniform float uContrast;
 uniform vec3 uShadowTint;
 uniform vec3 uHighlightTint;
 
+in vec2 vUv;
 out vec4 fragColor;
 
 float luminance(vec3 color) {
@@ -40,6 +43,9 @@ vec3 grade(vec3 shown) {
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
     vec3 linear = texelFetch(uScene, at, 0).rgb;
+    if (uBloomStrength > 0.0) {
+        linear += texture(uBloom, vUv).rgb * uBloomStrength;
+    }
     fragColor = vec4(grade(pow(toneMap(linear), vec3(1.0 / 2.2))), 1.0);
     gl_FragDepth = texelFetch(uDepth, at, 0).r;
 }

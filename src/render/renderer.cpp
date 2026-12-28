@@ -143,6 +143,28 @@ void Renderer::updateFigures(std::span<const Figure> figures, std::vector<world:
     }
 }
 
+void Renderer::updateGlows(std::span<const GlowBox> glows) {
+    std::vector<MeshData> meshes;
+    glowTints_.clear();
+    for (const GlowBox& box : glows) {
+        const glm::vec3 tint = box.on ? box.color * box.brightness : glm::vec3(1.0f);
+        std::size_t batch = 0;
+        while (batch < glowTints_.size() && glowTints_[batch] != tint) {
+            ++batch;
+        }
+        if (batch == glowTints_.size()) {
+            glowTints_.push_back(tint);
+            meshes.emplace_back();
+        }
+        appendOrientedBox(meshes[batch], glm::translate(glm::mat4(1.0f), box.center), box.size,
+                          paletteUv(box.on ? FigureColor::Lens : FigureColor::Gear));
+    }
+    glowBatches_.resize(meshes.size());
+    for (std::size_t i = 0; i < meshes.size(); ++i) {
+        upload(glowBatches_[i], meshes[i]);
+    }
+}
+
 Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene& scene, int width,
                                      int height) {
     std::array<MeshData, world::materialCount> moving;
@@ -155,13 +177,7 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
         upload(movingBatches_[i], moving[i]);
     }
 
-    // Everything that can cast a changing shadow.
-    MeshData glows;
-    for (const GlowBox& box : scene.glows) {
-        appendOrientedBox(glows, glm::translate(glm::mat4(1.0f), box.center), box.size,
-                          paletteUv(box.on ? FigureColor::Lens : FigureColor::Gear));
-    }
-    upload(glowBatch_, glows);
+    updateGlows(scene.glows);
     MeshData props;
     for (const FigurePart& part : scene.props) {
         appendOrientedBox(props, part.transform, part.size, paletteUv(part.color));
@@ -216,6 +232,8 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
                               glm::value_ptr(viewProjection));
     glProgramUniform3fv(program, location("uCameraPosition"), 1, glm::value_ptr(camera.position));
     glProgramUniform1f(program, location("uAmbient"), ambient_);
+    glProgramUniform1f(program, location("uEmissive"), settings_.emissiveStrength);
+    glProgramUniform3f(program, location("uTint"), 1.0f, 1.0f, 1.0f);
     glProgramUniform1f(program, location("uSpecular"), settings_.specular);
     glProgramUniform1f(program, location("uShininess"), settings_.shininess);
     glProgramUniform1f(program, location("uFalloff"), lighting_.falloffPerSquareMetre);
@@ -242,7 +260,7 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     counts.drawCalls = drawScene();
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
-    post_.composite(grade_, settings_.toneKnee);
+    post_.composite(grade_, settings_.toneKnee, settings_.bloom);
     // Smoke goes over the finished picture, in the colours it is given.
     smoke_.draw(camera.view, camera.projection, camera.position, scene.smoke);
     return counts;
@@ -266,8 +284,13 @@ int Renderer::drawScene() const {
     for (const Batch& batch : figureBatches_) {
         drawBatch(batch);
     }
-    drawBatch(glowBatch_);
     drawBatch(propBatch_);
+    const GLint tint = glGetUniformLocation(litShader_.id(), "uTint");
+    for (std::size_t i = 0; i < glowBatches_.size(); ++i) {
+        glProgramUniform3fv(litShader_.id(), tint, 1, glm::value_ptr(glowTints_[i]));
+        drawBatch(glowBatches_[i]);
+    }
+    glProgramUniform3f(litShader_.id(), tint, 1.0f, 1.0f, 1.0f);
     return drawCalls;
 }
 
