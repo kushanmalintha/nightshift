@@ -78,60 +78,76 @@ TEST_CASE("easy has a quarter fewer guards and more checkpoints, hard the other 
     }
 }
 
-TEST_CASE("standing still at any way in is safe on easy and hard too") {
-    for (const Expected& mission : missions) {
-        const world::Level level = shipped(mission.file);
-        for (const Difficulty difficulty : {Difficulty::Easy, Difficulty::Hard}) {
-            const world::Level played = game::atDifficulty(level, difficulty);
-            for (std::size_t entry = 0; entry < played.entryPoints.size(); ++entry) {
-                CAPTURE(mission.file);
-                CAPTURE(game::difficultyId(difficulty));
-                CAPTURE(played.entryPoints[entry].id);
-                std::ostringstream logged;
-                core::Logger log(&logged);
-                game::Session session(played, settingsFor(difficulty, entry), log);
+namespace {
 
-                bool disturbed = false;
-                float seconds = 0.0f;
-                for (; seconds < 90.0f && !disturbed; seconds += tick) {
-                    session.tick({game::PlayerInput{}, false, false, false, std::nullopt}, tick);
-                    disturbed = session.mission().everDetected() ||
-                                session.health().value() < 100.0f;
-                }
-                CAPTURE(seconds);
-                CHECK_FALSE(disturbed);
-            }
-        }
-    }
-}
-
-TEST_CASE("the guards added on hard can walk their rounds") {
-    for (const Expected& mission : missions) {
+void standStill(const Expected& mission, Difficulty difficulty) {
+    const world::Level level = shipped(mission.file);
+    const world::Level played = game::atDifficulty(level, difficulty);
+    for (std::size_t entry = 0; entry < played.entryPoints.size(); ++entry) {
         CAPTURE(mission.file);
-        const world::Level level = shipped(mission.file);
-        const world::Level hard = game::atDifficulty(level, Difficulty::Hard);
+        CAPTURE(game::difficultyId(difficulty));
+        CAPTURE(played.entryPoints[entry].id);
         std::ostringstream logged;
         core::Logger log(&logged);
-        game::Session session(hard, settingsFor(Difficulty::Hard, 0), log);
+        game::Session session(played, settingsFor(difficulty, entry), log);
 
-        std::vector<std::set<std::size_t>> visited(hard.guards.size());
-        for (int i = 0; i < 3 * 60 * 60; ++i) {
+        bool disturbed = false;
+        float seconds = 0.0f;
+        for (; seconds < 90.0f && !disturbed; seconds += tick) {
             session.tick({game::PlayerInput{}, false, false, false, std::nullopt}, tick);
-            for (std::size_t g = 0; g < visited.size(); ++g) {
-                visited[g].insert(session.guards().guards()[g].routeIndex());
-            }
+            disturbed = session.mission().everDetected() ||
+                        session.health().value() < 100.0f;
         }
-
-        for (std::size_t g = hard.guards.size() - mission.moreOnHard; g < hard.guards.size(); ++g) {
-            const ai::Guard& guard = session.guards().guards()[g];
-            CAPTURE(guard.id());
-            CHECK(visited[g].size() == hard.guards[g].route.size());
-            CHECK(guard.capsule().feet.y == doctest::Approx(hard.guards[g].position.y));
-        }
-        CHECK(logged.str().find("no way") == std::string::npos);
-        CHECK(logged.str().find("no room") == std::string::npos);
+        CAPTURE(seconds);
+        CHECK_FALSE(disturbed);
     }
 }
+
+void walkRounds(const Expected& mission) {
+    CAPTURE(mission.file);
+    const world::Level level = shipped(mission.file);
+    const world::Level hard = game::atDifficulty(level, Difficulty::Hard);
+    std::ostringstream logged;
+    core::Logger log(&logged);
+    game::Session session(hard, settingsFor(Difficulty::Hard, 0), log);
+
+    std::vector<std::set<std::size_t>> visited(hard.guards.size());
+    for (int i = 0; i < 3 * 60 * 60; ++i) {
+        session.tick({game::PlayerInput{}, false, false, false, std::nullopt}, tick);
+        for (std::size_t g = 0; g < visited.size(); ++g) {
+            visited[g].insert(session.guards().guards()[g].routeIndex());
+        }
+    }
+
+    for (std::size_t g = hard.guards.size() - mission.moreOnHard; g < hard.guards.size(); ++g) {
+        const ai::Guard& guard = session.guards().guards()[g];
+        CAPTURE(guard.id());
+        CHECK(visited[g].size() == hard.guards[g].route.size());
+        CHECK(guard.capsule().feet.y == doctest::Approx(hard.guards[g].position.y));
+    }
+    CHECK(logged.str().find("no way") == std::string::npos);
+    CHECK(logged.str().find("no room") == std::string::npos);
+}
+
+} // namespace
+
+// A test for each mission, so that they can go side by side.
+#define MISSION_CASES(number)                                                                 \
+    TEST_CASE("standing still at any way in is safe on easy, mission " #number) {             \
+        standStill(missions[number - 1], Difficulty::Easy);                                   \
+    }                                                                                         \
+    TEST_CASE("standing still at any way in is safe on hard, mission " #number) {             \
+        standStill(missions[number - 1], Difficulty::Hard);                                   \
+    }                                                                                         \
+    TEST_CASE("the guards added on hard can walk their rounds, mission " #number) {           \
+        walkRounds(missions[number - 1]);                                                     \
+    }
+MISSION_CASES(1)
+MISSION_CASES(2)
+MISSION_CASES(3)
+MISSION_CASES(4)
+MISSION_CASES(5)
+MISSION_CASES(6)
 
 TEST_CASE("every easy checkpoint is somewhere the player can walk to") {
     for (const Expected& mission : missions) {

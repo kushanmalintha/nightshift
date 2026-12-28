@@ -4,6 +4,7 @@
 
 #include "ai/pathfinding.h"
 #include "core/angles.h"
+#include "core/rng.h"
 #include "game/session.h"
 #include "scene.h"
 
@@ -219,6 +220,68 @@ inline void crossWhenOff(Bot& bot, const world::Level& level, const std::string&
     CAPTURE(id);
     CAPTURE(bot.where());
     REQUIRE_FALSE(bot.session.security().ringing());
+}
+
+// Two minutes of play and more by someone who runs about, presses everything and starts again
+// when caught. Nothing may break. Says how often the guards caught them.
+inline int noisyRun(const world::Level& level, const game::SessionSettings& settings,
+                    core::Rng& rng) {
+    Bot bot(level, settings);
+    int caught = 0;
+
+    const auto pick = [&rng](std::size_t count) { return rng.next() % count; };
+    int ticks = 0;
+    while (ticks < 2 * 60 * 60 && !bot.session.complete()) {
+        glm::vec3 goal;
+        switch (pick(3)) {
+        case 0: goal = bot.session.guards().guards()[pick(level.guards.size())].capsule().feet;
+            break;
+        case 1: goal = level.items[pick(level.items.size())].position; break;
+        default: goal = level.entryPoints[pick(level.entryPoints.size())].position; break;
+        }
+        goal.y = level.floors[world::floorAt(level.floors, goal.y).value_or(0)].y;
+
+        const std::vector<glm::vec3> path = bot.pathTo(goal);
+        bot.session.tick({game::PlayerInput{}, false, false, false, std::nullopt}, tick);
+        ++ticks;
+        bool retry = false;
+        for (const glm::vec3& point : path) {
+            for (int stuck = 0; stuck < 4 * 60 && !retry; ++stuck, ++ticks) {
+                const glm::vec3 to = point - bot.session.player().feet();
+                if (std::hypot(to.x, to.z) < 0.3f) {
+                    break;
+                }
+                bot.turnTo(core::yawOf(to.x, to.z));
+                game::TickInput input;
+                input.move = game::PlayerInput{};
+                input.move->forward = 1.0f;
+                input.move->run = pick(4) == 0;
+                input.use = pick(20) == 0;
+                input.useHeld = input.use || pick(2) == 0;
+                input.fire = pick(90) == 0;
+                if (pick(200) == 0) {
+                    input.select = static_cast<game::Gadget>(
+                        pick(static_cast<std::size_t>(game::Gadget::Count)));
+                }
+                bot.session.tick(input, tick);
+                if (bot.session.failure() != game::Failure::None) {
+                    bot.session.restart();
+                    REQUIRE(bot.session.failure() == game::Failure::None);
+                    ++caught;
+                    retry = true;
+                }
+            }
+            if (retry) {
+                break;
+            }
+        }
+
+        const glm::vec3 feet = bot.session.player().feet();
+        REQUIRE(std::isfinite(feet.x + feet.y + feet.z));
+        REQUIRE(feet.y > -1.0f);
+        REQUIRE(bot.session.health().value() >= 0.0f);
+    }
+    return caught;
 }
 
 } // namespace ns::test

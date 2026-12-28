@@ -72,7 +72,7 @@ TEST_CASE("Meridian Tower loads without warnings and holds what the design asks 
     }
     CHECK(level.objectives.size() == 3);
     CHECK(level.optionals.size() == 3);
-    CHECK(level.targetSeconds > 0.0f);
+    CHECK(level.targetSeconds == doctest::Approx(900.0f));
 
     const auto onFloor = [&level](std::size_t floor) {
         return std::count_if(level.guards.begin(), level.guards.end(),
@@ -222,77 +222,44 @@ TEST_CASE("the lift and the camera terminal of the shipped level work") {
 }
 
 // Not a player: it runs at the guards, the loot and the doors, pressing things as it goes, to
-// drive alerts, combat, gadgets and checkpoints for a long time on the shipped level.
-TEST_CASE("five long noisy runs in a row, with the guards there, stay sound") {
+// drive alerts, combat, gadgets and checkpoints for a long time on the shipped level. Each run is
+// a test of its own, so that they can go side by side.
+namespace {
+
+void noisyRunNumber(std::size_t run) {
     const world::Level level = meridian();
-    core::Rng rng(20261227u);
-    int caught = 0;
-
-    for (std::size_t run = 0; run < 5; ++run) {
-        CAPTURE(run);
-        game::SessionSettings settings = settingsFor(run % level.entryPoints.size());
-        settings.loadout = {game::Gadget::DartPistol, game::Gadget::Coin, game::Gadget::Lockpick,
-                            game::Gadget::Grapple};
-        if (run % 2 == 0) {
-            settings.loadout[3] = game::Gadget::Baton;
-            if (settings.entry == 1) {
-                settings.loadout[0] = game::Gadget::Grapple; // the ledge needs it
-            }
-        }
-        Bot bot(level, settings);
-
-        const auto pick = [&rng](std::size_t count) { return rng.next() % count; };
-        int ticks = 0;
-        while (ticks < 2 * 60 * 60 && !bot.session.complete()) {
-            glm::vec3 goal;
-            switch (pick(3)) {
-            case 0: goal = bot.session.guards().guards()[pick(level.guards.size())].capsule().feet;
-                break;
-            case 1: goal = level.items[pick(level.items.size())].position; break;
-            default: goal = level.entryPoints[pick(level.entryPoints.size())].position; break;
-            }
-            goal.y = level.floors[world::floorAt(level.floors, goal.y).value_or(0)].y;
-
-            const std::vector<glm::vec3> path = bot.pathTo(goal);
-            bot.session.tick({game::PlayerInput{}, false, false, false, std::nullopt}, tick);
-            ++ticks;
-            bool retry = false;
-            for (const glm::vec3& point : path) {
-                for (int stuck = 0; stuck < 4 * 60 && !retry; ++stuck, ++ticks) {
-                    const glm::vec3 to = point - bot.session.player().feet();
-                    if (std::hypot(to.x, to.z) < 0.3f) {
-                        break;
-                    }
-                    bot.turnTo(core::yawOf(to.x, to.z));
-                    game::TickInput input;
-                    input.move = game::PlayerInput{};
-                    input.move->forward = 1.0f;
-                    input.move->run = pick(4) == 0;
-                    input.use = pick(20) == 0;
-                    input.useHeld = input.use || pick(2) == 0;
-                    input.fire = pick(90) == 0;
-                    if (pick(200) == 0) {
-                        input.select = static_cast<game::Gadget>(
-                            pick(static_cast<std::size_t>(game::Gadget::Count)));
-                    }
-                    bot.session.tick(input, tick);
-                    if (bot.session.failure() != game::Failure::None) {
-                        bot.session.restart();
-                        REQUIRE(bot.session.failure() == game::Failure::None);
-                        ++caught;
-                        retry = true;
-                    }
-                }
-                if (retry) {
-                    break;
-                }
-            }
-
-            const glm::vec3 feet = bot.session.player().feet();
-            REQUIRE(std::isfinite(feet.x + feet.y + feet.z));
-            REQUIRE(feet.y > -1.0f);
-            REQUIRE(bot.session.health().value() >= 0.0f);
+    game::SessionSettings settings = settingsFor(run % level.entryPoints.size());
+    settings.loadout = {game::Gadget::DartPistol, game::Gadget::Coin, game::Gadget::Lockpick,
+                        game::Gadget::Grapple};
+    if (run % 2 == 0) {
+        settings.loadout[3] = game::Gadget::Baton;
+        if (settings.entry == 1) {
+            settings.loadout[0] = game::Gadget::Grapple; // the ledge needs it
         }
     }
+    core::Rng rng(20261227u, run);
+    const int caught = noisyRun(level, settings, rng);
     CHECK(caught > 0); // or the guards were never really met
+}
+
+} // namespace
+
+TEST_CASE("long noisy run 1 of 5 in Meridian Tower stays sound") {
+    noisyRunNumber(0);
+}
+
+TEST_CASE("long noisy run 2 of 5 in Meridian Tower stays sound") {
+    noisyRunNumber(1);
+}
+
+TEST_CASE("long noisy run 3 of 5 in Meridian Tower stays sound") {
+    noisyRunNumber(2);
+}
+
+TEST_CASE("long noisy run 4 of 5 in Meridian Tower stays sound") {
+    noisyRunNumber(3);
+}
+
+TEST_CASE("long noisy run 5 of 5 in Meridian Tower stays sound") {
+    noisyRunNumber(4);
 }

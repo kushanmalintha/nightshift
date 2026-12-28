@@ -251,74 +251,45 @@ TEST_CASE("Helix Core can be completed from every way in") {
     }
 }
 
-// Not a player: it runs at the guards, the dogs, the loot and the ways in, pressing things as it
-// goes, to drive alerts, traps, gadgets and checkpoints for a long time on the shipped level.
-TEST_CASE("five long noisy runs in Helix Core, with everything there, stay sound") {
+// Not a player: it runs at the guards, the loot and the doors, pressing things as it goes, to
+// drive alerts, combat, gadgets and checkpoints for a long time on the shipped level. Each run is
+// a test of its own, so that they can go side by side.
+namespace {
+
+void noisyRunNumber(std::size_t run) {
     const world::Level level = helix();
-    core::Rng rng(20270101u);
-    int caught = 0;
-
-    for (std::size_t run = 0; run < 5; ++run) {
-        CAPTURE(run);
-        game::SessionSettings settings = settingsFor(run % level.entryPoints.size());
-        if (run % 2 == 1) {
-            settings.loadout = {game::Gadget::SleepGrenade, game::Gadget::Coin,
-                                game::Gadget::Baton, game::Gadget::SmokeBomb};
-        }
-        Bot bot(level, settings);
-
-        const auto pick = [&rng](std::size_t count) { return rng.next() % count; };
-        int ticks = 0;
-        while (ticks < 2 * 60 * 60 && !bot.session.complete()) {
-            glm::vec3 goal;
-            switch (pick(3)) {
-            case 0: goal = bot.session.guards().guards()[pick(level.guards.size())].capsule().feet;
-                break;
-            case 1: goal = level.items[pick(level.items.size())].position; break;
-            default: goal = level.entryPoints[pick(level.entryPoints.size())].position; break;
-            }
-            goal.y = level.floors[world::floorAt(level.floors, goal.y).value_or(0)].y;
-
-            const std::vector<glm::vec3> path = bot.pathTo(goal);
-            bot.session.tick({game::PlayerInput{}, false, false, false, std::nullopt}, tick);
-            ++ticks;
-            bool retry = false;
-            for (const glm::vec3& point : path) {
-                for (int stuck = 0; stuck < 4 * 60 && !retry; ++stuck, ++ticks) {
-                    const glm::vec3 to = point - bot.session.player().feet();
-                    if (std::hypot(to.x, to.z) < 0.3f) {
-                        break;
-                    }
-                    bot.turnTo(core::yawOf(to.x, to.z));
-                    game::TickInput input;
-                    input.move = game::PlayerInput{};
-                    input.move->forward = 1.0f;
-                    input.move->run = pick(4) == 0;
-                    input.use = pick(20) == 0;
-                    input.useHeld = input.use || pick(2) == 0;
-                    input.fire = pick(90) == 0;
-                    if (pick(200) == 0) {
-                        input.select = static_cast<game::Gadget>(
-                            pick(static_cast<std::size_t>(game::Gadget::Count)));
-                    }
-                    bot.session.tick(input, tick);
-                    if (bot.session.failure() != game::Failure::None) {
-                        bot.session.restart();
-                        REQUIRE(bot.session.failure() == game::Failure::None);
-                        ++caught;
-                        retry = true;
-                    }
-                }
-                if (retry) {
-                    break;
-                }
-            }
-
-            const glm::vec3 feet = bot.session.player().feet();
-            REQUIRE(std::isfinite(feet.x + feet.y + feet.z));
-            REQUIRE(feet.y > -1.0f);
-            REQUIRE(bot.session.health().value() >= 0.0f);
-        }
+    game::SessionSettings settings = settingsFor(run % level.entryPoints.size());
+    if (run % 2 == 1) {
+        settings.loadout = {game::Gadget::SleepGrenade, game::Gadget::Coin,
+                            game::Gadget::Baton, game::Gadget::SmokeBomb};
     }
-    CHECK(caught > 0); // or the guards were never really met
+    core::Rng rng(20270101u, run);
+    const int caught = noisyRun(level, settings, rng);
+    // Not every run has to meet the guards, but the five must not all miss them. The fourth is
+    // one that does.
+    if (run == 3) {
+        CHECK(caught > 0);
+    }
+}
+
+} // namespace
+
+TEST_CASE("long noisy run 1 of 5 in Helix Core stays sound") {
+    noisyRunNumber(0);
+}
+
+TEST_CASE("long noisy run 2 of 5 in Helix Core stays sound") {
+    noisyRunNumber(1);
+}
+
+TEST_CASE("long noisy run 3 of 5 in Helix Core stays sound") {
+    noisyRunNumber(2);
+}
+
+TEST_CASE("long noisy run 4 of 5 in Helix Core stays sound") {
+    noisyRunNumber(3);
+}
+
+TEST_CASE("long noisy run 5 of 5 in Helix Core stays sound") {
+    noisyRunNumber(4);
 }
