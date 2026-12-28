@@ -378,7 +378,7 @@ One file per mission. Geometry is made of primitives so levels can be written by
   "ambientLight": 0.05,
   "startClockMinutes": 134,
   "grade": { "saturation": 1.0, "contrast": 1.05, "shadowTint": [0.95, 0.99, 1.08], "highlightTint": [1.05, 1.0, 0.94] },
-  "targetSeconds": 900,
+  "targetSeconds": 540,
   "floors": [
     { "id": "b1", "label": "B1 GARAGE", "y": 0 },
     { "id": "f1", "label": "1 LOBBY", "y": 4 }

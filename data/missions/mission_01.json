@@ -6,7 +6,7 @@
   "seed": 1001,
   "ambientLight": 0.05,
   "startClockMinutes": 134,
-  "targetSeconds": 900,
+  "targetSeconds": 540,
   "floors": [
     {"id": "b1", "label": "B1 GARAGE", "y": 0},
     {"id": "f1", "label": "1 LOBBY", "y": 4},

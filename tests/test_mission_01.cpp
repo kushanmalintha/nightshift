@@ -72,7 +72,7 @@ TEST_CASE("Meridian Tower loads without warnings and holds what the design asks 
     }
     CHECK(level.objectives.size() == 3);
     CHECK(level.optionals.size() == 3);
-    CHECK(level.targetSeconds == doctest::Approx(900.0f));
+    CHECK(level.targetSeconds == doctest::Approx(540.0f));
 
     const auto onFloor = [&level](std::size_t floor) {
         return std::count_if(level.guards.begin(), level.guards.end(),

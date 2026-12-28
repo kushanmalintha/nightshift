@@ -112,8 +112,8 @@ Takedowns leave a body. A body found by a guard raises that guard's alert. Bodie
 
 | # | Mission | Setting | New idea | Guards | Target time |
 |---|---|---|---|---|---|
-| 1 | Meridian Tower | Corporate tower | Shadows, noise, basic guards | 6 | 15 min |
-| 2 | Harbor Vault | Warehouse and docks | Cameras, jammer | 8 | 18 min |
+| 1 | Meridian Tower | Corporate tower | Shadows, noise, basic guards | 6 | 9 min |
+| 2 | Harbor Vault | Warehouse and docks | Cameras, jammer | 8 | 13 min |
 | 3 | Glass Museum | Gallery with laser grids | Lighting puzzles, alarm sensors | 10 | 20 min |
 | 4 | Black Site | Underground lab | Supervisors, radio check-ins | 12 | 22 min |
 | 5 | Skyline Estate | Mansion with dogs | Moving threats, outdoor areas | 14 | 25 min |

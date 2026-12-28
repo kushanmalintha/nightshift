@@ -67,7 +67,7 @@ TEST_CASE("Harbor Vault loads without warnings and holds what the design asks fo
     CHECK(level.entryPoints.size() == 4);
     CHECK(level.objectives.size() == 3);
     CHECK(level.optionals.size() == 3);
-    CHECK(level.targetSeconds == doctest::Approx(1080.0f));
+    CHECK(level.targetSeconds == doctest::Approx(780.0f));
 }
 
 TEST_CASE("standing still at any way into the docks is safe for a minute and a half") {
