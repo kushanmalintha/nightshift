@@ -20,6 +20,10 @@
     {
       "level": "missions/mission_05.json",
       "gadgets": ["sleepGrenade"]
+    },
+    {
+      "level": "missions/mission_06.json",
+      "gadgets": []
     }
   ]
 }
