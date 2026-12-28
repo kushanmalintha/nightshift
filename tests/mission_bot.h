@@ -7,9 +7,11 @@
 #include "game/session.h"
 #include "scene.h"
 
+#include <doctest/doctest.h>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <sstream>
@@ -163,5 +165,57 @@ private:
     game::CameraSettings camera_;
     std::unique_ptr<world::NavGrid> grid_;
 };
+
+template <class T> std::size_t indexOf(const std::vector<T>& list, const std::string& id) {
+    const auto found = std::find_if(list.begin(), list.end(),
+                                    [&id](const T& each) { return each.id == id; });
+    REQUIRE(found != list.end());
+    return static_cast<std::size_t>(found - list.begin());
+}
+
+// Gets a locked door open the way the player would: with its card, else by picking it.
+inline void unlock(Bot& bot, const world::Level& level, const std::string& id) {
+    const std::size_t door = indexOf(level.doors, id);
+    if (bot.session.world().doorState(door) != world::DoorState::Closed) {
+        return;
+    }
+    const glm::vec3 middle = level.doors[door].center;
+    bot.lookAt(middle);
+    CAPTURE(id);
+    CAPTURE(bot.where());
+    if (bot.session.interaction().action == game::Action::UseKeycard) {
+        REQUIRE(bot.use(middle, game::Action::UseKeycard));
+    } else {
+        REQUIRE(bot.hold(middle, game::Action::PickLock, 9.0f));
+    }
+}
+
+inline void go(Bot& bot, const glm::vec3& to) {
+    const bool there = bot.walkTo(to);
+    CAPTURE(bot.where());
+    CAPTURE(to.x);
+    CAPTURE(to.z);
+    REQUIRE(there);
+}
+
+// Waits for a blinking gate to go dark, then goes through it.
+inline void crossWhenOff(Bot& bot, const world::Level& level, const std::string& id,
+                  const glm::vec3& to) {
+    const std::size_t laser = indexOf(level.lasers, id);
+    const auto on = [&] { return bot.session.security().laserOn(laser, bot.session.world()); };
+    const auto wait = [&bot] {
+        game::PlayerInput still;
+        still.crouch = true;
+        bot.session.tick({still, false, false, false, std::nullopt}, tick);
+    };
+    for (int i = 0; i < 600 && !on(); ++i) {
+        wait();
+    }
+    for (int i = 0; i < 600 && on(); ++i) {
+        wait();
+    }
+    go(bot, to);
+    REQUIRE_FALSE(bot.session.security().ringing());
+}
 
 } // namespace ns::test

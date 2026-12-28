@@ -5,6 +5,7 @@ add_executable(nightshift_tests
     test_main.cpp
     test_mission_01.cpp
     test_mission_02.cpp
+    test_mission_03.cpp
     test_mission_systems.cpp
     test_ai_alert.cpp
     test_ai_guard.cpp

@@ -8,6 +8,10 @@
     {
       "level": "missions/mission_02.json",
       "gadgets": ["smokeBomb", "jammer"]
+    },
+    {
+      "level": "missions/mission_03.json",
+      "gadgets": []
     }
   ]
 }
