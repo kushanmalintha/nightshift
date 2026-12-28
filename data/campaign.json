@@ -16,6 +16,10 @@
     {
       "level": "missions/mission_04.json",
       "gadgets": []
+    },
+    {
+      "level": "missions/mission_05.json",
+      "gadgets": ["sleepGrenade"]
     }
   ]
 }
