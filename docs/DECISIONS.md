@@ -545,3 +545,27 @@ Decision: A two-storey house (32 by 20 m) in grounds of 64 by 56 m with hedges, 
 Alternatives: Open starting points on the lawn; dogs indoors.
 Consequences: The navigation grid is fine at this size, so D-007 stands. Dogs carry no torch, so the 14 guards and two reinforcements just fill the 16 flashlights of D-060.
 
+## D-069: A heavy guard takes two doses and no takedown
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD says a heavy guard needs 2 darts and hears well, but not what the baton or the sleep grenade do to one, or what one dart does.
+Decision: The user chose all three. The baton does nothing to a heavy guard. After one dart it is alerted and searches where the shot came from, and a second dart at any time puts it to sleep. A sleep grenade counts as one dart. Defaults taken with these: one cloud counts once however long the guard stands in it; after gas it searches where the grenade burst; a guard who has had one dose is not counted as put to sleep for "no one put to sleep"; it walks at 2 m/s, searches at 2.5 and chases at 3.5, and hits as hard as a patrol guard. The prompt and a message say why the baton or the first dose did not work.
+Alternatives: A slower takedown; a first dose that wears off; gas that drops heavy guards too.
+Consequences: A heavy guard costs two of six darts, or both grenades. `dartsToSleep` and `takedown` in `guards.json` (version 9). The guard's `health` in the design is not used.
+
+## D-070: Up to 20 flashlights
+Date: 2026-12-28
+Status: Accepted
+Context: Helix Core has 16 guards and two reinforcements, and D-060 gave light to 16 torches.
+Decision: The limit is 20, so the shader holds 52 lights.
+Alternatives: Guards without torches; counting reinforcements among the 16.
+Consequences: Every guard still carries a torch. Each torch draws a shadow map while it moves, which costs most in debug builds.
+
+## D-071: Helix Core is three floors with the stairs at opposite ends
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD asks for a data centre that combines everything, with 16 guards and about 30 minutes.
+Decision: A 44 by 26 m building of three floors in a fenced yard of 64 by 56 m. Stairs go up the west end and then the east end, so two floors must be crossed; a noisy service lift saves the first stair. The server hall on the ground floor is lit by four lamps on breakers. The vault on the top floor opens with the card from the operations office or from the consoles of the monitoring room, which also stop the grid and the camera in it. A hook ring leads to a balcony of the top floor. 10 patrol guards, 4 heavy, 2 supervisors, 2 dogs in the yard and 2 reinforcements, one of them heavy. Four ways in, each a walled corner as in D-068, and none needing a gadget.
+Alternatives: One stair; a single large floor.
+Consequences: The balcony skips both stairs for a player who brings the hook, past a locked door.
+

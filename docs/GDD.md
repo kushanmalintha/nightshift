@@ -69,7 +69,7 @@ Metal floors add 50 percent. Carpet halves it. A closed door cuts the radius by 
 |---|---|---|---|---|
 | Patrol guard | 100 | 18 m, 100 deg | 2.5 m/s | Fixed routes with waits |
 | Supervisor | 100 | 20 m, 110 deg | 3 m/s | Radios in every 30 s. A missing guard triggers a search |
-| Heavy guard | 200 | 15 m, 90 deg | 2 m/s | Needs 2 darts. Hears well |
+| Heavy guard | 200 | 15 m, 90 deg | 2 m/s | Needs 2 darts, and sleep gas counts as one. No takedown. Hears well |
 | Security camera | n/a | 25 m, 70 deg | sweeps 90 deg in 6 s | Disabled by the jammer |
 | Guard dog | 60 | 12 m, 120 deg | 5 m/s | Tracks by sound. Ignores shadow. Barks, chases and bites lightly. Only a dart or the sleep grenade stops it |
 

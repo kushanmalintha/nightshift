@@ -57,6 +57,8 @@ Added in M11: laser gates that are on show as red lines and working sensor areas
 
 Added in M12: a supervisor's arrow has a ring round it. In the world a supervisor wears a dark red uniform and a metal-coloured cap.
 
+A heavy guard is broader, in olive armour with shoulder plates and a helmet, and is a bigger arrow on the map. Behind one with the baton, within a takedown's reach, the prompt reads "TOO STRONG TO TAKE DOWN" with no key cap, unless there is something else to act on. When a dart or gas is not enough for one, "HEAVY GUARD: ONE DOSE IS NOT ENOUGH" shows in amber under the banner, for as long as the check-in message.
+
 ### 3.4 Visibility meter (bottom left)
 Panel 420 px wide at (32, bottom 32). Label "VISIBILITY" with the band name on the right (HIDDEN, IN SHADOW, DIM, LIT). Large number (0 to 100, percent). A segmented bar of 20 segments. Scale under the bar: HIDDEN, DIM, LIT at thirds.
 

@@ -153,7 +153,7 @@ game state   ->  ui (HUD) and render (interpolated transforms)
 
 - 60 fps at 1080p on a mid-range GPU. Frame budget 16.6 ms.
 - Update tick under 3 ms. Render under 10 ms.
-- At most 64 lights in a level (32 lamps drawn at once, 8 flashlights), 16 guards, 12 cameras.
+- At most 64 lights in a level (32 lamps drawn at once, 20 flashlights), 16 guards and their reinforcements, 12 cameras.
 - Profile with Tracy (optional) before optimising. Do not optimise without a measurement.
 
 ## 9. Determinism

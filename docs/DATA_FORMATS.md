@@ -23,6 +23,7 @@ data/
     mission_03.json
     mission_04.json
     mission_05.json
+    mission_06.json
 ```
 
 ## 0. app.json
@@ -75,7 +76,8 @@ The missions in order (D-059).
     { "level": "missions/mission_02.json", "gadgets": ["smokeBomb", "jammer"] },
     { "level": "missions/mission_03.json", "gadgets": [] },
     { "level": "missions/mission_04.json", "gadgets": [] },
-    { "level": "missions/mission_05.json", "gadgets": ["sleepGrenade"] }
+    { "level": "missions/mission_05.json", "gadgets": ["sleepGrenade"] },
+    { "level": "missions/mission_06.json", "gadgets": [] }
   ]
 }
 ```
@@ -164,7 +166,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 ```json
 {
-  "version": 8,
+  "version": 9,
   "navigation": { "cellSize": 0.5, "avoidAheadMetres": 1.2, "sidestepSpeed": 1.5, "clearance": 0.02 },
   "types": {
     "patrol": {
@@ -193,7 +195,15 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
       }
     },
     "supervisor": { "inherits": "patrol", "vision": { "range": 20, "fovDegrees": 110 }, "walkSpeed": 3.0, "radioIntervalSeconds": 30 },
-    "heavy": { "inherits": "patrol", "health": 200, "walkSpeed": 2.0, "vision": { "range": 15, "fovDegrees": 90 }, "hearing": { "sensitivity": 1.3 }, "dartsToSleep": 2 },
+    "heavy": {
+      "inherits": "patrol",
+      "walkSpeed": 2.0, "searchSpeed": 2.5, "chaseSpeed": 3.5,
+      "vision": { "range": 15, "fovDegrees": 90 },
+      "hearing": { "sensitivity": 1.3 },
+      "body": { "shadowWidth": 0.55 },
+      "dartsToSleep": 2,
+      "takedown": false
+    },
     "camera": {
       "vision": {
         "range": 25, "fovDegrees": 70, "detectSecondsAtFullLight5m": 1.2,
@@ -224,7 +234,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 `inherits` copies a base type, then overrides the listed fields, down to single values inside objects. The base must be a guard type (not `camera`) and types must not inherit in a circle.
 
-A type with `radioIntervalSeconds` (1 to 3600) is a supervisor (D-064): that often it checks in, and every guard who has been taken down since is missed. `radio.responders` (0 to 16) is how many of the nearest free guards go to search where each missing guard patrolled. `supervisor` and `dog` are used from M12; `heavy` and its `dartsToSleep` are planned and not read yet.
+A type with `radioIntervalSeconds` (1 to 3600) is a supervisor (D-064): that often it checks in, and every guard who has been taken down since is missed. `radio.responders` (0 to 16) is how many of the nearest free guards go to search where each missing guard patrolled. `dartsToSleep` (optional, 1 to 10, 1 if absent) is how many darts, or breaths of sleep gas, a guard takes. Short of that number it stays up and goes to search where the last one came from: the spot the dart was fired from, or where the grenade burst. One gas cloud counts once for each guard. Doses do not wear off. `takedown` (optional, true if absent) is false for a guard the baton cannot take down. A type with more than one dose is drawn as a heavy guard (D-069).
 
 A type with `"dog": true` is a guard dog (D-067). It carries no torch and does no radio check-ins, so it has neither `flashlight` nor `radioIntervalSeconds` (both are left out of what it inherits). It goes to a noise at once, takes no notice of bodies, never opens a door, and cannot be taken down or carried. When it has found the player it barks, which calls guards within `alert.callRadius`, and bites for `meleeDamage`. `vision.ignoresShadow` (optional, false if absent) makes the light on the player not matter.
 
@@ -240,7 +250,7 @@ A type with `"dog": true` is a guard dog (D-067). It carries no torch and does n
 
 `sensors` is for laser gates and alarm sensors (D-057): a trip rings for `holdSeconds`, calling guards within `callRadius` every `callRepeatSeconds`, and a sensor trips on movement faster than `tripSpeed` m/s or a landing.
 
-Loaded so far (M12): `sensors`, `navigation`, `alarm`, `types.camera` (needed by a level with cameras), and per guard type everything shown for `patrol` except `health` (nothing wears a guard down: one dart or one takedown is enough), all required. The shipped file has `patrol`, `supervisor`, `dog` and `camera`.
+Loaded: `sensors`, `navigation`, `alarm`, `types.camera` (needed by a level with cameras), and per guard type everything shown for `patrol` except `health` (nothing wears a guard down: one dart or one takedown is enough), all required. The shipped file has `patrol`, `supervisor`, `heavy`, `dog` and `camera`.
 
 ## 4. gadgets.json
 
@@ -426,7 +436,7 @@ Field notes
 - `lasers` (optional): beams run from `from` to `to`, one at each of `heights` above them. With `onSeconds` and `offSeconds` the gate blinks, offset by `phaseSeconds`.
 - `sensors` (optional): `pos` is the device on the wall, `min` and `max` the watched box. Start `min` a little below the floor so that feet are inside. The outline is drawn on the floor of its storey.
 - `anchors` (optional): `pos` is the ring the hook catches and `land` where the player's feet end up (D-056).
-- `guards` (optional): `type` names a type in `guards.json`. `spawn` is where the guard starts. `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional. `loop` is `loop` (back to the first point, and the default), `pingpong` (reverse at the end) or `once`. At most 16 flashlights give light (D-060); dogs carry none.
+- `guards` (optional): `type` names a type in `guards.json`. `spawn` is where the guard starts. `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional. `loop` is `loop` (back to the first point, and the default), `pingpong` (reverse at the end) or `once`. At most 20 flashlights give light (D-070); dogs carry none.
 - `reinforcements` (optional) are written like `guards` and arrive during a lockdown, in the order listed.
 - `checkpoints` (optional): `pos` is on the floor (D-036).
 - `lookDegrees` and every `facingDegrees`: 0 is +Z, increasing clockwise seen from above.

@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M12: Missions 4 to 6**, in three parts (D-063)
-- State: parts 1 (Black Site) and 2 (Skyline Estate) built, waiting for the user's playtest of both
+- State: all three parts built; not accepted until the user has played Black Site, Skyline Estate and Helix Core
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 343 of 343 pass in debug and release
+- Tests: 355 of 355 pass in debug and release
 
 ## Milestone checklist
 
@@ -30,11 +30,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-M12. Built: supervisors with radio check-ins and Black Site (part 1); guard dogs, outdoor areas, the sleep grenade and Skyline Estate (part 2). Still to build: heavy guards and Helix Core (part 3).
+M12, waiting for playtests. Built: supervisors with radio check-ins and Black Site (part 1); guard dogs, outdoor areas, the sleep grenade and Skyline Estate (part 2); heavy guards and Helix Core (part 3).
 
 ## Next step
 
-The user plays Black Site and Skyline Estate: `build\windows-release\Release\nightshift.exe --screen briefing --mission 4` (or `5`) opens one without finishing the missions before. Then fix what they report, and build part 3.
+The user plays Missions 4 to 6: `build\windows-release\Release\nightshift.exe --screen briefing --mission 4` (or `5`, `6`) opens one without finishing the missions before. Then fix what they report. When they accept M12, start M13 (progression and polish).
 
 ## Known issues
 
@@ -66,11 +66,12 @@ The user plays Black Site and Skyline Estate: `build\windows-release\Release\nig
 
 | K-026 | Harbor Vault has not been played by a person: length, difficulty and fairness are unknown, as is how the new gadgets feel and sound. | Play Mission 2 | medium | Fixed: the user played it and reported it fine |
 | K-027 | Glass Museum has not been played by a person: length (target 20 min), difficulty, fairness with 10 guards and the breaker puzzle are unknown. | Play Mission 3 | medium | Fixed: the user played it and reported it fine |
-| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37, 46 and 28 fps for Missions 1 to 5 from the start). Release is well above. | Run the debug build | low | Open |
+| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37, 46, 28 and 22 fps for Missions 1 to 6 from the start). Release is well above. | Run the debug build | low | Open |
 | K-029 | Black Site has not been played by a person: length (target 22 min), difficulty, fairness with 12 guards and whether the radio check-ins can be worked with are unknown. | Play Mission 4 | medium | Open |
-| K-030 | A full debug test run takes about 10 minutes with eight at once, nearly all of it the noisy runs of Missions 3 to 5. | `ctest --preset windows-debug -j 8` | low | Open |
+| K-030 | A full debug test run takes about 12 minutes with eight at once, nearly all of it the noisy runs of Missions 3 to 6. | `ctest --preset windows-debug -j 8` | low | Open |
 | K-031 | Skyline Estate has not been played by a person: length (target 25 min), difficulty, whether the dogs are fair and can be darted or gassed in time, and how loud gravel is are unknown. | Play Mission 5 | medium | Open |
 | K-032 | The puffs of the gas and smoke clouds are drawn on the far side of a wall that stops their effect. | Throw a sleep grenade beside a wall | low | Open |
+| K-033 | Helix Core has not been played by a person: length (target 30 min), difficulty, whether heavy guards are fair with six darts and two grenades, and the breaker puzzle are unknown. | Play Mission 6 | medium | Open |
 
 ## Open questions
 
@@ -79,6 +80,18 @@ The user plays Black Site and Skyline Estate: `build\windows-release\Release\nig
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M12 part 3, heavy guards and Helix Core
+- The user started part 3 without reporting on Black Site or Skyline Estate, so K-029 and K-031 stay open.
+- Heavy guard type (D-069). The user chose no takedown, that one dart leaves it alerted and searching, and that sleep gas counts as one dart. New armoured figure, bigger map arrow, "TOO STRONG TO TAKE DOWN" prompt and a message when one dose is not enough.
+- 20 flashlights (D-070), so the shader holds 52 lights.
+- Helix Core (`data/missions/mission_06.json`): three floors in a fenced yard, 16 guards (4 heavy, 2 supervisors), 2 dogs, 2 reinforcements, 5 cameras, gates and grids, 3 sensors, breakers, consoles, a lift and a hook ring, four ways in (D-071). Sixth job of `campaign.json`.
+- `guards.json` version 9. Changed on purpose: the unknown-version test uses 10.
+- Checked by tests: it loads cleanly, starts are safe for 90 s, guards, dogs and reinforcements can walk their rounds, a scripted player completes it from all four entries by the card or the consoles (guards and dogs removed), and five long noisy runs with them do not crash. Heavy guard rules have their own tests.
+- Checked by screenshots: briefing, the yard, a heavy guard, the server hall, operations and the vault door. The briefing description was shortened to fit.
+- Release, no vsync, RTX 2050, 1920x1080: 101 to 258 fps across six views. Debug 22 fps from the start, 0 OpenGL errors.
+- Not checked by anyone: a playthrough, being hunted by heavy guards in the running game, the new prompt and message on screen, and the breaker puzzle by hand.
+- Next: playtests of Missions 4 to 6, then M13.
 
 ### 2026-12-28: M12 part 2, dogs, the sleep grenade and Skyline Estate
 - The user started part 2 without reporting on Black Site, so K-029 stays open.
