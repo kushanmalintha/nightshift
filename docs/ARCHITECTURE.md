@@ -72,7 +72,9 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 - Forward renderer: shadow maps are drawn first, then a depth-only pass, then the lit pass with the lamps that reach into the view (at most 32) and the guard flashlights (D-053).
 - Shadow maps: spot lights use a 2D depth map. Point lights use a cube map. Every shadow-casting light keeps its map, redrawn only when something within its range moves (D-022, D-028). Guard flashlights are lights that move. Percentage-closer filtering.
 - Meshes are built in code (box, plane, cylinder, capsule, blocky humanoid). Batching by material.
-- Procedural textures are generated at startup (noise, stripes, panels) and uploaded once.
+- Procedural textures are generated at startup (noise, stripes, panels) and uploaded once: for each material a colour, normal and surface map (roughness, metalness, clear coat).
+- Shading is physically based (GGX) with a clear coat lobe (D-075). There are no environment reflections.
+- The scene is drawn in linear light into a floating point target. `PostProcess` adds bloom, applies the tone curve, gamma and colour grade, and writes the picture and depth to the back buffer (D-074). Smoke, debug lines, HUD and overlay are drawn after it. The CPU mirror of the colour maths is `render/color.cpp`: change both together.
 - 2D batch renderer and bitmap font for the HUD.
 - Debug draw: lines, spheres, cones (used by the AI and noise debug views).
 - Shader sources live in `shaders/` and are hot-reloadable in debug builds.

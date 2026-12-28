@@ -147,7 +147,7 @@ The player fails when health reaches 0, or when three guards see the player at t
 
 ## 14. Art direction
 
-Stylised low-poly, flat-shaded, with strong light and shadow. Dark palette with cool blue-grey shadows and warm lamp light. Procedural textures (concrete, carpet, metal). Characters are blocky shapes animated by code. Shape and silhouette matter more than detail.
+Stylised low-poly, flat-shaded, with strong light and shadow. Dark palette with cool blue-grey shadows and warm lamp light. Procedural textures (concrete, carpet, metal). Characters are blocky shapes animated by code. Shape and silhouette matter more than detail. Gloss, bloom and colour grading are restrained: a shadow stays a shadow, so that the player can trust what looks dark.
 
 ## 15. Audio direction
 

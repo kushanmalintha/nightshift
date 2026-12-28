@@ -32,7 +32,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 
 ```json
 {
-  "version": 7,
+  "version": 8,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "campaign": "campaign.json",
   "camera": {
@@ -45,10 +45,26 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
   },
   "render": {
     "background": [0.015, 0.02, 0.035],
-    "specular": 0.12,
-    "shininess": 32,
     "textureSeed": 1001,
-    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5, "grass": 1.5, "gravel": 1.0 },
+    "toneKnee": 0.8,
+    "emissiveStrength": 4.0,
+    "bloom": { "strength": 0.7, "threshold": 1.2, "softKnee": 0.5, "levels": 6 },
+    "grade": { "saturation": 1.05, "contrast": 1.06, "shadowTint": [0.95, 0.99, 1.08], "highlightTint": [1.05, 1.0, 0.94] },
+    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5, "grass": 1.5, "gravel": 1.0, "polished": 1.5 },
+    "minRoughness": 0.2,
+    "clearCoatRoughness": 0.32,
+    "highlightLimit": 0.35,
+    "surfaces": {
+      "concrete": { "roughness": 0.85, "metallic": 0.0, "bump": 0.22, "clearCoat": 0.0 },
+      "carpet": { "roughness": 0.97, "metallic": 0.0, "bump": 0.35, "clearCoat": 0.0 },
+      "metal": { "roughness": 0.5, "metallic": 0.2, "bump": 0.12, "clearCoat": 0.5 },
+      "glass": { "roughness": 0.25, "metallic": 0.0, "bump": 0.08, "clearCoat": 1.0 },
+      "grass": { "roughness": 0.95, "metallic": 0.0, "bump": 0.4, "clearCoat": 0.0 },
+      "gravel": { "roughness": 0.9, "metallic": 0.0, "bump": 0.7, "clearCoat": 0.0 },
+      "polished": { "roughness": 0.55, "metallic": 0.0, "bump": 0.06, "clearCoat": 0.6 },
+      "cloth": { "roughness": 0.9, "metallic": 0.0, "clearCoat": 0.0 },
+      "armor": { "roughness": 0.42, "metallic": 0.3, "clearCoat": 0.8 }
+    },
     "shadows": {
       "spotMapSize": 1024,
       "pointMapSize": 512,
@@ -63,6 +79,15 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 ```
 
 `spotMapSize` and `pointMapSize` are the width in pixels of a flat shadow map and of one cube map face. `depthBias` (metres) and `normalOffsetTexels` keep a surface from shadowing itself: raise them if speckles appear, lower them if shadows detach from objects. `pcfRadiusTexels` softens shadow edges. `flicker` is how long a flickering lamp holds one brightness. `lighting` shapes lamp light for both the picture and the visibility value (D-025): a higher `falloffPerSquareMetre` makes light fade sooner, and `coneInnerFraction` is the part of a spot cone at full strength.
+
+The rest of `render` shapes the picture only (D-074, D-075):
+
+- `toneKnee`: linear light above this is eased towards white; below it nothing changes.
+- `emissiveStrength`: how brightly lamps, lenses and other glowing things glow.
+- `bloom`: `strength` of the halo (0 turns it off), `threshold` of linear light above which it starts, `softKnee` (how gently, as a share of the threshold) and `levels` (more reach further).
+- `grade`: the colour grade of a level without its own. `saturation` 0.5 to 1.5, `contrast` 0.8 to 1.2, `shadowTint` and `highlightTint` three numbers of 0.8 to 1.2 that multiply the dark and light ends. All ones change nothing.
+- `surfaces`: one entry per material, and `cloth` and `armor` for the guards. `roughness` (0 mirror, 1 matt), `metallic`, `clearCoat` (a glossy layer on top) and, for materials, `bump` (depth of the relief in the generated normal map).
+- `minRoughness` and `clearCoatRoughness` keep highlights wide enough not to sparkle. `highlightLimit` caps a gloss at that share of its lamp's light.
 
 ## 0b. campaign.json
 
@@ -147,18 +172,18 @@ Noise radius (metres) per action, and surface and wall modifiers.
 
 ```json
 {
-  "version": 5,
+  "version": 6,
   "radius": {
     "crouchWalk": 3, "walk": 8, "run": 18, "land": 14,
     "coin": 12, "dart": 5, "lockpick": 2, "lift": 9, "smokeBomb": 7, "grapple": 6, "sleepGrenade": 5
   },
-  "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5, "glass": 1.0, "grass": 0.5, "gravel": 1.6 },
+  "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5, "glass": 1.0, "grass": 0.5, "gravel": 1.6, "polished": 1.0 },
   "closedDoorMultiplier": 0.4,
   "wallMultiplierPerMetre": 0.05
 }
 ```
 
-Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all six materials are required), `closedDoorMultiplier` `wallMultiplierPerMetre`, `dart`, `lockpick`, `lift` (heard where the lift arrives), `smokeBomb` and `sleepGrenade` (where they burst) and `grapple`. A thrown coin's radius is also scaled by the surface it lands on (D-042).
+Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all seven materials are required), `closedDoorMultiplier` `wallMultiplierPerMetre`, `dart`, `lockpick`, `lift` (heard where the lift arrives), `smokeBomb` and `sleepGrenade` (where they burst) and `grapple`. A thrown coin's radius is also scaled by the surface it lands on (D-042).
 
 A noise reaches `radius x sensitivity` metres in the open. Each closed door in the way multiplies that by `closedDoorMultiplier`, and solid wall by `wallMultiplierPerMetre` to the power of its thickness in metres (D-033).
 
@@ -340,6 +365,7 @@ One file per mission. Geometry is made of primitives so levels can be written by
   "seed": 1001,
   "ambientLight": 0.05,
   "startClockMinutes": 134,
+  "grade": { "saturation": 1.0, "contrast": 1.05, "shadowTint": [0.95, 0.99, 1.08], "highlightTint": [1.05, 1.0, 0.94] },
   "targetSeconds": 900,
   "floors": [
     { "id": "b1", "label": "B1 GARAGE", "y": 0 },
@@ -425,7 +451,8 @@ One file per mission. Geometry is made of primitives so levels can be written by
 
 Field notes
 - `floors` (optional) give each storey a name and the height of its floor. The briefing draws the building section from them, and the minimap shows one at a time; a level without them has no minimap.
-- `geometry.type`: `box`, `stairs`, `ramp`. A box's `pos` is its centre. Materials: `concrete`, `carpet`, `metal`, `glass`, `grass`, `gravel`. `stairs` and `ramp` climb from `from` to `to`, along X or along Z, `width` wide; stairs have `steps` steps of at most 0.3 m each, and a ramp works out its own (D-047).
+- `grade` (optional): the level's own colour grade, as `render.grade` in `app.json`. Missions 2 to 6 have one.
+- `geometry.type`: `box`, `stairs`, `ramp`. A box's `pos` is its centre. Materials: `concrete`, `carpet`, `metal`, `glass`, `grass`, `gravel`, `polished` (stone floor: only the top face is polished, the rest looks like concrete, and it sounds and carries noise as concrete does, D-076). `stairs` and `ramp` climb from `from` to `to`, along X or along Z, `width` wide; stairs have `steps` steps of at most 0.3 m each, and a ramp works out its own (D-047).
 - `lights.type`: `point`, `spot`. `range` is where the light fades to zero, `coneDegrees` (spot lights) the full cone angle, and `dir` may have any length. `castsShadow` (optional) is true unless given. `flicker` (optional) is 0 to 1: the share of brightness a flickering lamp can lose. `fixture: false` draws no lamp, for light from outside. A level may have 64 lights (D-053).
 - `switches` (optional): `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023). A switch turns all its lamps off if any is on, otherwise all on. With `breaker: true` it turns each of its lamps over instead, so breakers that share lamps make a puzzle, and it is drawn twice as tall (D-061).
 - `seed` (optional, 1 if absent) seeds the random numbers of the level, such as flicker.

@@ -576,3 +576,35 @@ Context: All three parts of M12 were built (D-063) and passed their tests, but n
 Decision: The user played all the missions and found no issues. M12 is accepted and M13 is next.
 Alternatives: None.
 Consequences: The defaults taken in D-064 to D-071 stand as they are.
+
+## D-073: A visual upgrade, M12.5, before M13
+Date: 2026-12-28
+Status: Accepted
+Context: The user asked for PBR textures, clear coat, emissive bloom and colour grading before M13. None was in a milestone.
+Decision: A milestone of its own, M12.5. The user chose a restrained look, clear coat on glass, polished floors, painted metal and heavy guards' armour, and a grade per mission with one default.
+Alternatives: A cinematic look; doing it inside M13.
+Consequences: The settings screen of M13 can offer to turn bloom off (strength 0) and similar.
+
+## D-074: The scene is drawn in linear light, then finished in a post pass
+Date: 2026-12-28
+Status: Accepted
+Context: Bloom and grading need the whole picture, with light brighter than white kept.
+Decision: The scene goes into a 16-bit floating point target. A composite pass adds bloom, applies a tone curve that changes nothing below `toneKnee`, then gamma and the grade. It writes depth too, so smoke and debug lines, drawn after it in screen colours, are still hidden by walls. A mission file may carry a `grade` within narrow ranges; a test holds every shipped grade to under 4 of 255 change in dark tones.
+Alternatives: A filmic tone curve such as ACES (it also changes dark tones, which would break trust in the visibility value); grading with lookup table images (no image files, D-004).
+Consequences: Smoke is not graded. The colour maths exists twice, in `render/color.cpp` and `post_composite.frag`.
+
+## D-075: Physically based shading with generated maps, without environment reflections
+Date: 2026-12-28
+Status: Accepted
+Context: PBR textures and clear coat need roughness, relief and a better highlight.
+Decision: GGX with a clear coat lobe. Normal and surface maps are generated from the same noise as the colour. Matt light keeps the old scale and the ambient term is unchanged, so unlit areas are as they were. Metal is only slightly metallic (it is painted). A gloss is capped by `highlightLimit` and widened to at least `minRoughness`, because there is no anti-aliasing.
+Alternatives: Environment maps or screen space reflections (much more work); full metals (black without an environment).
+Consequences: Gloss shows only where a lamp or a torch reflects. Gloss and bloom are not in the visibility value (D-009), which counts light reaching the player.
+
+## D-076: Polished stone is a material that plays as concrete
+Date: 2026-12-28
+Status: Accepted
+Context: Clear coat on floors needs a floor that is not every concrete wall.
+Decision: A new material, `polished`, on the indoor floors of the lobby and server floor of Meridian Tower, the ground floor of Glass Museum, the house of Skyline Estate and the wings and upper floors of Helix Core. Its footsteps sound and carry as on concrete. Only the top face is polished, as a slab is also the ceiling below. Slabs that ran outdoors were split at the walls.
+Alternatives: Polishing all concrete (walls, roofs and yards too).
+Consequences: `noise.json` is version 6 and `app.json` version 8.

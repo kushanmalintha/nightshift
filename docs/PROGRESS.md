@@ -4,11 +4,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M13: Progression and polish**
-- State: not started. M12 is accepted (D-072)
+- Current milestone: **M12.5: Visual upgrade** (D-073)
+- State: built and checked by tests and screenshots. Waiting for the user to judge the look
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 355 of 355 pass in debug and release
+- Tests: 369 of 369 pass in debug and release
 
 ## Milestone checklist
 
@@ -25,6 +25,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M10 Mission 1 playable
 - [x] M11 Missions 2 and 3
 - [x] M12 Missions 4 to 6
+- [ ] M12.5 Visual upgrade
 - [ ] M13 Progression and polish
 - [ ] M14 Release preparation
 
@@ -34,7 +35,7 @@ Nothing.
 
 ## Next step
 
-Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, difficulty modes, settings, accessibility, a performance pass and bug fixing. It has no acceptance criteria and no design for the upgrade shop or settings screens (`docs/UI_SPEC.md` 5.2), so agree the scope and those screens with the user first.
+The user plays the release build and judges the look. Strengths are tuned in `data/app.json` (`render`) and the `grade` of each mission file. Once accepted, start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, difficulty modes, settings, accessibility, a performance pass and bug fixing. It has no acceptance criteria and no design for the upgrade shop or settings screens (`docs/UI_SPEC.md` 5.2), so agree the scope and those screens with the user first.
 
 ## Known issues
 
@@ -72,6 +73,7 @@ Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, diffi
 | K-031 | Skyline Estate has not been played by a person: length (target 25 min), difficulty, whether the dogs are fair and can be darted or gassed in time, and how loud gravel is are unknown. | Play Mission 5 | medium | Fixed: the user played it and found no issues |
 | K-032 | The puffs of the gas and smoke clouds are drawn on the far side of a wall that stops their effect. | Throw a sleep grenade beside a wall | low | Open |
 | K-033 | Helix Core has not been played by a person: length (target 30 min), difficulty, whether heavy guards are fair with six darts and two grenades, and the breaker puzzle are unknown. | Play Mission 6 | medium | Fixed: the user played it and found no issues |
+| K-034 | Gloss shows only where a lamp or torch reflects: there are no reflections of the room (D-075). The gloss on heavy guards' armour is faint in the one view checked. | Look at a polished floor or a heavy guard | low | Open |
 
 ## Open questions
 
@@ -80,6 +82,17 @@ Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, diffi
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M12.5 visual upgrade
+- The user asked for PBR textures, clear coat, emissive bloom and colour grading before M13, and chose a restrained look (D-073).
+- Linear HDR target with a post pass: tone curve, bloom and a colour grade per mission (D-074). Smoke is drawn after it and looks as before.
+- Lamps now glow in their own colour and bloom, as do lenses, screens and pickups.
+- GGX shading with generated normal and surface maps and a clear coat (D-075). New `polished` floor material in four missions, playing as concrete (D-076).
+- `app.json` version 8, `noise.json` version 6. Changed on purpose: the app config unknown-version test uses 9.
+- Checked: tests pass; 0 OpenGL errors in debug on all six missions, with F3, F6, F8, shader reload and two window sizes; screenshots before and after at fixed views. Dark tones are 1 to 3 levels of 255 darker than before; a lit metal door is about 8% darker.
+- Release, no vsync, RTX 2050: 102 to 270 fps across 15 views, in a 1920x1055 window (106 to 293 before).
+- Not checked by anyone: playing with the new look, gloss and bloom in motion (sparkle, flicker), and a real smoke bomb or sleep grenade (a cloud was placed by a temporary line).
+- Next: the user judges the look.
 
 ### 2026-12-28: M12 accepted
 - The user played all the missions and found no issues, so M12 is accepted (D-072).
