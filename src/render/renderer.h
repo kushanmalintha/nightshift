@@ -152,7 +152,11 @@ private:
     std::array<Batch, world::materialCount> staticBatches_;
     std::array<Batch, world::materialCount> movingBatches_; // rebuilt every frame
     Paint palette_;                     // the colours of the guards
-    std::vector<Batch> figureBatches_;  // one per figure, rebuilt every frame
+    // Every figure in one batch, rebuilt every frame. figureEnds_[i] is where the indices of
+    // figure i stop, so that one figure can be left out of a shadow map.
+    Batch figureBatch_;
+    MeshData figureMesh_; // kept so that its memory is reused
+    std::vector<GLsizei> figureEnds_;
     // The glowing boxes, one batch for each colour they are drawn in. Rebuilt every frame.
     std::vector<Batch> glowBatches_;
     std::vector<glm::vec3> glowTints_;

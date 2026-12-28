@@ -154,15 +154,17 @@ void Renderer::setLevel(const world::Level& level, std::span<const world::Light>
 }
 
 void Renderer::updateFigures(std::span<const Figure> figures, std::vector<world::Box>& bounds) {
-    figureBatches_.resize(figures.size());
-    for (std::size_t i = 0; i < figures.size(); ++i) {
-        MeshData mesh;
-        for (const FigurePart& part : figureParts(figures[i])) {
-            appendOrientedBox(mesh, part.transform, part.size, paletteUv(part.color));
+    figureMesh_.vertices.clear();
+    figureMesh_.indices.clear();
+    figureEnds_.clear();
+    for (const Figure& figure : figures) {
+        for (const FigurePart& part : figureParts(figure)) {
+            appendOrientedBox(figureMesh_, part.transform, part.size, paletteUv(part.color));
             bounds.push_back(partBounds(part));
         }
-        upload(figureBatches_[i], mesh);
+        figureEnds_.push_back(static_cast<GLsizei>(figureMesh_.indices.size()));
     }
+    upload(figureBatch_, figureMesh_);
 }
 
 void Renderer::updateGlows(std::span<const GlowBox> glows) {
@@ -304,9 +306,7 @@ int Renderer::drawScene() const {
         drawBatch(movingBatches_[i]);
     }
     palette_.bind();
-    for (const Batch& batch : figureBatches_) {
-        drawBatch(batch);
-    }
+    drawBatch(figureBatch_);
     drawBatch(propBatch_);
     const GLint tint = glGetUniformLocation(litShader_.id(), "uTint");
     for (std::size_t i = 0; i < glowBatches_.size(); ++i) {
@@ -332,12 +332,23 @@ void Renderer::drawGeometry(std::size_t skipFigure) const {
             glDrawElements(GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT, nullptr);
         }
     }
-    for (std::size_t i = 0; i < figureBatches_.size(); ++i) {
-        if (i != skipFigure && figureBatches_[i].indexCount != 0) {
-            glBindVertexArray(figureBatches_[i].vertexArray.get());
-            glDrawElements(GL_TRIANGLES, figureBatches_[i].indexCount, GL_UNSIGNED_INT, nullptr);
-        }
+    if (figureBatch_.indexCount == 0) {
+        return;
     }
+    glBindVertexArray(figureBatch_.vertexArray.get());
+    const auto drawRange = [](GLsizei first, GLsizei end) {
+        if (end > first) {
+            const auto offset = static_cast<std::size_t>(first) * sizeof(std::uint32_t);
+            glDrawElements(GL_TRIANGLES, end - first, GL_UNSIGNED_INT,
+                           reinterpret_cast<const void*>(offset));
+        }
+    };
+    if (skipFigure >= figureEnds_.size()) {
+        drawRange(0, figureBatch_.indexCount);
+        return;
+    }
+    drawRange(0, skipFigure == 0 ? 0 : figureEnds_[skipFigure - 1]);
+    drawRange(figureEnds_[skipFigure], figureBatch_.indexCount);
 }
 
 void Renderer::drawShadowDebug(std::size_t light, int width, int height) const {
