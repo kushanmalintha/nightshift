@@ -118,5 +118,6 @@ void main() {
     // Alpha below 1 marks a surface that glows by itself, such as a flashlight lens.
     color += albedo * (1.0 - texel.a) * 1.5;
 
-    fragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
+    // Linear light: the composite pass turns it into the picture.
+    fragColor = vec4(color, 1.0);
 }

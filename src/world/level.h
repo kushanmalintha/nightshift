@@ -9,6 +9,10 @@
 #include <string>
 #include <vector>
 
+namespace ns::core {
+class JsonObject;
+}
+
 namespace ns::world {
 
 enum class Material { Concrete, Carpet, Metal, Glass, Grass, Gravel, Count };
@@ -213,6 +217,14 @@ struct Checkpoint {
 };
 
 // The parts of a mission file that are used so far (docs/DATA_FORMATS.md section 7).
+// How the finished picture is coloured. The values as they are change nothing.
+struct ColorGrade {
+    float saturation = 1.0f;
+    float contrast = 1.0f;
+    glm::vec3 shadowTint{1.0f};    // multiplies the dark end
+    glm::vec3 highlightTint{1.0f}; // and the light end
+};
+
 struct Level {
     std::string id;
     std::string name;
@@ -241,7 +253,11 @@ struct Level {
     std::vector<Anchor> anchors;
     int startMinutes = 0;      // the clock when the mission starts, minutes after midnight
     float targetSeconds = 0.0f; // finishing faster earns a medal
+    std::optional<ColorGrade> grade; // in place of the one in data/app.json
 };
+
+// Reads the fields of a "grade" object.
+ColorGrade readColorGrade(core::JsonObject& object);
 
 // Which storey a height is on, as an index into level.floors; none if there are no floors.
 std::optional<std::size_t> floorAt(const std::vector<Floor>& floors, float y);

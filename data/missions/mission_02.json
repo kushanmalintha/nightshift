@@ -5,6 +5,7 @@
   "description": "A shipping firm keeps its real books in a vault behind its dockside warehouse. Take the black ledger before the morning tide.",
   "seed": 2002,
   "ambientLight": 0.05,
+  "grade": {"saturation": 1.04, "contrast": 1.07, "shadowTint": [0.92, 1.02, 1.06], "highlightTint": [1.07, 0.99, 0.9]},
   "startClockMinutes": 76,
   "targetSeconds": 1080,
   "floors": [

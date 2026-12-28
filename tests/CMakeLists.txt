@@ -41,6 +41,7 @@ add_executable(nightshift_tests
     test_game_tools.cpp
     test_platform_files.cpp
     test_render_canvas.cpp
+    test_render_color.cpp
     test_render_humanoid.cpp
     test_render_mesh.cpp
     test_render_shadow.cpp

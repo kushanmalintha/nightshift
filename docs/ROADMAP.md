@@ -89,6 +89,10 @@ Camera and jammer, smoke bomb, grappling hook, laser grids and alarm sensors. Tw
 ### M12: Missions 4 to 6
 Supervisors and radio check-ins, guard dogs, outdoor areas, heavy guards, sleep grenade. Three new levels.
 
+### M12.5: Visual upgrade
+PBR textures, clear coat, emissive bloom and color grading, restrained so that the game stays dark and stylised (D-073). No change to how the game plays.
+- Acceptance: no OpenGL errors in debug. At least 60 fps in release at 1920x1080. Shadowed areas stay about as dark as before. The visibility value, noise and guard behaviour are unchanged. The user judges the look.
+
 ### M13: Progression and polish
 Money, upgrades, medals, difficulty modes, settings (key bindings, volume, graphics), accessibility options, performance pass, bug fixing.
 

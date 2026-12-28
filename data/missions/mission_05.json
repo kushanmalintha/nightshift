@@ -5,6 +5,7 @@
   "description": "A house on the hill above the city, walled, lit and walked by dogs. The owner's black ledger is in the study upstairs. Bring it down.",
   "seed": 5005,
   "ambientLight": 0.07,
+  "grade": {"saturation": 1.03, "contrast": 1.05, "shadowTint": [0.92, 0.98, 1.12], "highlightTint": [1.04, 1, 0.95]},
   "startClockMinutes": 90,
   "targetSeconds": 1500,
   "floors": [

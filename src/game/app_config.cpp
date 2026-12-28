@@ -16,9 +16,9 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 7) {
+    if (const int version = root.integer("version", 0, 1000000); version != 8) {
         throw core::ConfigError(
-            std::format("{}: version: expected 7, found {}", fileName, version));
+            std::format("{}: version: expected 8, found {}", fileName, version));
     }
 
     AppConfig config;
@@ -45,6 +45,9 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
     config.render.background = {background[0], background[1], background[2]};
     config.render.specular = readFloat(renderer, "specular", 0.0, 1.0);
     config.render.shininess = readFloat(renderer, "shininess", 1.0, 1000.0);
+    config.render.toneKnee = readFloat(renderer, "toneKnee", 0.5, 0.95);
+    auto grade = renderer.object("grade");
+    config.render.grade = world::readColorGrade(grade);
     config.render.textureSeed =
         static_cast<std::uint64_t>(renderer.integer("textureSeed", 0, 1000000000));
 

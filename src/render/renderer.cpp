@@ -3,6 +3,8 @@
 #include "render/mesh.h"
 #include "render/procedural_texture.h"
 
+#include <glm/common.hpp>
+#include <glm/exponential.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -64,7 +66,8 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
       depthShader_(shaderDirectory / "lit.vert", shaderDirectory / "depth.frag"),
       shadowMaps_(shaderDirectory, settings.shadows),
       debugLines_(shaderDirectory),
-      smoke_(shaderDirectory) {
+      smoke_(shaderDirectory),
+      post_(shaderDirectory) {
     std::string error;
     if (!litShader_.reload(error) || !depthShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
@@ -123,6 +126,7 @@ void Renderer::setLevel(const world::Level& level, std::span<const world::Light>
     lights_.insert(lights_.end(), torches.begin(), torches.end());
     torchCount_ = torches.size();
     ambient_ = level.ambientLight;
+    grade_ = level.grade.value_or(settings_.grade);
     shadowMaps_.setLights(lights_);
     shadowCache_.reset(lights_);
 }
@@ -196,10 +200,12 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
         counts.shadowMapsDrawn = static_cast<int>(stale.size());
     }
 
-    glViewport(0, 0, width, height);
+    post_.beginScene(width, height);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
-    glClearColor(settings_.background.r, settings_.background.g, settings_.background.b, 1.0f);
+    // The background colour is as shown on screen; the target holds linear light.
+    const glm::vec3 background = glm::pow(settings_.background, glm::vec3(2.2f));
+    glClearColor(background.r, background.g, background.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     const GLuint program = litShader_.id();
@@ -236,6 +242,8 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     counts.drawCalls = drawScene();
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
+    post_.composite(grade_, settings_.toneKnee);
+    // Smoke goes over the finished picture, in the colours it is given.
     smoke_.draw(camera.view, camera.projection, camera.position, scene.smoke);
     return counts;
 }
@@ -330,7 +338,7 @@ void Renderer::uploadLights(std::span<const float> lightLevels) const {
 bool Renderer::reloadShaders(std::string& error) {
     if (!litShader_.reload(error) || !depthShader_.reload(error) ||
         !shadowMaps_.reloadShaders(error) || !debugLines_.reloadShaders(error) ||
-        !smoke_.reloadShaders(error)) {
+        !smoke_.reloadShaders(error) || !post_.reloadShaders(error)) {
         return false;
     }
     shadowCache_.reset(lights_); // the depth shader may have changed

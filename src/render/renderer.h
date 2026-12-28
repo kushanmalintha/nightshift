@@ -4,6 +4,7 @@
 #include "render/gl_handle.h"
 #include "render/humanoid.h"
 #include "render/mesh.h"
+#include "render/post.h"
 #include "render/shader.h"
 #include "render/shadow.h"
 #include "render/shadow_maps.h"
@@ -33,6 +34,8 @@ struct RenderSettings {
     ShadowSettings shadows;
     glm::vec3 background{};
     float specular = 0.0f;
+    float toneKnee = 0.8f;     // linear light above this is eased towards white
+    world::ColorGrade grade;   // for a level without its own
     float shininess = 1.0f;
     std::uint64_t textureSeed = 0;
     std::array<float, world::materialCount> metresPerTile{}; // indexed by world::Material
@@ -79,7 +82,7 @@ public:
         std::span<const SmokePuffs> smoke;
     };
 
-    // Draws the level and what moves into the back buffer. Shadow maps that anything has
+    // Draws the level and what moves, graded, into the back buffer. Shadow maps that anything has
     // changed are drawn first.
     FrameCounts draw(const CameraView& camera, const FrameScene& scene, int width, int height);
 
@@ -133,6 +136,8 @@ private:
     std::vector<std::size_t> drawn_; // the lights of this frame, as indices into lights_
     DebugLines debugLines_;
     SmokeRenderer smoke_;
+    PostProcess post_;
+    world::ColorGrade grade_; // of the level being drawn
     std::vector<world::Light> lights_; // the lamps, then the flashlights
     std::size_t lampCount_ = 0;
     std::size_t torchCount_ = 0; // of the flashlights, those lit this frame

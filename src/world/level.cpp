@@ -499,6 +499,17 @@ private:
 
 } // namespace
 
+ColorGrade readColorGrade(core::JsonObject& object) {
+    // Narrow ranges: a strong grade would make the dark look other than it plays.
+    ColorGrade grade;
+    grade.saturation = readFloat(object, "saturation", 0.5, 1.5);
+    grade.contrast = readFloat(object, "contrast", 0.8, 1.2);
+    grade.shadowTint = readVec3(object, "shadowTint", 0.8, 1.2);
+    grade.highlightTint = readVec3(object, "highlightTint", 0.8, 1.2);
+    object.finish();
+    return grade;
+}
+
 Level parseLevel(const nlohmann::json& json, const std::string& fileName,
                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
@@ -511,6 +522,10 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     level.id = root.string("id");
     level.name = root.string("name");
     level.ambientLight = readFloat(root, "ambientLight", 0.0, 1.0);
+    if (root.has("grade")) {
+        core::JsonObject grade = root.object("grade");
+        level.grade = readColorGrade(grade);
+    }
     for (core::JsonObject& item : root.objects("geometry")) {
         loader.readGeometry(item, level);
     }

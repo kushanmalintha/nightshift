@@ -76,10 +76,12 @@ nightshift_add_module(render
         src/render/bitmap_font.cpp
         src/render/canvas.cpp
         src/render/canvas_renderer.cpp
+        src/render/color.cpp
         src/render/debug_lines.cpp
         src/render/gl_context.cpp
         src/render/humanoid.cpp
         src/render/mesh.cpp
+        src/render/post.cpp
         src/render/procedural_texture.cpp
         src/render/renderer.cpp
         src/render/shader.cpp

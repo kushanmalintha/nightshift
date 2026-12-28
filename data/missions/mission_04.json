@@ -5,6 +5,7 @@
   "description": "Three floors under a disused water works, something called Sample Zero is kept. Two supervisors count the guards by radio. Get it out.",
   "seed": 4004,
   "ambientLight": 0.05,
+  "grade": {"saturation": 0.9, "contrast": 1.06, "shadowTint": [0.94, 1.04, 1.02], "highlightTint": [0.97, 1.02, 1.02]},
   "startClockMinutes": 45,
   "targetSeconds": 1320,
   "floors": [
