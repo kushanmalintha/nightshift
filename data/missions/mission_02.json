@@ -228,9 +228,9 @@
   "guards": [
     {"id": "g1", "type": "patrol", "spawn": [-21, 0, -15], "route": [{"pos": [-21, 0, -15], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [-10.5, 0, -15], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [-10.5, 0, -5], "waitSeconds": 4, "lookDegrees": 90}, {"pos": [-19.5, 0, -4.5], "waitSeconds": 2, "lookDegrees": 180}], "loop": "loop"},
     {"id": "g2", "type": "patrol", "spawn": [-14, 0, 13.5], "route": [{"pos": [-14, 0, 13.5], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [-1, 0, 13.5], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [10, 0, 13.5], "waitSeconds": 4, "lookDegrees": 270}], "loop": "pingpong"},
-    {"id": "g3", "type": "patrol", "spawn": [-17.5, 0, -2], "route": [{"pos": [-17.5, 0, -2], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [-17.5, 0, 6.5], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [-10.5, 0, 7.5], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [-10.5, 0, -1], "waitSeconds": 3, "lookDegrees": 90}], "loop": "loop"},
+    {"id": "g3", "notOnEasy": true, "type": "patrol", "spawn": [-17.5, 0, -2], "route": [{"pos": [-17.5, 0, -2], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [-17.5, 0, 6.5], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [-10.5, 0, 7.5], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [-10.5, 0, -1], "waitSeconds": 3, "lookDegrees": 90}], "loop": "loop"},
     {"id": "g4", "type": "patrol", "spawn": [-4.5, 0, -7], "route": [{"pos": [-4.5, 0, -7], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [3.5, 0, -7], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [3.5, 0, 4.5], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [-4.5, 0, 2], "waitSeconds": 4, "lookDegrees": 180}], "loop": "loop"},
-    {"id": "g5", "type": "patrol", "spawn": [9.8, 0, -10.5], "route": [{"pos": [9.8, 0, -10.5], "waitSeconds": 4, "lookDegrees": 0}, {"pos": [9.8, 0, 4], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [1.5, 0, 4], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [3.5, 0, -11], "waitSeconds": 3, "lookDegrees": 270}], "loop": "loop"},
+    {"id": "g5", "notOnEasy": true, "type": "patrol", "spawn": [9.8, 0, -10.5], "route": [{"pos": [9.8, 0, -10.5], "waitSeconds": 4, "lookDegrees": 0}, {"pos": [9.8, 0, 4], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [1.5, 0, 4], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [3.5, 0, -11], "waitSeconds": 3, "lookDegrees": 270}], "loop": "loop"},
     {"id": "g6", "type": "patrol", "spawn": [13.3, 4, -11.5], "route": [{"pos": [13.3, 4, -11.5], "waitSeconds": 4, "lookDegrees": 0}, {"pos": [13.3, 4, 8], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [-3, 4, 8], "waitSeconds": 5, "lookDegrees": 180}], "loop": "pingpong"},
     {"id": "g7", "type": "patrol", "spawn": [14.5, 0, 7.5], "route": [{"pos": [14.5, 0, 7.5], "waitSeconds": 8, "lookDegrees": 90}, {"pos": [10, 0, 5.5], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [10, 0, -1.5], "waitSeconds": 8, "lookDegrees": 270}], "loop": "pingpong"},
     {"id": "g8", "type": "patrol", "spawn": [-4, 8, 0.5], "route": [{"pos": [-4, 8, 0.5], "waitSeconds": 4, "lookDegrees": 0}, {"pos": [14, 8, 0.5], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [13, 8, 7.5], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [-4, 8, 7], "waitSeconds": 3, "lookDegrees": 90}], "loop": "loop"}
@@ -240,15 +240,25 @@
     {"id": "r2", "type": "patrol", "spawn": [18, 0, 15], "route": [{"pos": [18, 0, 15], "waitSeconds": 3}, {"pos": [-4, 0, 12], "waitSeconds": 3}], "loop": "loop"}
   ],
   "checkpoints": [
-    {"id": "cp_loading", "pos": [-6.6, 0, -10.6]},
-    {"id": "cp_side", "pos": [-5.5, 0, -2]},
+    {"id": "cp_loading", "notOnHard": true, "pos": [-6.6, 0, -10.6]},
+    {"id": "cp_side", "notOnHard": true, "pos": [-5.5, 0, -2]},
     {"id": "cp_south", "pos": [0, 0, -12.6]},
     {"id": "cp_quay", "pos": [-3, 0, 8.4]},
-    {"id": "cp_staff", "pos": [13.4, 0, 8.2]},
+    {"id": "cp_staff", "notOnHard": true, "pos": [13.4, 0, 8.2]},
     {"id": "cp_gallery", "pos": [-5.4, 4, 8.6]},
-    {"id": "cp_offices", "pos": [13.2, 4, -12.9]},
+    {"id": "cp_offices", "notOnHard": true, "pos": [13.2, 4, -12.9]},
     {"id": "cp_vault", "pos": [13.4, 0, -10.6]},
-    {"id": "cp_hatch", "pos": [18.5, 4, 8.4]}
+    {"id": "cp_hatch", "notOnHard": true, "pos": [18.5, 4, 8.4]}
+  ],
+  "hardGuards": [
+    {"id": "x_yard", "type": "patrol", "spawn": [-9.5, 0, -12], "route": [{"pos": [-9.5, 0, -12], "waitSeconds": 3}, {"pos": [-9.5, 0, 7], "waitSeconds": 3}], "loop": "pingpong"},
+    {"id": "x_store", "type": "patrol", "spawn": [-5, 0, 6.5], "route": [{"pos": [-5, 0, 6.5], "waitSeconds": 3}, {"pos": [9, 0, 6.5], "waitSeconds": 3}], "loop": "pingpong"}
+  ],
+  "easyCheckpoints": [
+    {"id": "cpe_yard", "pos": [-24, 0, 1]},
+    {"id": "cpe_shelves", "pos": [-2, 0, -4]},
+    {"id": "cpe_records", "pos": [16.5, 4, -2]},
+    {"id": "cpe_rooftop", "pos": [8, 8, 8]}
   ],
   "items": [
     {"id": "cash_container", "type": "loot", "name": "smuggled watches", "pos": [-19.2, 2.75, -8], "value": 600},

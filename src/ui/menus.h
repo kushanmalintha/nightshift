@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/difficulty.h"
 #include "game/flow.h"
 #include "game/inventory.h"
 #include "game/progress.h"
@@ -36,6 +37,8 @@ struct MenuContext {
     const game::Debrief* debrief = nullptr; // of the mission just finished
     std::span<const world::Level> levels;   // of every mission of the campaign, in order
     std::span<const std::string> dogTypes;  // the guard types that are dogs, not people
+    std::span<const game::Upgrade> upgrades; // that the shop sells
+    const game::DifficultySettings* difficulties = nullptr;
 };
 
 // Draws the screen the flow is on (docs/UI_SPEC.md sections 4 and 5) and returns where each

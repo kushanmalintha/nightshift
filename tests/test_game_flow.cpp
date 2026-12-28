@@ -204,9 +204,10 @@ TEST_CASE("a finished mission is paid, judged and recorded") {
     CHECK_FALSE(result.medals[2].earned); // too slow
 
     game::SaveData save;
-    game::record(save, level.id, result);
-    game::record(save, level.id, game::debrief(level, mission, 800.0f, economy));
-    CHECK(save.money == 2 * 7300);
+    CHECK(game::record(save, level.id, result) == 7300);
+    // The same again is paid nothing: only more than the best run so far is.
+    CHECK(game::record(save, level.id, game::debrief(level, mission, 800.0f, economy)) == 0);
+    CHECK(save.money == 7300);
     CHECK(save.missions.at("mission_01").bestTimeSeconds == doctest::Approx(800.0f));
     CHECK(save.missions.at("mission_01").medals ==
           std::vector<std::string>{"unseen", "underTime"});

@@ -336,23 +336,33 @@ What the player hears. What guards hear is `noise.json` (D-044).
 {
   "version": 1,
   "modes": {
-    "easy":   { "detectionSpeed": 0.7, "guardCountMultiplier": 0.75, "checkpoints": "frequent" },
-    "normal": { "detectionSpeed": 1.0, "guardCountMultiplier": 1.0,  "checkpoints": "normal" },
-    "hard":   { "detectionSpeed": 1.4, "guardCountMultiplier": 1.25, "checkpoints": "rare" }
+    "easy":   { "detectionSpeed": 0.7, "summary": "Slower to spot you. Fewer guards, more checkpoints." },
+    "normal": { "detectionSpeed": 1.0, "summary": "The job as it was planned." },
+    "hard":   { "detectionSpeed": 1.4, "summary": "Quicker to spot you. More guards, fewer checkpoints." }
   }
 }
 ```
+
+All three modes must be there. `detectionSpeed` multiplies how fast every guard, dog and camera becomes sure of what it sees. `summary` is shown at the briefing. Who stands where and where the checkpoints are is written in each mission file (section 7, D-083).
 
 ## 6. economy.json
 
 ```json
 {
-  "version": 1,
-  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 }
+  "version": 2,
+  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 },
+  "upgrades": [
+    { "id": "darts", "name": "Dart pouch", "effect": "carry", "gadget": "dartPistol",
+      "levels": [ { "price": 4000, "value": 2 }, { "price": 7000, "value": 4 } ] },
+    { "id": "picks", "name": "Fine picks", "effect": "lockpickTime",
+      "levels": [ { "price": 3000, "value": 0.75 }, { "price": 6000, "value": 0.55 } ] },
+    { "id": "soles", "name": "Soft soles", "effect": "movementNoise",
+      "levels": [ { "price": 4000, "value": 0.85 }, { "price": 8000, "value": 0.7 } ] }
+  ]
 }
 ```
 
-`missionPayout` is by level `id`; a level not listed pays nothing. Bonuses are written with their optional goals in the mission file (D-048). Upgrades are added with the shop (M13).
+`missionPayout` is by level `id`; a level not listed pays nothing. Bonuses are written with their optional goals in the mission file (D-048). `upgrades` (the example is cut short) is what the shop sells, shown in this order; ids must differ and are what the save keeps. Each level's `value` is the whole effect at that level, not an addition to the level before. `effect` is `carry` (`gadget` names a counted gadget and `value`, 1 or more, is how many more are carried), `lockpickTime` (`value`, 0.1 to 1, is the share of the time a lock still takes) or `movementNoise` (likewise for how far footsteps and landings are heard).
 
 ## 7. Mission and level file
 
@@ -419,7 +429,11 @@ One file per mission. Geometry is made of primitives so levels can be written by
   "reinforcements": [
     { "id": "r1", "type": "patrol", "spawn": [-14, 4, 7.5], "route": [{ "pos": [-14, 4, 7.5] }] }
   ],
-  "checkpoints": [{ "id": "cp_stair_0", "pos": [10.9, 0, -8.1] }],
+  "checkpoints": [{ "id": "cp_stair_0", "pos": [10.9, 0, -8.1], "notOnHard": true }],
+  "hardGuards": [
+    { "id": "x_servers", "type": "patrol", "spawn": [11, 8, -4], "route": [{ "pos": [11, 8, -4] }, { "pos": [11, 8, 7.5] }], "loop": "pingpong" }
+  ],
+  "easyCheckpoints": [{ "id": "cpe_lobby", "pos": [14, 4, 6] }],
   "items": [
     { "id": "helix_core", "type": "target", "name": "Helix data core", "pos": [-13, 17.14, -6] },
     { "id": "cash_vault", "type": "loot", "name": "bearer bonds", "pos": [-15.25, 17.08, -3.4], "value": 1500 },
@@ -465,7 +479,8 @@ Field notes
 - `lasers` (optional): beams run from `from` to `to`, one at each of `heights` above them. With `onSeconds` and `offSeconds` the gate blinks, offset by `phaseSeconds`.
 - `sensors` (optional): `pos` is the device on the wall, `min` and `max` the watched box. Start `min` a little below the floor so that feet are inside. The outline is drawn on the floor of its storey.
 - `anchors` (optional): `pos` is the ring the hook catches and `land` where the player's feet end up (D-056).
-- `guards` (optional): `type` names a type in `guards.json`. `spawn` is where the guard starts. `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional. `loop` is `loop` (back to the first point, and the default), `pingpong` (reverse at the end) or `once`. At most 20 flashlights give light (D-070); dogs carry none.
+- `guards` (optional): `type` names a type in `guards.json`. `spawn` is where the guard starts. `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional. `loop` is `loop` (back to the first point, and the default), `pingpong` (reverse at the end) or `once`. `notOnEasy` (optional) keeps a guard away on easy. At most 24 flashlights give light (D-083); dogs carry none.
+- `hardGuards` (optional) are written like `guards` and are there as well on hard. `easyCheckpoints` (optional) are written like `checkpoints` and are there as well on easy, and a checkpoint with `notOnHard` is left out on hard (D-083). On normal the level is `guards` and `checkpoints` alone.
 - `reinforcements` (optional) are written like `guards` and arrive during a lockdown, in the order listed.
 - `checkpoints` (optional): `pos` is on the floor (D-036).
 - `lookDegrees` and every `facingDegrees`: 0 is +Z, increasing clockwise seen from above.
@@ -482,17 +497,20 @@ Field notes
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "money": 8500,
   "unlockedGadgets": ["stunBaton", "dartPistol", "coin", "lockpick", "grapple"],
+  "upgrades": { "darts": 1 },
   "missions": {
-    "mission_01": { "completed": true, "bestTimeSeconds": 912.5, "medals": ["unseen", "noTakedowns"], "optionalsDone": ["unseen", "no_harm"] }
+    "mission_01": { "completed": true, "bestTimeSeconds": 912.5, "medals": ["unseen", "noTakedowns"], "optionalsDone": ["unseen", "no_harm"], "bestPay": 8000, "hardest": "normal" }
   },
   "settings": { "difficulty": "normal" }
 }
 ```
 
-`medals` are `unseen`, `noTakedowns` and `underTime`. `difficulty` is kept but nothing reads it yet.
+`medals` are `unseen`, `noTakedowns` and `underTime`. `difficulty` is the one last played, `easy`, `normal` or `hard`. `upgrades` holds the level bought of each, by id. `bestPay` is the most one run of the mission has come to, and a replay pays only what beats it. `hardest` is the hardest difficulty it was finished on, or empty.
+
+A version 1 file is still read: it has no upgrades, its finished missions count as finished on normal, and their `bestPay` is taken to be the payout and the bonuses of the goals listed (D-084). It is written back as version 2.
 
 ## 9. Settings file
 

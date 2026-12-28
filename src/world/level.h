@@ -23,7 +23,7 @@ inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::
 inline constexpr std::size_t maxLights = 64;
 
 // How many guard flashlights are used on top of those.
-inline constexpr std::size_t maxFlashlights = 20;
+inline constexpr std::size_t maxFlashlights = 24;
 
 // An axis-aligned box; position is its centre.
 struct Box {
@@ -208,12 +208,14 @@ struct GuardSpawn {
     glm::vec3 position{}; // on the floor
     std::vector<Waypoint> route; // at least one
     RouteLoop loop = RouteLoop::Loop;
+    bool notOnEasy = false; // stays away on the easiest difficulty
 };
 
 // A safe place where progress is kept (GDD section 13).
 struct Checkpoint {
     std::string id;
     glm::vec3 position{}; // on the floor
+    bool notOnHard = false;
 };
 
 // The parts of a mission file that are used so far (docs/DATA_FORMATS.md section 7).
@@ -240,6 +242,8 @@ struct Level {
     std::vector<GuardSpawn> guards;
     std::vector<GuardSpawn> reinforcements; // arrive during a lockdown
     std::vector<Checkpoint> checkpoints;
+    std::vector<GuardSpawn> hardGuards;      // who are there as well on hard
+    std::vector<Checkpoint> easyCheckpoints; // that there are as well on easy
     std::vector<EntryPoint> entryPoints; // at least one
     std::vector<Floor> floors;           // lowest first
     std::vector<Item> items;

@@ -656,3 +656,19 @@ Context: GDD section 15 asks for a low drone that rises when guards are suspicio
 Decision: Two synthesized loops: a drone through every mission and a tense layer over it that fades in with the status banner. `audio.json` is version 2.
 Alternatives: A music slider with nothing behind it; leaving both out.
 Consequences: Changed on purpose: the unknown-version test of the audio settings uses 3, and the mission sound test counts one more voice.
+
+## D-083: What each difficulty changes
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD gives detection speed, a quarter more or fewer guards and checkpoints that are frequent or rare. The user chose a difficulty at each briefing (D-078).
+Decision: Detection speed is a factor in `data/difficulty.json` on how fast guards, dogs and cameras become sure. Guards and checkpoints are placed by hand in each mission file: some guards stay away on easy, `hardGuards` come on hard, `easyCheckpoints` are added on easy and checkpoints marked `notOnHard` go on hard. Normal is exactly as before. Dogs and reinforcements are the same on all three. Pay and medals do not depend on the difficulty; the job list shows the hardest each mission was finished on. The flashlight limit rose from 20 to 24 for Helix Core on hard.
+Alternatives: Adding and removing guards by rule; more pay for hard.
+Consequences: A new mission needs all three rosters written. Checkpoints of easy are only as safe as where they were put, though one is kept only while every guard is calm.
+
+## D-084: Money and the shop
+Date: 2026-12-28
+Status: Accepted
+Context: The shop sells upgrades only and a replay pays only what beats the best earlier pay (D-078). The GDD gives price bands but not the upgrades.
+Decision: Seven upgrades in `data/economy.json`: more darts, coins, smoke bombs, jammers and sleep grenades, faster lockpicking and quieter footsteps, at $2,000 to $8,000 a level and $50,000 in all. An upgrade for a gadget cannot be bought before the gadget is the player's. A purchase is chosen twice and cannot be undone. A mission's `bestPay` is the most one run came to, loot and bonuses included. A save from before this is read, and its `bestPay` worked out from the payout and the goals it lists.
+Alternatives: A shop that also sells tools (D-078); paying each new bonus separately, so that two runs could add up.
+Consequences: Goals done on different runs do not add up: only a single better run pays more. A save made before the shop keeps all the money it has.

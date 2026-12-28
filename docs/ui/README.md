@@ -19,9 +19,10 @@ Screenshots of the game as built in M10 (1280 x 720), for the screens that had n
 | `failed.png` | Mission failed |
 | `debrief.png` | Debrief (the times and totals are placeholders) |
 | `settings.png` | Settings, the controls tab (M13) |
+| `shop.png` | Upgrades (M13) |
 
 `hud.png` and `briefing.png` are screenshots of the design mockups, so they include a thin grey border and a file name strip, which are not part of the design. The layout numbers in `UI_SPEC.md` are the source of truth.
 
 The editable design file is here: https://claude.ai/artifact/JCAoqMUhsMYYcAWT2YKLd2
 
-Add new mockups (the upgrade shop) to this folder as they are designed. `menu.png` and `pause.png` were retaken in M13.
+Add new mockups to this folder as they are designed. `menu.png`, `pause.png`, `missions.png`, `briefing_built.png` and `debrief.png` were retaken in M13.

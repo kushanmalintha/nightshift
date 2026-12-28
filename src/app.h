@@ -7,6 +7,7 @@
 #include "game/app_config.h"
 #include "game/awareness.h"
 #include "game/campaign.h"
+#include "game/difficulty.h"
 #include "game/flow.h"
 #include "game/free_camera.h"
 #include "game/gadget_config.h"
@@ -28,6 +29,7 @@
 #include "world/noise_event.h"
 #include "world/world.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -58,6 +60,7 @@ struct RunOptions {
     // Where the save and the settings are kept. None: nothing is read or written.
     std::optional<std::filesystem::path> saveDirectory;
     std::size_t tab = 0; // of the settings screen
+    std::optional<game::Difficulty> difficulty; // in place of the one last played on
     std::optional<Viewpoint> view;
 };
 
@@ -71,6 +74,7 @@ struct Settings {
     game::GadgetSettings gadgets;
     game::AudioSettings audio;
     game::Economy economy;
+    game::DifficultySettings difficulty;
     game::UserSettings defaults;    // data/settings.json
     game::UserSettings user;        // the player's own, over the defaults
     std::filesystem::path userFile; // where those are kept; empty: nothing is written
@@ -108,7 +112,10 @@ private:
     void endMission();    // back to the menus
     void finishMission(); // it was completed: pay and record
     void showProgress();  // tells the menus what the save has opened
-    const world::Level& level() const; // of the mission chosen
+    const world::Level& level() const; // of the mission chosen, at the difficulty chosen
+    const std::vector<world::Level>& levels() const; // every mission at that difficulty
+    void showShop();                    // tells the menus what can be bought
+    game::CarryLimits carried() const;  // with what has been bought
     void screenChanged(game::Screen from);
     void tick(float stepSeconds);
     void restart(); // from the last checkpoint
@@ -142,7 +149,8 @@ private:
     game::UserSettings user_;
     bool allowVsync_;
     game::Campaign campaign_;
-    std::vector<world::Level> levels_; // one for each mission of the campaign
+    // One for each mission of the campaign, as each difficulty plays it.
+    std::array<std::vector<world::Level>, game::difficultyCount> leveled_;
     std::filesystem::path root_;
 
     // Declaration order matters: everything below needs the window's OpenGL context,

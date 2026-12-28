@@ -274,6 +274,9 @@ public:
                 fail(std::format("{}: unknown loop \"{}\"", guard.id, loop));
             }
         }
+        if (item.has("notOnEasy")) {
+            guard.notOnEasy = item.boolean("notOnEasy");
+        }
         item.ignore({"floor"});
         item.finish();
         return guard;
@@ -283,6 +286,9 @@ public:
         Checkpoint checkpoint;
         checkpoint.id = readId(item);
         checkpoint.position = readPosition(item);
+        if (item.has("notOnHard")) {
+            checkpoint.notOnHard = item.boolean("notOnHard");
+        }
         item.finish();
         return checkpoint;
     }
@@ -590,6 +596,16 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     if (root.has("checkpoints")) {
         for (core::JsonObject& item : root.objects("checkpoints")) {
             level.checkpoints.push_back(loader.readCheckpoint(item));
+        }
+    }
+    if (root.has("hardGuards")) {
+        for (core::JsonObject& item : root.objects("hardGuards")) {
+            level.hardGuards.push_back(loader.readGuard(item));
+        }
+    }
+    if (root.has("easyCheckpoints")) {
+        for (core::JsonObject& item : root.objects("easyCheckpoints")) {
+            level.easyCheckpoints.push_back(loader.readCheckpoint(item));
         }
     }
     for (core::JsonObject& item : root.objects("entryPoints")) {

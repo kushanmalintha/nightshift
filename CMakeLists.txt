@@ -120,6 +120,8 @@ nightshift_add_module(game
         src/game/minimap.cpp
         src/game/mission.cpp
         src/game/inventory.cpp
+        src/game/difficulty.cpp
+        src/game/upgrades.cpp
         src/game/look.cpp
         src/game/noise.cpp
         src/game/player.cpp

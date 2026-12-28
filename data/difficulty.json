@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "modes": {
+    "easy":   { "detectionSpeed": 0.7, "summary": "Slower to spot you. Fewer guards, more checkpoints." },
+    "normal": { "detectionSpeed": 1.0, "summary": "The job as it was planned." },
+    "hard":   { "detectionSpeed": 1.4, "summary": "Quicker to spot you. More guards, fewer checkpoints." }
+  }
+}

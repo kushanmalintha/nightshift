@@ -291,23 +291,33 @@
   ],
   "guards": [
     {"id": "g1", "type": "patrol", "spawn": [-4.5, 16, 5], "route": [{"pos": [-4.5, 16, 5], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [3, 16, 7.5], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [3, 16, -5.5], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [-4.5, 16, -1], "waitSeconds": 2, "lookDegrees": 90}], "loop": "loop"},
-    {"id": "g2", "type": "patrol", "spawn": [-5.5, 16, -8], "route": [{"pos": [-5.5, 16, -8], "waitSeconds": 5, "lookDegrees": 90}, {"pos": [-5.5, 16, 3], "waitSeconds": 2}, {"pos": [-10, 16, 7.5], "waitSeconds": 4, "lookDegrees": 180}], "loop": "pingpong"},
+    {"id": "g2", "notOnEasy": true, "type": "patrol", "spawn": [-5.5, 16, -8], "route": [{"pos": [-5.5, 16, -8], "waitSeconds": 5, "lookDegrees": 90}, {"pos": [-5.5, 16, 3], "waitSeconds": 2}, {"pos": [-10, 16, 7.5], "waitSeconds": 4, "lookDegrees": 180}], "loop": "pingpong"},
     {"id": "g3", "type": "patrol", "spawn": [-11, 12, 6.5], "route": [{"pos": [-11, 12, 6.5], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [5.5, 12, 6.5], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [5.5, 12, -4], "waitSeconds": 2}, {"pos": [-11, 12, -4], "waitSeconds": 4, "lookDegrees": 180}], "loop": "loop"},
     {"id": "g4", "type": "patrol", "spawn": [-12.5, 8, -7.5], "route": [{"pos": [-12.5, 8, -7.5], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [-12.5, 8, 8], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [9, 8, 8], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [9, 8, -5.5], "waitSeconds": 4, "lookDegrees": 90}], "loop": "loop"},
     {"id": "g5", "type": "patrol", "spawn": [-9, 4, 5.5], "route": [{"pos": [-9, 4, 5.5], "waitSeconds": 4, "lookDegrees": 90}, {"pos": [-9.5, 4, -6], "waitSeconds": 2, "lookDegrees": 0}, {"pos": [-3, 4, -7.5], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [-3.5, 4, 3], "waitSeconds": 2, "lookDegrees": 180}], "loop": "loop"},
-    {"id": "g6", "type": "patrol", "spawn": [9, 4, -6], "route": [{"pos": [9, 4, -6], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [9.5, 4, 5.5], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [4, 4, 3], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [3.5, 4, -3], "waitSeconds": 3, "lookDegrees": 270}], "loop": "loop"}
+    {"id": "g6", "notOnEasy": true, "type": "patrol", "spawn": [9, 4, -6], "route": [{"pos": [9, 4, -6], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [9.5, 4, 5.5], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [4, 4, 3], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [3.5, 4, -3], "waitSeconds": 3, "lookDegrees": 270}], "loop": "loop"}
   ],
   "reinforcements": [
     {"id": "r1", "type": "patrol", "spawn": [-14, 4, 7.5], "route": [{"pos": [-14, 4, 7.5], "waitSeconds": 3}, {"pos": [-4, 4, -3], "waitSeconds": 3}], "loop": "loop"},
     {"id": "r2", "type": "patrol", "spawn": [14, 4, 7.5], "route": [{"pos": [14, 4, 7.5], "waitSeconds": 3}, {"pos": [4, 4, -3], "waitSeconds": 3}], "loop": "loop"}
   ],
   "checkpoints": [
-    {"id": "cp_stair_0", "pos": [10.9, 0, -8.1]},
-    {"id": "cp_stair_4", "pos": [10.9, 4, -8.1]},
+    {"id": "cp_stair_0", "notOnHard": true, "pos": [10.9, 0, -8.1]},
+    {"id": "cp_stair_4", "notOnHard": true, "pos": [10.9, 4, -8.1]},
     {"id": "cp_stair_8", "pos": [10.9, 8, -8.1]},
-    {"id": "cp_stair_12", "pos": [10.9, 12, -8.1]},
+    {"id": "cp_stair_12", "notOnHard": true, "pos": [10.9, 12, -8.1]},
     {"id": "cp_stair_16", "pos": [10.9, 16, -8.1]},
-    {"id": "cp_stair_20", "pos": [10.9, 20, -8.1]}
+    {"id": "cp_stair_20", "notOnHard": true, "pos": [10.9, 20, -8.1]}
+  ],
+  "hardGuards": [
+    {"id": "x_servers", "type": "patrol", "spawn": [11, 8, -4], "route": [{"pos": [11, 8, -4], "waitSeconds": 3}, {"pos": [11, 8, 7.5], "waitSeconds": 3}], "loop": "pingpong"},
+    {"id": "x_offices", "type": "patrol", "spawn": [-10, 12, -6.5], "route": [{"pos": [-10, 12, -6.5], "waitSeconds": 3}, {"pos": [5, 12, -7], "waitSeconds": 3}], "loop": "pingpong"}
+  ],
+  "easyCheckpoints": [
+    {"id": "cpe_lobby", "pos": [14, 4, 6]},
+    {"id": "cpe_servers", "pos": [-2.5, 8, -3.5]},
+    {"id": "cpe_offices", "pos": [10, 12, 7.5]},
+    {"id": "cpe_vault", "pos": [-10.5, 16, -6]}
   ],
   "items": [
     {"id": "helix_core", "type": "target", "name": "Helix data core", "pos": [-13, 17.14, -6]},

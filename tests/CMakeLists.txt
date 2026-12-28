@@ -36,6 +36,8 @@ add_executable(nightshift_tests
     test_game_player.cpp
     test_game_session.cpp
     test_game_settings.cpp
+    test_game_progression.cpp
+    test_mission_difficulty.cpp
     test_game_grapple.cpp
     test_game_security.cpp
     test_world_smoke.cpp

@@ -1,4 +1,20 @@
 {
-  "version": 1,
-  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 }
+  "version": 2,
+  "missionPayout": { "mission_01": 5000, "mission_02": 7500, "mission_03": 10000, "mission_04": 13000, "mission_05": 16000, "mission_06": 20000 },
+  "upgrades": [
+    { "id": "darts", "name": "Dart pouch", "effect": "carry", "gadget": "dartPistol",
+      "levels": [ { "price": 4000, "value": 2 }, { "price": 7000, "value": 4 } ] },
+    { "id": "coins", "name": "Coin purse", "effect": "carry", "gadget": "coin",
+      "levels": [ { "price": 2000, "value": 5 } ] },
+    { "id": "smoke", "name": "Smoke belt", "effect": "carry", "gadget": "smokeBomb",
+      "levels": [ { "price": 4000, "value": 1 } ] },
+    { "id": "jammer", "name": "Spare cell", "effect": "carry", "gadget": "jammer",
+      "levels": [ { "price": 6000, "value": 1 } ] },
+    { "id": "gas", "name": "Gas satchel", "effect": "carry", "gadget": "sleepGrenade",
+      "levels": [ { "price": 6000, "value": 1 } ] },
+    { "id": "picks", "name": "Fine picks", "effect": "lockpickTime",
+      "levels": [ { "price": 3000, "value": 0.75 }, { "price": 6000, "value": 0.55 } ] },
+    { "id": "soles", "name": "Soft soles", "effect": "movementNoise",
+      "levels": [ { "price": 4000, "value": 0.85 }, { "price": 8000, "value": 0.7 } ] }
+  ]
 }

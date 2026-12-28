@@ -46,12 +46,13 @@ ns::Viewpoint parseViewpoint(std::string_view text) {
 // --no-capture          leave the mouse free at startup
 // --no-vsync            draw as fast as possible, to measure performance
 // --no-audio            play no sound
-// --screen <name>       open on main, settings, missions, briefing, loadout, play, pause, failed
-//                       or debrief
+// --screen <name>       open on main, settings, missions, shop, briefing, loadout, play, pause,
+//                       failed or debrief
 // --mission <n>         with --screen, the mission of the campaign, counted from 1
 // --entry <n>           with --screen, the entry point, counted from 1
 // --save-dir <folder>   keep progress and settings there instead of the user's own folder
 // --tab <n>             with --screen settings, the tab, counted from 1
+// --difficulty <name>   easy, normal or hard, in place of the one last played on
 // --view <x,y,z,yaw,pitch>  look from there, for pictures
 ns::RunOptions parseArguments(int argc, char** argv) {
     ns::RunOptions options;
@@ -71,7 +72,7 @@ ns::RunOptions parseArguments(int argc, char** argv) {
         }
         if ((name != "--frames" && name != "--screenshot" && name != "--level" &&
              name != "--screen" && name != "--entry" && name != "--save-dir" &&
-             name != "--mission" && name != "--tab" &&
+             name != "--mission" && name != "--tab" && name != "--difficulty" &&
              name != "--view") ||
             i + 1 >= argc) {
             throw std::runtime_error(std::format("Unknown or incomplete argument: {}", name));
@@ -95,6 +96,13 @@ ns::RunOptions parseArguments(int argc, char** argv) {
         }
         if (name == "--view") {
             options.view = parseViewpoint(value);
+            continue;
+        }
+        if (name == "--difficulty") {
+            options.difficulty = ns::game::difficultyFromId(value);
+            if (!options.difficulty) {
+                throw std::runtime_error("--difficulty needs easy, normal or hard");
+            }
             continue;
         }
         const int number = positive(value, name);
@@ -172,6 +180,8 @@ int main(int argc, char** argv) {
             ns::game::parseAudioSettings(load("audio.json"), "data/audio.json", warnings);
         settings.economy =
             ns::game::parseEconomy(load("economy.json"), "data/economy.json", warnings);
+        settings.difficulty = ns::game::parseDifficultySettings(
+            load("difficulty.json"), "data/difficulty.json", warnings);
         settings.defaults = ns::game::parseUserSettings(load("settings.json"),
                                                         "data/settings.json", warnings);
         for (const std::string& warning : warnings) {

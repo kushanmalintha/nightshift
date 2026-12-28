@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M13: Progression and polish**
-- State: part 1 of 3 (settings and accessibility) is built; the user has not tried it yet (D-078)
+- State: parts 1 (settings and accessibility) and 2 (shop, money, difficulty) of 3 are built; the user has not yet said how either plays (D-078)
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 391 of 391 pass in debug and release
+- Tests: 406 of 406 pass in debug and release
 
 ## Milestone checklist
 
@@ -31,11 +31,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-M13. Part 2: shop (upgrades only), money (a replay pays only what beats the best), medals, difficulty chosen at each briefing. Part 3: performance pass and known bugs.
+M13. Part 3: performance pass and known bugs.
 
 ## Next step
 
-The user tries the settings screen, then part 2. The shop screen still has no agreed layout beyond cards of upgrades with prices (`docs/UI_SPEC.md` 5.2). Difficulty needs guards placed by hand in all six missions, and `data/difficulty.json`, which does not exist yet.
+The user tries the settings screen, the shop and a mission on Easy or Hard, then part 3: a frame rate pass over every mission and the open known issues (K-018, K-021, K-022, K-028, K-030, K-032, K-036, K-037). K-024, leaning, is in no milestone.
 
 ## Known issues
 
@@ -76,6 +76,8 @@ The user tries the settings screen, then part 2. The shop screen still has no ag
 | K-035 | The radio call for a missing guard was silent: a placed sound with no range was out of earshot everywhere. | Take down a guard and wait for the supervisor's check-in | medium | Fixed in M13, tested |
 | K-036 | The colour-blind palette changes the HUD and menus only: laser beams and the lamps on cameras and lifts keep their red and green. | Turn the palette on | low | Open (D-081) |
 | K-037 | Nobody has heard the music, its volume levels or the fixed radio call. | Play with sound | medium | Open |
+| K-038 | The record on the main menu ran out of its panel once five or more missions were finished. | Finish five missions and look at the main menu | low | Fixed in M13 |
+| K-039 | Nobody has played Easy or Hard: where the added guards and checkpoints are, whether Hard is fair and whether the prices are right are unknown. The guards' rounds and the safety of every way in are tested. | Play a mission on each | medium | Open |
 | K-034 | Gloss shows only where a lamp or torch reflects: there are no reflections of the room (D-075). The gloss on heavy guards' armour is faint in the one view checked. | Look at a polished floor or a heavy guard | low | Open |
 
 ## Open questions
@@ -85,6 +87,16 @@ The user tries the settings screen, then part 2. The shop screen still has no ag
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M13 part 2, shop, money and difficulty
+- Upgrade shop on the job list (UI_SPEC 5.2) with seven upgrades, $2,000 to $8,000 a level. A replay pays only what beats the best run so far, and the debrief shows it (D-084).
+- Easy, Normal or Hard at each briefing. Detection speed is in `data/difficulty.json`; guards and checkpoints for Easy and Hard are placed by hand in all six missions, with 18 added guards on Hard (D-083). Normal is unchanged.
+- The job list shows each finished mission's medals and the hardest difficulty; the main menu record is one line a mission (K-038).
+- Save version 2, `economy.json` version 2. A version 1 save is read and keeps its money; checked on a copy of the user's own save.
+- Changed on purpose: the payment test now expects nothing for a second run of the same worth. The flashlight limit is 24.
+- Checked in the running game: screenshots of the shop, briefing, job list, main menu, loadout and a replay's debrief; two purchases made with posted keys and read back from the save; a Hard start of Helix Core with 0 OpenGL errors. Frame rate from a way in, no vsync: Helix Core 283 fps on Normal and 251 on Hard, Skyline Estate 333 and 309.
+- Not checked by anyone: playing Easy or Hard, and clicking the shop with a real mouse (K-039).
+- Next: the user tries it, then part 3.
 
 ### 2026-12-28: M13 part 1, settings and accessibility
 - The user chose three parts, a shop with upgrades only, difficulty at each briefing and a tabbed settings screen (D-078).

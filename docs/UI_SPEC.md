@@ -146,22 +146,22 @@ All are keyboard (arrows or W A S D, Enter, Space or E, Esc) and mouse driven, w
 | Screen | Contents | Picture |
 |---|---|---|
 | Main menu | Title, then CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), SETTINGS (M13), QUIT | `ui/menu.png` |
-| Jobs | Shown after NEW GAME or CONTINUE: each mission with its number, name, description and DONE (with best time), READY or LOCKED | `ui/missions.png` |
-| Briefing | Section 4. Esc or BACK returns to the job list | `ui/briefing_built.png` |
+| Jobs | Shown after NEW GAME or CONTINUE: each mission with its number, name, description and DONE (with best time), READY or LOCKED. A finished one shows its three medals and the hardest difficulty it was finished on (M13). Funds and UPGRADES bottom right | `ui/missions.png` |
+| Briefing | Section 4. Esc or BACK returns to the job list. EASY, NORMAL and HARD beside BACK, with a line saying what the choice does; the section shows the guards of that choice (M13) | `ui/briefing_built.png` |
 | Loadout | A card for each of the eight gadgets, those not yet handed out marked NOT YOURS YET; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
 | Pause | RESUME, RESTART FROM CHECKPOINT, SETTINGS (M13), ABANDON MISSION, QUIT GAME over the frozen view | `ui/pause.png` |
 | Mission failed | Section 3.12 | `ui/failed.png` |
-| Debrief | Pay: payout, each optional goal, loot, total and funds now. Time against the target time, three medals, CONTINUE | `ui/debrief.png` |
+| Debrief | Pay: payout, each optional goal, loot, total and funds now. A replay also shows what was paid for the job before and what is paid now. Time against the target time, the difficulty, three medals, CONTINUE | `ui/debrief.png` |
+
+The record on the main menu has one line for each finished mission: name, medals and best time. A medal is a diamond, lit when earned, in the order unseen, no takedowns, under the target time.
 
 The text is in integer font pixels, so at some window sizes it is wider than the layout allows. Titles, buttons and card text then shrink to fit.
 
-### 5.2 Still to design
+### 5.2 Upgrades (M13)
 
-| Screen | Notes |
-|---|---|
-| Upgrade shop | Gadgets and upgrades with costs |
+Opened by UPGRADES on the job list, left by BACK or Esc to the same place. Funds top right. One card for each upgrade: picture, name, what the next level does, a mark for each level (lit once bought), the price and one of BUY, NOT ENOUGH, ALL BOUGHT or NOT YOURS YET. A purchase is chosen twice: the first time the card asks with PRESS AGAIN, and looking away takes it back. A line under the cards says how replays pay. Picture: `ui/shop.png`.
 
-Design these in the same style before building them.
+Design any new screen in the same style before building it.
 
 ### 5.3 Settings (M13)
 

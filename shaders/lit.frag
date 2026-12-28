@@ -2,7 +2,7 @@
 
 // Physically based shading (GGX) from point and spot lights with filtered shadow maps.
 
-const int maxLights = 52; // keep in step with render::maxDrawnLights (lamps and flashlights)
+const int maxLights = 56; // keep in step with render::maxDrawnLights (lamps and flashlights)
 
 struct Light {
     vec3 position;

@@ -98,7 +98,7 @@ Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fi
 miniaudio device, a small mixer, a library of sounds synthesized at startup (footsteps per surface, doors, alarm, hum, radio tones), 3D positional playback with distance attenuation and a simple low-pass for occlusion. It knows nothing of the game: `game::Soundscape` decides what plays (D-044).
 
 ### game
-The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, which screen is up (`flow`), objectives (`mission`), pay and the save file (`progress`), the minimap (`minimap`), laser gates and sensors (`security`), the hook's path (`grapple`), which missions are open (`campaign`), the player's settings and the screen that changes them (`user_settings`, `settings_page`), captions for sounds (`subtitles`), and later difficulty settings. Smoke and jamming live in `world`, so checkpoints keep them. `Session` is split in two files: `session.cpp` runs the tick and `session_tools.cpp` the interactions and gadgets. A tick leaves behind sound cues that `Soundscape` plays.
+The mission loop (`Session`), health, alarm, checkpoints, player controller, gadgets, interaction system, inventory, mission and objective logic, which screen is up (`flow`), objectives (`mission`), pay and the save file (`progress`), the minimap (`minimap`), laser gates and sensors (`security`), the hook's path (`grapple`), which missions are open (`campaign`), the player's settings and the screen that changes them (`user_settings`, `settings_page`), captions for sounds (`subtitles`), what the shop sells (`upgrades`) and what each difficulty changes (`difficulty`). Smoke and jamming live in `world`, so checkpoints keep them. `Session` is split in two files: `session.cpp` runs the tick and `session_tools.cpp` the interactions and gadgets. A tick leaves behind sound cues that `Soundscape` plays.
 
 ### ui
 HUD (see `docs/UI_SPEC.md`), menus, briefing screen. Dear ImGui is used for debug panels and the level editor only. The player-facing UI is drawn with the 2D batch and bitmap font.
@@ -155,7 +155,7 @@ game state   ->  ui (HUD) and render (interpolated transforms)
 
 - 60 fps at 1080p on a mid-range GPU. Frame budget 16.6 ms.
 - Update tick under 3 ms. Render under 10 ms.
-- At most 64 lights in a level (32 lamps drawn at once, 20 flashlights), 16 guards and their reinforcements, 12 cameras.
+- At most 64 lights in a level (32 lamps drawn at once, 24 flashlights), 20 guards on hard and their reinforcements, 12 cameras.
 - Profile with Tracy (optional) before optimising. Do not optimise without a measurement.
 
 ## 9. Determinism

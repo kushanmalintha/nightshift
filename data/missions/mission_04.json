@@ -328,14 +328,14 @@
     {"id": "s1", "type": "supervisor", "spawn": [-14, 8, 0], "route": [{"pos": [-14, 8, 0], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [2, 8, 0], "waitSeconds": 2, "lookDegrees": 0}, {"pos": [14, 8, 0], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [11, 8, 12.5], "waitSeconds": 6, "lookDegrees": 180}], "loop": "pingpong"},
     {"id": "g1", "type": "patrol", "spawn": [-11, 8, -8.5], "route": [{"pos": [-11, 8, -8.5], "waitSeconds": 5, "lookDegrees": 180}, {"pos": [-11, 8, 0], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [-2, 8, 0], "waitSeconds": 4, "lookDegrees": 0}], "loop": "pingpong"},
     {"id": "g2", "type": "patrol", "spawn": [11, 8, -12], "route": [{"pos": [11, 8, -12], "waitSeconds": 5, "lookDegrees": 180}, {"pos": [11, 8, 0], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [20, 8, 0], "waitSeconds": 4, "lookDegrees": 90}], "loop": "pingpong"},
-    {"id": "g3", "type": "patrol", "spawn": [-11, 8, 12], "route": [{"pos": [-11, 8, 12], "waitSeconds": 5, "lookDegrees": 0}, {"pos": [-11, 8, 0], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [-19.5, 8, 0], "waitSeconds": 4, "lookDegrees": 90}], "loop": "pingpong"},
+    {"id": "g3", "notOnEasy": true, "type": "patrol", "spawn": [-11, 8, 12], "route": [{"pos": [-11, 8, 12], "waitSeconds": 5, "lookDegrees": 0}, {"pos": [-11, 8, 0], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [-19.5, 8, 0], "waitSeconds": 4, "lookDegrees": 90}], "loop": "pingpong"},
     {"id": "s2", "type": "supervisor", "spawn": [0, 4, 7], "route": [{"pos": [0, 4, 7], "waitSeconds": 8, "lookDegrees": 0}, {"pos": [2, 4, 0], "waitSeconds": 2, "lookDegrees": 270}, {"pos": [13, 4, 0], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [-13, 4, 0], "waitSeconds": 3, "lookDegrees": 90}], "loop": "loop"},
     {"id": "g4", "type": "patrol", "spawn": [-11, 4, 9], "route": [{"pos": [-11, 4, 9], "waitSeconds": 5, "lookDegrees": 0}, {"pos": [-11, 4, 0], "waitSeconds": 2, "lookDegrees": 90}, {"pos": [-19.5, 4, 0], "waitSeconds": 4, "lookDegrees": 90}], "loop": "pingpong"},
     {"id": "g5", "type": "patrol", "spawn": [-11, 4, -10], "route": [{"pos": [-11, 4, -10], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [-11, 4, 0], "waitSeconds": 2, "lookDegrees": 270}, {"pos": [0, 4, 0], "waitSeconds": 2, "lookDegrees": 0}, {"pos": [0, 4, -8], "waitSeconds": 6, "lookDegrees": 180}], "loop": "pingpong"},
-    {"id": "g6", "type": "patrol", "spawn": [11, 4, 9], "route": [{"pos": [11, 4, 9], "waitSeconds": 5, "lookDegrees": 0}, {"pos": [11, 4, 0], "waitSeconds": 2, "lookDegrees": 270}, {"pos": [20, 4, 0], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [19.5, 4, -12], "waitSeconds": 4, "lookDegrees": 0}], "loop": "pingpong"},
+    {"id": "g6", "notOnEasy": true, "type": "patrol", "spawn": [11, 4, 9], "route": [{"pos": [11, 4, 9], "waitSeconds": 5, "lookDegrees": 0}, {"pos": [11, 4, 0], "waitSeconds": 2, "lookDegrees": 270}, {"pos": [20, 4, 0], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [19.5, 4, -12], "waitSeconds": 4, "lookDegrees": 0}], "loop": "pingpong"},
     {"id": "g7", "type": "patrol", "spawn": [-19.5, 0, 0], "route": [{"pos": [-19.5, 0, 0], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [-11, 0, 0], "waitSeconds": 2, "lookDegrees": 0}, {"pos": [-11, 0, 7], "waitSeconds": 5, "lookDegrees": 0}, {"pos": [-3, 0, 0], "waitSeconds": 4, "lookDegrees": 270}], "loop": "pingpong"},
     {"id": "g8", "type": "patrol", "spawn": [3, 0, 0], "route": [{"pos": [3, 0, 0], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [19.5, 0, 0], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [19.5, 0, -8], "waitSeconds": 5, "lookDegrees": 0}], "loop": "pingpong"},
-    {"id": "g9", "type": "patrol", "spawn": [0, 0, 9], "route": [{"pos": [0, 0, 9], "waitSeconds": 4, "lookDegrees": 90}, {"pos": [0, 0, 0.8], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [11, 0, 0.8], "waitSeconds": 2, "lookDegrees": 0}, {"pos": [11, 0, 13], "waitSeconds": 5, "lookDegrees": 180}], "loop": "pingpong"},
+    {"id": "g9", "notOnEasy": true, "type": "patrol", "spawn": [0, 0, 9], "route": [{"pos": [0, 0, 9], "waitSeconds": 4, "lookDegrees": 90}, {"pos": [0, 0, 0.8], "waitSeconds": 2, "lookDegrees": 180}, {"pos": [11, 0, 0.8], "waitSeconds": 2, "lookDegrees": 0}, {"pos": [11, 0, 13], "waitSeconds": 5, "lookDegrees": 180}], "loop": "pingpong"},
     {"id": "g10", "type": "patrol", "spawn": [-11, 0, -7], "route": [{"pos": [-11, 0, -7], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [-11, 0, -0.8], "waitSeconds": 2, "lookDegrees": 270}, {"pos": [11, 0, -0.8], "waitSeconds": 2, "lookDegrees": 0}, {"pos": [11, 0, -5], "waitSeconds": 5, "lookDegrees": 180}], "loop": "pingpong"}
   ],
   "reinforcements": [
@@ -343,14 +343,25 @@
     {"id": "r2", "type": "patrol", "spawn": [12, 0, 13], "route": [{"pos": [12, 0, 13], "waitSeconds": 3}, {"pos": [-17, 0, 0], "waitSeconds": 3}], "loop": "loop"}
   ],
   "checkpoints": [
-    {"id": "cp_tunnel", "pos": [-20, 8, 3.4]},
+    {"id": "cp_tunnel", "notOnHard": true, "pos": [-20, 8, 3.4]},
     {"id": "cp_vent", "pos": [-20, 8, -3.4]},
-    {"id": "cp_staff", "pos": [20, 8, 3.4]},
+    {"id": "cp_staff", "notOnHard": true, "pos": [20, 8, 3.4]},
     {"id": "cp_outflow", "pos": [-20, 0, 3.4]},
     {"id": "cp_east", "pos": [20, 4, -3.4]},
-    {"id": "cp_west", "pos": [-20, 4, -3.4]},
+    {"id": "cp_west", "notOnHard": true, "pos": [-20, 4, -3.4]},
     {"id": "cp_deep", "pos": [-20, 0, -13]},
-    {"id": "cp_office", "pos": [-3.5, 4, 3.6]}
+    {"id": "cp_office", "notOnHard": true, "pos": [-3.5, 4, 3.6]}
+  ],
+  "hardGuards": [
+    {"id": "x_north", "type": "patrol", "spawn": [0, 8, -13.5], "route": [{"pos": [0, 8, -13.5], "waitSeconds": 3}, {"pos": [0, 8, -3.5], "waitSeconds": 3}], "loop": "pingpong"},
+    {"id": "x_labs", "type": "patrol", "spawn": [8, 4, -13], "route": [{"pos": [8, 4, -13], "waitSeconds": 3}, {"pos": [8, 4, -3.5], "waitSeconds": 3}], "loop": "pingpong"},
+    {"id": "x_stores", "type": "patrol", "spawn": [22.5, 0, 3.5], "route": [{"pos": [22.5, 0, 3.5], "waitSeconds": 3}, {"pos": [22.5, 0, 13.5], "waitSeconds": 3}], "loop": "pingpong"}
+  ],
+  "easyCheckpoints": [
+    {"id": "cpe_middle", "pos": [2, 8, 9]},
+    {"id": "cpe_east_deep", "pos": [20, 4, 4]},
+    {"id": "cpe_west_deep", "pos": [-19, 4, -10]},
+    {"id": "cpe_lower", "pos": [20, 0, -4]}
   ],
   "items": [
     {"id": "sample_zero", "type": "target", "name": "Sample Zero", "pos": [0, 1.14, -13.2]},

@@ -59,10 +59,14 @@ App::App(core::Logger& log, const Settings& settings, const game::Campaign& camp
       user_(settings.user),
       allowVsync_(vsync),
       campaign_(campaign),
-      levels_(std::move(levels)),
       root_(root),
       window_(windowDesc(settings, vsync)) {
-    mixer_.emplace(sampleRate, settings.audio.mix, levels_.front().seed);
+    for (std::size_t i = 0; i < game::difficultyCount; ++i) {
+        for (const world::Level& level : levels) {
+            leveled_[i].push_back(game::atDifficulty(level, static_cast<game::Difficulty>(i)));
+        }
+    }
+    mixer_.emplace(sampleRate, settings.audio.mix, levels.front().seed);
     soundscape_.emplace(*mixer_, settings.audio.soundscape, settings.noise.sound,
                         settings.player.eyeHeightStanding);
     render::loadGl(&platform::Window::getGlProcAddress);
@@ -73,8 +77,10 @@ App::App(core::Logger& log, const Settings& settings, const game::Campaign& camp
     }
     renderer_.emplace(root_ / "shaders", config_.render, config_.lighting);
     canvasRenderer_.emplace(root_ / "shaders");
-    for (const world::Level& level : levels_) {
-        log_.info("Level \"{}\": {} boxes, {} doors, {} lights, {} guards", level.name,
+    // Hard has the most guards, so it is what the limits have to hold.
+    for (const world::Level& level :
+         leveled_[static_cast<std::size_t>(game::Difficulty::Hard)]) {
+        log_.info("Level \"{}\": {} boxes, {} doors, {} lights, {} guards on hard", level.name,
                   level.boxes.size(), level.doors.size(), level.lights.size(),
                   level.guards.size());
         if (level.lights.size() > world::maxLights) {
@@ -170,6 +176,9 @@ void App::openSave(const RunOptions& options) {
         for (const std::string& warning : warnings) {
             log_.warn("{}", warning);
         }
+        game::backfillBestPay(save_,
+                              leveled_[static_cast<std::size_t>(game::Difficulty::Normal)],
+                              settings_.economy);
     } catch (const core::ConfigError& e) {
         // Set it aside rather than write over it.
         std::filesystem::path aside = savePath_;
@@ -224,14 +233,20 @@ void App::openScreen(const RunOptions& options) {
     };
     choose(game::Command::NewGame);
     choose(game::Command::NewGame); // over a save it asks twice
-    if (screen == "missions" || options.mission > 0) { // as if the jobs before were done
+    // As if the jobs before were done.
+    if (screen == "missions" || screen == "shop" || options.mission > 0) {
         std::vector<game::Gadget> all;
         for (std::size_t i = 0; i < game::gadgetCount; ++i) {
             all.push_back(static_cast<game::Gadget>(i));
         }
-        flow_->setProgress(std::vector<bool>(levels_.size(), true), std::move(all));
+        flow_->setProgress(std::vector<bool>(levels().size(), true), std::move(all));
         flow_->escape(); // from the briefing to the missions
+        showShop();
         if (screen == "missions") {
+            return;
+        }
+        if (screen == "shop") {
+            choose(game::Command::OpenShop);
             return;
         }
         choose(game::Command::SelectMission, options.mission);
@@ -257,30 +272,71 @@ void App::openScreen(const RunOptions& options) {
     } else if (screen == "debrief") {
         debrief_ = game::debrief(level(), session_->mission(), session_->missionSeconds(),
                                  settings_.economy);
+        debrief_->difficulty = game::difficultyId(flow_->difficulty());
+        game::SaveData trial = save_; // as it would be paid, without keeping it
+        debrief_->paid = game::record(trial, level().id, *debrief_);
         flow_->missionComplete();
     } else if (screen != "play") {
         throw std::runtime_error(std::format("Unknown screen: {}", screen));
     }
 }
 
+const std::vector<world::Level>& App::levels() const {
+    return leveled_[static_cast<std::size_t>(flow_->difficulty())];
+}
+
 const world::Level& App::level() const {
-    return levels_[flow_->mission()];
+    return levels()[flow_->mission()];
+}
+
+game::CarryLimits App::carried() const {
+    game::CarryLimits limits = playerConfig_.carryLimits;
+    game::LockpickSettings lockpick = settings_.gadgets.lockpick;
+    game::NoiseSettings noise = noise_;
+    game::applyUpgrades(settings_.economy.upgrades, save_.upgrades, limits, lockpick, noise);
+    return limits;
+}
+
+void App::showShop() {
+    std::vector<game::Gadget> owned;
+    for (std::size_t i = 0; i < game::gadgetCount; ++i) {
+        if (flow_->unlocked(static_cast<game::Gadget>(i))) {
+            owned.push_back(static_cast<game::Gadget>(i));
+        }
+    }
+    std::vector<game::FlowOffer> offers;
+    for (const game::Upgrade& upgrade : settings_.economy.upgrades) {
+        offers.push_back({upgrade.name, game::offerState(upgrade, save_.upgrades, save_.money,
+                                                         owned) == game::OfferState::Buyable});
+    }
+    flow_->setShop(std::move(offers));
 }
 
 void App::showProgress() {
     std::vector<std::string> ids;
-    for (const world::Level& level : levels_) {
+    for (const world::Level& level : levels()) {
         ids.push_back(level.id);
     }
     const std::vector<bool> open = game::openMissions(ids, save_);
     save_.unlocked = game::ownedGadgets(campaign_, open, save_);
     flow_->setProgress(open, save_.unlocked);
+    showShop();
 }
 
 void App::startMission() {
     game::SessionSettings settings = sessionSettings(settings_);
     settings.loadout = flow_->loadout();
     settings.entry = flow_->entry();
+    const game::Difficulty difficulty = flow_->difficulty();
+    game::applyDifficulty(settings_.difficulty.of(difficulty), settings.guards);
+    game::applyUpgrades(settings_.economy.upgrades, save_.upgrades, settings.player.carryLimits,
+                        settings.gadgets.lockpick, settings.noise);
+    // The choice is remembered for the next time.
+    if (save_.difficulty != game::difficultyId(difficulty)) {
+        save_.difficulty = game::difficultyId(difficulty);
+        writeSave();
+    }
+    log_.info("Mission \"{}\" on {}", level().name, game::difficultyId(difficulty));
     session_.emplace(level(), settings, log_);
     renderer_->setLevel(level(), session_->guards().allFlashlights());
     soundscape_->reset(*session_);
@@ -304,10 +360,11 @@ void App::endMission() {
 void App::finishMission() {
     debrief_ = game::debrief(level(), session_->mission(), session_->missionSeconds(),
                              settings_.economy);
-    game::record(save_, level().id, *debrief_);
+    debrief_->difficulty = game::difficultyId(flow_->difficulty());
+    debrief_->paid = game::record(save_, level().id, *debrief_);
     showProgress();
     writeSave();
-    log_.info("Paid {}", debrief_->total);
+    log_.info("Paid {} of {}", debrief_->paid, debrief_->total);
 }
 
 void App::act(game::FlowEvent event) {
@@ -317,12 +374,23 @@ void App::act(game::FlowEvent event) {
     case game::FlowEvent::NewGame:
         save_ = {};
         hasSave_ = true;
+        flow_->setDifficulty(game::Difficulty::Normal);
         showProgress();
         writeSave();
         break;
     case game::FlowEvent::StartMission: startMission(); break;
     case game::FlowEvent::RestartCheckpoint: restart(); break;
     case game::FlowEvent::LeaveMission: endMission(); break;
+    case game::FlowEvent::Buy: {
+        const game::Upgrade& upgrade = settings_.economy.upgrades[flow_->purchase()];
+        if (game::buy(upgrade, save_.upgrades, save_.money, save_.unlocked)) {
+            log_.info("Bought {}", upgrade.name);
+            mixer_->play({audio::Sound::Coin});
+            writeSave();
+        }
+        showShop();
+        break;
+    }
     }
 }
 
@@ -626,10 +694,12 @@ int App::run(const RunOptions& options) {
     captureWanted_ = options.captureMouse && !options.maxFrames;
     openSave(options);
     std::vector<game::FlowMission> missions;
-    for (const world::Level& each : levels_) {
+    for (const world::Level& each : leveled_.front()) {
         missions.push_back({each.entryPoints});
     }
     flow_.emplace(std::move(missions), save_.unlocked, hasSave_);
+    flow_->setDifficulty(options.difficulty.value_or(
+        game::difficultyFromId(save_.difficulty).value_or(game::Difficulty::Normal)));
     showProgress();
     openScreen(options);
     window_.setCursorCaptured(captureWanted_ && flow_->screen() == game::Screen::Playing);
@@ -1103,8 +1173,15 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
             dogTypes.push_back(name);
         }
     }
-    const ui::MenuContext context{level(), save_, playerConfig_.carryLimits,
-                                  debrief_ ? &*debrief_ : nullptr, levels_, dogTypes};
+    const game::CarryLimits limits = carried();
+    const ui::MenuContext context{level(),
+                                  save_,
+                                  limits,
+                                  debrief_ ? &*debrief_ : nullptr,
+                                  levels(),
+                                  dogTypes,
+                                  settings_.economy.upgrades,
+                                  &settings_.difficulty};
     if (settingsPage_) {
         settingsAreas_ =
             ui::drawSettings(canvas_, *settingsPage_, hudConfig_, size.width, size.height);

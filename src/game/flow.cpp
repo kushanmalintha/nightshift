@@ -96,6 +96,7 @@ std::vector<MenuItem> Flow::items() const {
             items.push_back({Command::SelectMission, i, "MISSION " + std::to_string(i + 1),
                              missions_[i].open});
         }
+        items.push_back({Command::OpenShop, 0, "UPGRADES"});
         items.push_back({Command::Back, 0, "BACK"});
         break;
     case Screen::Briefing:
@@ -108,6 +109,10 @@ std::vector<MenuItem> Flow::items() const {
                     return !gadget || unlocked(*gadget);
                 });
             items.push_back({Command::SelectEntry, i, entries()[i].name, open});
+        }
+        for (std::size_t i = 0; i < difficultyCount; ++i) {
+            items.push_back(
+                {Command::SelectDifficulty, i, difficultyName(static_cast<Difficulty>(i))});
         }
         items.push_back({Command::Back, 0, "BACK"});
         items.push_back({Command::ToLoadout, 0, "CONTINUE TO LOADOUT"});
@@ -135,6 +140,12 @@ std::vector<MenuItem> Flow::items() const {
                  {Command::Abandon, 0, "ESC: ABANDON MISSION"}};
         break;
     case Screen::Debrief: items = {{Command::FinishDebrief, 0, "CONTINUE"}}; break;
+    case Screen::Shop:
+        for (std::size_t i = 0; i < offers_.size(); ++i) {
+            items.push_back({Command::Buy, i, offers_[i].name, offers_[i].canBuy});
+        }
+        items.push_back({Command::Back, 0, "BACK"});
+        break;
     case Screen::Playing:
     case Screen::Settings: break;
     }
@@ -143,6 +154,9 @@ std::vector<MenuItem> Flow::items() const {
 
 void Flow::setFocus(std::size_t item) {
     if (item < items().size()) {
+        if (item != focus_) {
+            confirmingPurchase_.reset(); // looked away
+        }
         focus_ = item;
     }
 }
@@ -153,12 +167,14 @@ void Flow::moveFocus(int by) {
         focus_ = static_cast<std::size_t>(((static_cast<int>(focus_) + by) % count + count) %
                                           count);
         confirming_ = false;
+        confirmingPurchase_.reset();
     }
 }
 
 void Flow::show(Screen screen) {
     screen_ = screen;
     confirming_ = false;
+    confirmingPurchase_.reset();
     focus_ = 0;
     const auto all = items();
     // Start on the way onward.
@@ -209,11 +225,25 @@ FlowEvent Flow::choose(std::size_t item) {
     case Command::ToggleGadget:
         chosen_[chosen.index] = !chosen_[chosen.index];
         break;
+    case Command::SelectDifficulty:
+        difficulty_ = static_cast<Difficulty>(chosen.index);
+        break;
+    case Command::OpenShop: show(Screen::Shop); break;
+    case Command::Buy:
+        if (confirmingPurchase_ != chosen.index) {
+            confirmingPurchase_ = chosen.index; // once more, to be sure
+            break;
+        }
+        confirmingPurchase_.reset();
+        purchase_ = chosen.index;
+        return FlowEvent::Buy;
     case Command::Back:
         if (screen_ == Screen::Loadout) {
             show(Screen::Briefing);
         } else if (screen_ == Screen::Briefing && missions_.size() > 1) {
             show(Screen::Missions);
+        } else if (screen_ == Screen::Shop) {
+            leaveShop();
         } else {
             show(Screen::MainMenu);
         }
@@ -246,8 +276,20 @@ FlowEvent Flow::escape() {
     case Screen::Debrief: show(Screen::MainMenu); return FlowEvent::LeaveMission;
     case Screen::MainMenu: confirming_ = false; break;
     case Screen::Settings: closeSettings(); break;
+    case Screen::Shop: leaveShop(); break;
     }
     return FlowEvent::None;
+}
+
+// Back to the jobs, with the shop's button in focus.
+void Flow::leaveShop() {
+    show(Screen::Missions);
+    const auto all = items();
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (all[i].command == Command::OpenShop) {
+            focus_ = i;
+        }
+    }
 }
 
 void Flow::closeSettings() {

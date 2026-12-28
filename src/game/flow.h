@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/difficulty.h"
 #include "game/inventory.h"
 #include "world/level.h"
 
@@ -11,7 +12,7 @@
 namespace ns::game {
 
 enum class Screen {
-    MainMenu, Missions, Briefing, Loadout, Playing, Paused, Failed, Debrief, Settings
+    MainMenu, Missions, Briefing, Loadout, Playing, Paused, Failed, Debrief, Settings, Shop
 };
 
 enum class Command {
@@ -29,6 +30,9 @@ enum class Command {
     Abandon,
     FinishDebrief,
     OpenSettings, // from the main menu or the pause menu
+    SelectDifficulty, // index: the difficulty
+    OpenShop,         // from the jobs
+    Buy,              // index: the upgrade
 };
 
 // Something on a screen that can be chosen.
@@ -47,12 +51,19 @@ enum class FlowEvent {
     StartMission, // with entry() and loadout()
     RestartCheckpoint,
     LeaveMission, // the mission being played is over
+    Buy,          // purchase()
 };
 
 // A mission as the menus need to know it.
 struct FlowMission {
     std::vector<world::EntryPoint> entries;
     bool open = true; // it can be played
+};
+
+// An upgrade as the shop's menu needs to know it.
+struct FlowOffer {
+    std::string name;
+    bool canBuy = false;
 };
 
 // The screens of the game and the way between them (GDD section 3). Holds no window, so that
@@ -67,6 +78,15 @@ public:
 
     // What the save has got to: which missions can be played and the gadgets owned.
     void setProgress(const std::vector<bool>& open, std::vector<Gadget> unlocked);
+    // What the shop sells, and which of it can be bought now.
+    void setShop(std::vector<FlowOffer> offers) { offers_ = std::move(offers); }
+    // The upgrade to be bought, after FlowEvent::Buy.
+    std::size_t purchase() const { return purchase_; }
+    // The one chosen once, waiting to be chosen again.
+    std::optional<std::size_t> confirmingPurchase() const { return confirmingPurchase_; }
+    // Chosen at the briefing, and kept from one to the next.
+    Difficulty difficulty() const { return difficulty_; }
+    void setDifficulty(Difficulty difficulty) { difficulty_ = difficulty; }
     std::size_t mission() const { return mission_; } // the one chosen
     std::size_t missionCount() const { return missions_.size(); }
     bool open(std::size_t mission) const { return missions_[mission].open; }
@@ -101,6 +121,7 @@ public:
 
 private:
     void show(Screen screen);
+    void leaveShop();
 
     std::vector<FlowMission> missions_;
     std::size_t mission_ = 0;
@@ -112,6 +133,10 @@ private:
     std::size_t entry_ = 0;
     bool hasSave_ = false;
     bool confirming_ = false; // New Game was chosen once, over a save
+    std::vector<FlowOffer> offers_;
+    std::optional<std::size_t> confirmingPurchase_;
+    std::size_t purchase_ = 0;
+    Difficulty difficulty_ = Difficulty::Normal;
 };
 
 } // namespace ns::game

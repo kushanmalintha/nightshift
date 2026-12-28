@@ -279,12 +279,12 @@
   "guards": [
     {"id": "g1", "type": "patrol", "spawn": [-15, 0, 17.8], "route": [{"pos": [-15, 0, 17.8], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [-5, 0, 16], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [6, 0, 16], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [16, 0, 17.8], "waitSeconds": 4, "lookDegrees": 90}], "loop": "pingpong"},
     {"id": "g2", "type": "patrol", "spawn": [-14, 0, -17.5], "route": [{"pos": [-14, 0, -17.5], "waitSeconds": 4, "lookDegrees": 0}, {"pos": [3, 0, -18], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [19.5, 0, -17.5], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [20.5, 0, 3], "waitSeconds": 5, "lookDegrees": 0}], "loop": "pingpong"},
-    {"id": "g3", "type": "patrol", "spawn": [-20.5, 0, -12], "route": [{"pos": [-20.5, 0, -12], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [-20.5, 0, 2], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [-20.5, 0, 13], "waitSeconds": 4, "lookDegrees": 0}], "loop": "pingpong"},
+    {"id": "g3", "notOnEasy": true, "type": "patrol", "spawn": [-20.5, 0, -12], "route": [{"pos": [-20.5, 0, -12], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [-20.5, 0, 2], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [-20.5, 0, 13], "waitSeconds": 4, "lookDegrees": 0}], "loop": "pingpong"},
     {"id": "g4", "type": "patrol", "spawn": [-15.5, 0, 0], "route": [{"pos": [-15.5, 0, 0], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [-9.7, 0, 0], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [-9.7, 0, 12], "waitSeconds": 4, "lookDegrees": 90}, {"pos": [-14.5, 0, 12.3], "waitSeconds": 3, "lookDegrees": 180}], "loop": "loop"},
     {"id": "g5", "type": "patrol", "spawn": [-6.5, 0, 0.5], "route": [{"pos": [-6.5, 0, 0.5], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [-2.5, 0, 9.3], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [6.5, 0, 9.3], "waitSeconds": 4, "lookDegrees": 90}, {"pos": [6.5, 0, -4.2], "waitSeconds": 3, "lookDegrees": 180}, {"pos": [-2.5, 0, -4.2], "waitSeconds": 4, "lookDegrees": 0}], "loop": "loop"},
-    {"id": "g6", "type": "patrol", "spawn": [10, 0, 0], "route": [{"pos": [10, 0, 0], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [15.5, 0, 0], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [15.5, 0, 9], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [9.8, 0, 7.6], "waitSeconds": 5, "lookDegrees": 270}], "loop": "loop"},
+    {"id": "g6", "notOnEasy": true, "type": "patrol", "spawn": [10, 0, 0], "route": [{"pos": [10, 0, 0], "waitSeconds": 4, "lookDegrees": 270}, {"pos": [15.5, 0, 0], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [15.5, 0, 9], "waitSeconds": 3, "lookDegrees": 90}, {"pos": [9.8, 0, 7.6], "waitSeconds": 5, "lookDegrees": 270}], "loop": "loop"},
     {"id": "g7", "type": "patrol", "spawn": [-10, 4, 12], "route": [{"pos": [-10, 4, 12], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [6, 4, 12], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [-10, 4, 9], "waitSeconds": 2, "lookDegrees": 270}, {"pos": [-10, 4, -8], "waitSeconds": 5, "lookDegrees": 180}], "loop": "pingpong"},
-    {"id": "g8", "type": "patrol", "spawn": [10, 4, 11.5], "route": [{"pos": [10, 4, 11.5], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [14.5, 4, -1], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [10.5, 4, -5], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [10.5, 4, -12], "waitSeconds": 4, "lookDegrees": 90}], "loop": "pingpong"},
+    {"id": "g8", "notOnEasy": true, "type": "patrol", "spawn": [10, 4, 11.5], "route": [{"pos": [10, 4, 11.5], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [14.5, 4, -1], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [10.5, 4, -5], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [10.5, 4, -12], "waitSeconds": 4, "lookDegrees": 90}], "loop": "pingpong"},
     {"id": "g9", "type": "patrol", "spawn": [-5.5, 4, -8], "route": [{"pos": [-5.5, 4, -8], "waitSeconds": 6, "lookDegrees": 270}, {"pos": [-5.5, 4, -12], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [5, 4, -12], "waitSeconds": 3, "lookDegrees": 0}, {"pos": [5, 4, -8], "waitSeconds": 8, "lookDegrees": 90}], "loop": "loop"},
     {"id": "g10", "type": "patrol", "spawn": [-13, 8, -1], "route": [{"pos": [-13, 8, -1], "waitSeconds": 4, "lookDegrees": 180}, {"pos": [12, 8, -5.5], "waitSeconds": 3, "lookDegrees": 270}, {"pos": [12, 8, 11], "waitSeconds": 4, "lookDegrees": 0}, {"pos": [-13, 8, 11], "waitSeconds": 3, "lookDegrees": 90}], "loop": "loop"}
   ],
@@ -293,14 +293,24 @@
     {"id": "r2", "type": "patrol", "spawn": [26, 0, -21], "route": [{"pos": [26, 0, -21], "waitSeconds": 3}, {"pos": [20.5, 0, 9], "waitSeconds": 3}], "loop": "loop"}
   ],
   "checkpoints": [
-    {"id": "cp_west", "pos": [-16.2, 0, 11]},
-    {"id": "cp_east", "pos": [16.4, 0, 11]},
+    {"id": "cp_west", "notOnHard": true, "pos": [-16.2, 0, 11]},
+    {"id": "cp_east", "notOnHard": true, "pos": [16.4, 0, 11]},
     {"id": "cp_front", "pos": [0, 0, 12.4]},
     {"id": "cp_south", "pos": [-13, 0, -12.6]},
     {"id": "cp_hatch", "pos": [16.9, 4, 10.6]},
-    {"id": "cp_balcony", "pos": [-3.5, 4, 12.4]},
+    {"id": "cp_balcony", "notOnHard": true, "pos": [-3.5, 4, 12.4]},
     {"id": "cp_office", "pos": [-6.6, 4, -10]},
-    {"id": "cp_treasure", "pos": [0, 0, -4.2]}
+    {"id": "cp_treasure", "notOnHard": true, "pos": [0, 0, -4.2]}
+  ],
+  "hardGuards": [
+    {"id": "x_library", "type": "patrol", "spawn": [-15, 0, -3.5], "route": [{"pos": [-15, 0, -3.5], "waitSeconds": 3}, {"pos": [-9.5, 0, -4], "waitSeconds": 3}, {"pos": [-9.5, 0, -11], "waitSeconds": 3}], "loop": "pingpong"},
+    {"id": "x_study", "type": "patrol", "spawn": [10, 0, -3.5], "route": [{"pos": [10, 0, -3.5], "waitSeconds": 3}, {"pos": [15, 0, -4], "waitSeconds": 3}, {"pos": [15, 0, -11], "waitSeconds": 3}], "loop": "pingpong"},
+    {"id": "x_antechamber", "type": "patrol", "spawn": [-6, 0, -7], "route": [{"pos": [-6, 0, -7], "waitSeconds": 4}, {"pos": [6, 0, -7], "waitSeconds": 4}], "loop": "pingpong"}
+  ],
+  "easyCheckpoints": [
+    {"id": "cpe_study", "pos": [14, 0, -10]},
+    {"id": "cpe_upper_west", "pos": [-15.5, 4, 8]},
+    {"id": "cpe_rooftop", "pos": [-8, 8, 8]}
   ],
   "items": [
     {"id": "sun_of_aster", "type": "target", "name": "Sun of Aster", "pos": [0, 1.14, -12.9]},

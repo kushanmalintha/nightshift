@@ -1,6 +1,7 @@
 #include "game/progress.h"
 
 #include "core/json_reader.h"
+#include "game/difficulty.h"
 
 #include <algorithm>
 #include <format>
@@ -16,11 +17,20 @@ void addOnce(std::vector<std::string>& to, const std::string& value) {
     }
 }
 
-void checkVersion(core::JsonObject& object, const std::string& fileName) {
-    if (const int version = object.integer("version", 0, 1000000); version != 1) {
+int checkVersion(core::JsonObject& object, const std::string& fileName, int oldest,
+                 int newest) {
+    const int version = object.integer("version", 0, 1000000);
+    if (version < oldest || version > newest) {
         throw core::ConfigError(
-            std::format("{}: version: expected 1, found {}", fileName, version));
+            std::format("{}: version: expected {}, found {}", fileName, newest, version));
     }
+    return version;
+}
+
+// -1 for none.
+int rankOf(const std::string& difficulty) {
+    const auto found = difficultyFromId(difficulty);
+    return found ? static_cast<int>(*found) : -1;
 }
 
 } // namespace
@@ -28,13 +38,14 @@ void checkVersion(core::JsonObject& object, const std::string& fileName) {
 Economy parseEconomy(const nlohmann::json& json, const std::string& fileName,
                      std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    checkVersion(root, fileName);
+    checkVersion(root, fileName, 2, 2);
     Economy economy;
     auto payouts = root.object("missionPayout");
     for (const std::string& id : payouts.keys()) {
         economy.missionPayout[id] = payouts.integer(id, 0, mostMoney);
     }
     payouts.finish();
+    economy.upgrades = readUpgrades(root, fileName);
     root.finish();
     return economy;
 }
@@ -42,7 +53,8 @@ Economy parseEconomy(const nlohmann::json& json, const std::string& fileName,
 SaveData parseSave(const nlohmann::json& json, const std::string& fileName,
                    std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    checkVersion(root, fileName);
+    // Version 1, from before the shop, is still read.
+    const int version = checkVersion(root, fileName, 1, 2);
     SaveData save;
     save.money = root.integer("money", 0, mostMoney);
 
@@ -64,6 +76,12 @@ SaveData parseSave(const nlohmann::json& json, const std::string& fileName,
             static_cast<float>(mission.number("bestTimeSeconds", 0.0, 1e9));
         record.medals = mission.strings("medals");
         record.optionalsDone = mission.strings("optionalsDone");
+        if (version >= 2) {
+            record.bestPay = mission.integer("bestPay", 0, mostMoney);
+            record.hardest = mission.string("hardest");
+        } else if (record.completed) {
+            record.hardest = difficultyId(Difficulty::Normal); // there was no other
+        }
         mission.finish();
         save.missions[id] = std::move(record);
     }
@@ -71,7 +89,19 @@ SaveData parseSave(const nlohmann::json& json, const std::string& fileName,
 
     auto settings = root.object("settings");
     save.difficulty = settings.string("difficulty");
+    if (!difficultyFromId(save.difficulty)) {
+        warnings.push_back(
+            std::format("{}: unknown difficulty \"{}\"", fileName, save.difficulty));
+        save.difficulty = difficultyId(Difficulty::Normal);
+    }
     settings.finish();
+    if (version >= 2) {
+        auto upgrades = root.object("upgrades");
+        for (const std::string& id : upgrades.keys()) {
+            save.upgrades[id] = upgrades.integer(id, 0, 1000);
+        }
+        upgrades.finish();
+    }
     root.finish();
     return save;
 }
@@ -86,12 +116,19 @@ nlohmann::json toJson(const SaveData& save) {
         missions[id] = {{"completed", record.completed},
                         {"bestTimeSeconds", record.bestTimeSeconds},
                         {"medals", record.medals},
-                        {"optionalsDone", record.optionalsDone}};
+                        {"optionalsDone", record.optionalsDone},
+                        {"bestPay", record.bestPay},
+                        {"hardest", record.hardest}};
     }
-    return {{"version", 1},
+    nlohmann::json upgrades = nlohmann::json::object();
+    for (const auto& [id, level] : save.upgrades) {
+        upgrades[id] = level;
+    }
+    return {{"version", 2},
             {"money", save.money},
             {"unlockedGadgets", std::move(unlocked)},
             {"missions", std::move(missions)},
+            {"upgrades", std::move(upgrades)},
             {"settings", {{"difficulty", save.difficulty}}}};
 }
 
@@ -117,6 +154,7 @@ Debrief debrief(const world::Level& level, const Mission& mission, float seconds
     for (const PayLine& line : result.pay) {
         result.total += line.money;
     }
+    result.paid = result.total;
 
     result.medals = {
         {"unseen", "Unseen", !mission.everDetected()},
@@ -126,9 +164,14 @@ Debrief debrief(const world::Level& level, const Mission& mission, float seconds
     return result;
 }
 
-void record(SaveData& save, const std::string& missionId, const Debrief& result) {
-    save.money = std::min(mostMoney - result.total, save.money) + result.total;
+int record(SaveData& save, const std::string& missionId, const Debrief& result) {
     MissionRecord& kept = save.missions[missionId];
+    const int paid = std::max(0, result.total - kept.bestPay);
+    save.money = std::min(mostMoney - paid, save.money) + paid;
+    kept.bestPay = std::max(kept.bestPay, result.total);
+    if (rankOf(result.difficulty) > rankOf(kept.hardest)) {
+        kept.hardest = result.difficulty;
+    }
     if (!kept.completed || result.seconds < kept.bestTimeSeconds) {
         kept.bestTimeSeconds = result.seconds;
     }
@@ -140,6 +183,28 @@ void record(SaveData& save, const std::string& missionId, const Debrief& result)
     }
     for (const std::string& id : result.optionalsDone) {
         addOnce(kept.optionalsDone, id);
+    }
+    return paid;
+}
+
+void backfillBestPay(SaveData& save, std::span<const world::Level> levels,
+                     const Economy& economy) {
+    for (const world::Level& level : levels) {
+        const auto found = save.missions.find(level.id);
+        if (found == save.missions.end() || !found->second.completed ||
+            found->second.bestPay > 0) {
+            continue;
+        }
+        MissionRecord& record = found->second;
+        const auto payout = economy.missionPayout.find(level.id);
+        int pay = payout != economy.missionPayout.end() ? payout->second : 0;
+        for (const world::Objective& goal : level.optionals) {
+            if (std::find(record.optionalsDone.begin(), record.optionalsDone.end(), goal.id) !=
+                record.optionalsDone.end()) {
+                pay += goal.bonus;
+            }
+        }
+        record.bestPay = pay;
     }
 }
 
