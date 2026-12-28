@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M13: Progression and polish**
-- State: parts 1 (settings and accessibility) and 2 (shop, money, difficulty) of 3 are built; the user has not yet said how either plays (D-078)
-- Last updated: 2026-12-28
+- State: all 3 parts are built (settings and accessibility; shop, money, difficulty; performance and known bugs). The user has not yet said how any of them plays (D-078)
+- Last updated: 2026-12-29
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 406 of 406 pass in debug and release
+- Tests: 418 of 418 pass in debug and release
 
 ## Milestone checklist
 
@@ -31,11 +31,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-M13. Part 3: performance pass and known bugs.
+M13 is built and waits to be tried.
 
 ## Next step
 
-The user tries the settings screen, the shop and a mission on Easy or Hard, then part 3: a frame rate pass over every mission and the open known issues (K-018, K-021, K-022, K-028, K-030, K-032, K-036, K-037). K-024, leaning, is in no milestone.
+The user tries the settings screen, the shop, a mission on Easy or Hard (K-039), the sound (K-037) and quitting part way and resuming. Then M13 is accepted and M14 starts. K-024, leaning, is in no milestone.
 
 ## Known issues
 
@@ -56,25 +56,25 @@ The user tries the settings screen, the shop and a mission on Easy or Hard, then
 | K-015 | A guard that has detected the player only stares. | Stand in the guard's view | medium | Fixed in M8 |
 | K-016 | A guard's blow has no animation: only the red edges show it. | Let a guard reach you | low | Fixed in M9 |
 | K-017 | No marker for an aware guard that is off screen (UI_SPEC 3.8). | Turn your back on a chasing guard | medium | Fixed in M10 |
-| K-018 | The ring over a guard very close by can sit behind the status banner. | Let a guard reach you | low | Open |
+| K-018 | The ring over a guard very close by can sit behind the status banner. | Let a guard reach you | low | Fixed in M13: the ring is pushed below the banner (D-086). Unit tested, not seen in play |
 | K-019 | In the greybox, a player who stays at the start point is caught in about 16 s. | Start and do not move | low | Test level. Mission 1 starts are tested safe for 90 s |
 | K-020 | The player cannot hide in a locker (GDD section 4); only bodies can. | Look at an empty-handed locker | medium | Fixed in M10 (D-049) |
-| K-021 | Getting into a locker while a guard is looking does nothing, with no message. | Press E at a locker while seen | low | Open |
-| K-022 | A mission in progress is lost on quitting: checkpoints are not written to disk. | Quit mid-mission | low | Open (D-052) |
+| K-021 | Getting into a locker while a guard is looking does nothing, with no message. | Press E at a locker while seen | low | Fixed in M13: the prompt says why (D-086). Unit tested, not seen in play |
+| K-022 | A mission in progress is lost on quitting: checkpoints are not written to disk. | Quit mid-mission | low | Fixed in M13: the last checkpoint is kept on disk (D-087) |
 | K-023 | No settings screen, so volume and mouse sensitivity are changed in `data/`. | Look in the menus | medium | Fixed in M13 |
 | K-024 | Leaning round corners (GDD section 4) is not built and is in no milestone. | n/a | low | Open |
 | K-025 | The stairwell leads to floor 14 without crossing the other floors, so Mission 1 is shorter than designed. | Take the stairs from any entry | low | Accepted (D-055) |
 
 | K-026 | Harbor Vault has not been played by a person: length, difficulty and fairness are unknown, as is how the new gadgets feel and sound. | Play Mission 2 | medium | Fixed: the user played it and reported it fine |
 | K-027 | Glass Museum has not been played by a person: length (target 20 min), difficulty, fairness with 10 guards and the breaker puzzle are unknown. | Play Mission 3 | medium | Fixed: the user played it and reported it fine |
-| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37, 46, 28 and 22 fps for Missions 1 to 6 from the start). Release is well above. | Run the debug build | low | Open |
+| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37, 46, 28 and 22 fps for Missions 1 to 6 from the start). Release is well above. | Run the debug build | low | Fixed in M13 (D-085): 84 to 179 fps on Missions 1 to 5 and 58 to 73 on Mission 6, from the way in on hard at 1920x1055; the low figure was with the laptop hot |
 | K-029 | Black Site has not been played by a person: length (target 22 min), difficulty, fairness with 12 guards and whether the radio check-ins can be worked with are unknown. | Play Mission 4 | medium | Fixed: the user played it and found no issues |
-| K-030 | A full debug test run takes about 12 minutes with eight at once, nearly all of it the noisy runs of Missions 3 to 6. | `ctest --preset windows-debug -j 8` | low | Open |
+| K-030 | A full debug test run takes about 12 minutes with eight at once, nearly all of it the noisy runs of Missions 3 to 6. | `ctest --preset windows-debug -j 8` | low | Better in M13: 6 to 8 minutes (D-085) |
 | K-031 | Skyline Estate has not been played by a person: length (target 25 min), difficulty, whether the dogs are fair and can be darted or gassed in time, and how loud gravel is are unknown. | Play Mission 5 | medium | Fixed: the user played it and found no issues |
-| K-032 | The puffs of the gas and smoke clouds are drawn on the far side of a wall that stops their effect. | Throw a sleep grenade beside a wall | low | Open |
+| K-032 | The puffs of the gas and smoke clouds are drawn on the far side of a wall that stops their effect. | Throw a sleep grenade beside a wall | low | Fixed in M13 (D-086). Unit tested, not seen in play |
 | K-033 | Helix Core has not been played by a person: length (target 30 min), difficulty, whether heavy guards are fair with six darts and two grenades, and the breaker puzzle are unknown. | Play Mission 6 | medium | Fixed: the user played it and found no issues |
 | K-035 | The radio call for a missing guard was silent: a placed sound with no range was out of earshot everywhere. | Take down a guard and wait for the supervisor's check-in | medium | Fixed in M13, tested |
-| K-036 | The colour-blind palette changes the HUD and menus only: laser beams and the lamps on cameras and lifts keep their red and green. | Turn the palette on | low | Open (D-081) |
+| K-036 | The colour-blind palette changes the HUD and menus only: laser beams and the lamps on cameras and lifts keep their red and green. | Turn the palette on | low | Fixed in M13 (D-086) |
 | K-037 | Nobody has heard the music, its volume levels or the fixed radio call. | Play with sound | medium | Open |
 | K-038 | The record on the main menu ran out of its panel once five or more missions were finished. | Finish five missions and look at the main menu | low | Fixed in M13 |
 | K-039 | Nobody has played Easy or Hard: where the added guards and checkpoints are, whether Hard is fair and whether the prices are right are unknown. The guards' rounds and the safety of every way in are tested. | Play a mission on each | medium | Open |
@@ -87,6 +87,13 @@ The user tries the settings screen, the shop and a mission on Easy or Hard, then
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-29: M13 part 3, performance and known bugs
+- Debug build: much faster (D-085, K-028). From the way in on hard at 1920x1055 it is above 60 fps on Missions 1 to 5 and 58 to 73 on Mission 6, depending on how hot the laptop is. Release measured 66 to 145 at the same size. The debug test run takes 6 to 8 minutes, down from about 12 (K-030).
+- The guard ring stays below the banner, a locker says why it cannot be used while seen, and smoke and gas puffs stop at walls (K-018, K-021, K-032, D-086). Laser beams and lamps take the colour-blind colours (K-036).
+- A mission left part way is kept at its last checkpoint and offered on the main menu (K-022, D-087). Before the first checkpoint nothing is kept.
+- Checked: tests run each of the six missions on from a resumed checkpoint and compare it with the original. In the running game, on a copy of the data with a checkpoint added at the roof entry: quit, resume, abandon, and a saved mission set aside after the level file changed.
+- Not checked by anyone: the ring, the locker prompt and the puffs at a wall in play; resuming from a real stairwell checkpoint with guards nearby.
 
 ### 2026-12-28: M13 part 2, shop, money and difficulty
 - Upgrade shop on the job list (UI_SPEC 5.2) with seven upgrades, $2,000 to $8,000 a level. A replay pays only what beats the best run so far, and the debrief shows it (D-084).
