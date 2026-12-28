@@ -3,7 +3,6 @@
 // Physically based shading (GGX) from point and spot lights with filtered shadow maps.
 
 const int maxLights = 52; // keep in step with render::maxDrawnLights (lamps and flashlights)
-const float minRoughness = 0.2; // a sharper highlight would sparkle without anti-aliasing
 
 struct Light {
     vec3 position;
@@ -26,13 +25,16 @@ layout(binding = 0) uniform sampler2D uAlbedo;
 layout(binding = 1) uniform sampler2DArrayShadow uFlatShadows;
 layout(binding = 2) uniform samplerCubeArrayShadow uCubeShadows;
 layout(binding = 3) uniform sampler2D uNormalMap;
-layout(binding = 4) uniform sampler2D uSurface; // roughness, metallic
+layout(binding = 4) uniform sampler2D uSurface; // roughness, metallic, clear coat
 
 uniform Light uLights[maxLights];
 uniform int uLightCount;
 uniform vec3 uCameraPosition;
 uniform float uAmbient;
 uniform float uEmissive;
+uniform float uMinRoughness; // a sharper highlight would sparkle without anti-aliasing
+uniform float uCoatRoughness;
+uniform float uHighlightLimit; // a gloss is never brighter than this share of its lamp
 uniform vec3 uTint; // of the surface: the colour of a glowing box, otherwise white
 uniform float uFalloff; // same formula as world::lightFalloff
 uniform float uDepthBias;
@@ -139,10 +141,13 @@ void main() {
     vec3 flatNormal = normalize(vNormal);
     vec3 sampled = texture(uNormalMap, vUv).xyz * 2.0 - 1.0;
     vec3 normal = mappedNormal(flatNormal, normalize(sampled));
-    float roughness = max(filteredRoughness(surface.r, normal, length(sampled)), minRoughness);
+    float roughness = max(filteredRoughness(surface.r, normal, length(sampled)), uMinRoughness);
     vec3 viewDir = normalize(uCameraPosition - vWorldPosition);
     float nDotV = max(dot(normal, viewDir), 0.0001);
     vec3 f0 = mix(vec3(0.04), albedo, metallic);
+    // The clear coat lies flat over whatever relief is under it.
+    float coat = surface.b;
+    float nDotVCoat = max(dot(flatNormal, viewDir), 0.0001);
 
     // Unlit areas lean cool blue-grey (docs/GDD.md section 14).
     vec3 color = albedo * uAmbient * vec3(0.75, 0.9, 1.25);
@@ -166,11 +171,19 @@ void main() {
 
         vec3 halfway = normalize(lightDir + viewDir);
         float nDotL = max(dot(normal, lightDir), 0.0);
-        vec3 reflected = fresnel(f0, max(dot(viewDir, halfway), 0.0))
+        float vDotH = max(dot(viewDir, halfway), 0.0);
+        vec3 reflected = fresnel(f0, vDotH) * nDotL
                        * highlight(roughness, nDotL, nDotV, max(dot(normal, halfway), 0.0));
+        vec3 under = albedo * (1.0 - metallic) * nDotL + min(reflected, vec3(uHighlightLimit));
 
-        color += (albedo * (1.0 - metallic) + reflected)
-               * nDotL * uLights[i].color * attenuation * 2.0;
+        // What the coat reflects does not reach the layer beneath.
+        float coatShare = coat * fresnel(vec3(0.04), vDotH).r;
+        float over = coatShare * incidence
+                   * highlight(uCoatRoughness, incidence, nDotVCoat,
+                               max(dot(flatNormal, halfway), 0.0));
+
+        color += (under * (1.0 - coatShare) + min(over, uHighlightLimit))
+               * uLights[i].color * attenuation * 2.0;
     }
 
     // Alpha below 1 marks a surface that glows by itself, such as a flashlight lens.

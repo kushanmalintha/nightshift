@@ -17,6 +17,7 @@ audio::Sound footstepOn(std::optional<world::Material> surface) {
     case world::Material::Grass: return audio::Sound::FootstepGrass;
     case world::Material::Gravel: return audio::Sound::FootstepGravel;
     case world::Material::Concrete:
+    case world::Material::Polished: // stone, as concrete
     case world::Material::Count: break;
     }
     return audio::Sound::FootstepConcrete;

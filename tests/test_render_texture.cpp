@@ -113,3 +113,12 @@ TEST_CASE("normal maps tile: the wrap edge is no rougher than the inside") {
         }
     }
 }
+
+TEST_CASE("the surface map holds the clear coat asked for") {
+    const Image surface = makeMaterialMaps(Material::Polished, 64, 5,
+                                           SurfaceSettings{0.5f, 0.0f, 0.1f, 1.0f})
+                              .surface;
+    for (std::size_t i = 0; i < surface.rgba.size(); i += 4) {
+        REQUIRE(surface.rgba[i + 2] == 255);
+    }
+}

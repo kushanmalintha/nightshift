@@ -197,7 +197,8 @@ Image makeFigureSurfaces(const SurfaceSettings& cloth, const SurfaceSettings& ar
         const SurfaceSettings& surface = hard ? armor : cloth;
         image.rgba.insert(image.rgba.end(),
                           {static_cast<std::uint8_t>(surface.roughness * 255.0f + 0.5f),
-                           static_cast<std::uint8_t>(surface.metallic * 255.0f + 0.5f), 0, 255});
+                           static_cast<std::uint8_t>(surface.metallic * 255.0f + 0.5f),
+                           static_cast<std::uint8_t>(surface.clearCoat * 255.0f + 0.5f), 255});
     }
     return image;
 }

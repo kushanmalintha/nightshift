@@ -95,3 +95,10 @@ TEST_CASE("a movement that can be heard makes a noise event") {
     CHECK(shippedNoise().coin == doctest::Approx(12.0f));
     CHECK(shippedNoise().sound.closedDoorMultiplier == doctest::Approx(0.4f));
 }
+
+TEST_CASE("a polished floor sounds no louder and no softer than concrete") {
+    const NoiseSettings noise = shippedNoise();
+    const Movement walking{true, false, false, true, false};
+    CHECK(movementNoise(noise, walking, Material::Polished) ==
+          doctest::Approx(movementNoise(noise, walking, Material::Concrete)));
+}

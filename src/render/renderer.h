@@ -43,6 +43,9 @@ struct RenderSettings {
     std::array<SurfaceSettings, world::materialCount> surfaces{}; // likewise
     SurfaceSettings cloth; // of the guards
     SurfaceSettings armor; // and of their hard parts
+    float minRoughness = 0.2f;       // a sharper highlight would sparkle
+    float clearCoatRoughness = 0.2f; // of the glossy layer
+    float highlightLimit = 1.0f;     // of a gloss, as a share of its lamp's light
 };
 
 struct CameraView {

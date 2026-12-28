@@ -17,6 +17,7 @@ render::SurfaceSettings readSurface(core::JsonObject& surfaces, const char* name
     render::SurfaceSettings surface;
     surface.roughness = readFloat(object, "roughness", 0.05, 1.0);
     surface.metallic = readFloat(object, "metallic", 0.0, 1.0);
+    surface.clearCoat = readFloat(object, "clearCoat", 0.0, 1.0);
     if (bumped) {
         surface.bump = readFloat(object, "bump", 0.0, 4.0);
     }
@@ -71,12 +72,16 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
 
     auto tiles = renderer.object("metresPerTile");
     const char* names[world::materialCount] = {"concrete", "carpet", "metal",
-                                               "glass",    "grass",  "gravel"};
+                                               "glass",    "grass",  "gravel",
+                                               "polished"};
     for (std::size_t i = 0; i < world::materialCount; ++i) {
         config.render.metresPerTile[i] = readFloat(tiles, names[i], 0.1, 100.0);
     }
     tiles.finish();
 
+    config.render.minRoughness = readFloat(renderer, "minRoughness", 0.05, 1.0);
+    config.render.clearCoatRoughness = readFloat(renderer, "clearCoatRoughness", 0.1, 1.0);
+    config.render.highlightLimit = readFloat(renderer, "highlightLimit", 0.05, 10.0);
     auto surfaces = renderer.object("surfaces");
     for (std::size_t i = 0; i < world::materialCount; ++i) {
         config.render.surfaces[i] = readSurface(surfaces, names[i], true);

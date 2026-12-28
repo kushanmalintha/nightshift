@@ -124,7 +124,16 @@ void Renderer::setLevel(const world::Level& level, std::span<const world::Light>
     std::array<MeshData, world::materialCount> meshes;
     for (const world::Box& box : level.boxes) {
         const auto material = static_cast<std::size_t>(box.material);
-        appendBox(meshes[material], box.center, box.size, settings_.metresPerTile[material]);
+        BoxFaces faces = BoxFaces::All;
+        if (box.material == world::Material::Polished) {
+            // Only floors are polished: the same slab is the ceiling of the floor below.
+            faces = BoxFaces::Top;
+            const auto plain = static_cast<std::size_t>(world::Material::Concrete);
+            appendBox(meshes[plain], box.center, box.size, settings_.metresPerTile[plain],
+                      glm::vec3(0.0f), BoxFaces::AllButTop);
+        }
+        appendBox(meshes[material], box.center, box.size, settings_.metresPerTile[material],
+                  glm::vec3(0.0f), faces);
     }
     for (std::size_t i = 0; i < staticBatches_.size(); ++i) {
         upload(staticBatches_[i], meshes[i]);
@@ -246,6 +255,9 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     glProgramUniform3fv(program, location("uCameraPosition"), 1, glm::value_ptr(camera.position));
     glProgramUniform1f(program, location("uAmbient"), ambient_);
     glProgramUniform1f(program, location("uEmissive"), settings_.emissiveStrength);
+    glProgramUniform1f(program, location("uMinRoughness"), settings_.minRoughness);
+    glProgramUniform1f(program, location("uCoatRoughness"), settings_.clearCoatRoughness);
+    glProgramUniform1f(program, location("uHighlightLimit"), settings_.highlightLimit);
     glProgramUniform3f(program, location("uTint"), 1.0f, 1.0f, 1.0f);
     glProgramUniform1f(program, location("uFalloff"), lighting_.falloffPerSquareMetre);
     glProgramUniform1f(program, location("uDepthBias"), settings_.shadows.depthBias);

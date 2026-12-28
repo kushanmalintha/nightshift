@@ -9,9 +9,9 @@ namespace ns::game {
 NoiseSettings parseNoiseSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 5) {
+    if (const int version = root.integer("version", 0, 1000000); version != 6) {
         throw core::ConfigError(
-            std::format("{}: version: expected 5, found {}", fileName, version));
+            std::format("{}: version: expected 6, found {}", fileName, version));
     }
 
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
@@ -35,7 +35,8 @@ NoiseSettings parseNoiseSettings(const nlohmann::json& json, const std::string& 
 
     auto surfaces = root.object("surfaceMultiplier");
     const char* names[world::materialCount] = {"concrete", "carpet", "metal",
-                                               "glass",    "grass",  "gravel"};
+                                               "glass",    "grass",  "gravel",
+                                               "polished"};
     for (std::size_t i = 0; i < world::materialCount; ++i) {
         settings.surfaceMultiplier[i] = read(surfaces, names[i], 0.0, 10.0);
     }

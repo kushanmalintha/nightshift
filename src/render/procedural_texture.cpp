@@ -71,6 +71,8 @@ Style styleFor(world::Material material) {
         return {{0.13f, 0.23f, 0.12f}, 6, 6, 0.10f, 96, 96, 0.22f, 0.22f, false};
     case world::Material::Gravel:
         return {{0.42f, 0.39f, 0.34f}, 4, 4, 0.06f, 40, 40, 0.30f, 0.20f, false};
+    case world::Material::Polished: // pale stone tiles with broad veins
+        return {{0.45f, 0.46f, 0.49f}, 9, 9, 0.13f, 48, 48, 0.04f, 0.03f, true};
     case world::Material::Count:
         break;
     }
@@ -132,7 +134,7 @@ MaterialMaps makeMaterialMaps(world::Material material, int size, std::uint64_t 
             // Darker spots are a little rougher than the pale ones.
             maps.surface.rgba.insert(maps.surface.rgba.end(),
                                      {unit(surface.roughness + (1.0f - shade) * 0.3f),
-                                      unit(surface.metallic), 0, 255});
+                                      unit(surface.metallic), unit(surface.clearCoat), 255});
         }
     }
 

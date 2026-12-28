@@ -14,7 +14,11 @@
     {"id": "roof", "label": "ROOF", "y": 8}
   ],
   "geometry": [
-    {"id": "ground", "type": "box", "pos": [0.0, -0.15, 0.0], "size": [56.3, 0.3, 48.3], "material": "concrete"},
+    {"id": "ground", "type": "box", "pos": [0.0, -0.15, 0.0], "size": [36.0, 0.3, 28.0], "material": "polished"},
+    {"id": "ground_out_s", "type": "box", "pos": [0.0, -0.15, -19.075], "size": [56.3, 0.3, 10.15], "material": "concrete"},
+    {"id": "ground_out_n", "type": "box", "pos": [0.0, -0.15, 19.075], "size": [56.3, 0.3, 10.15], "material": "concrete"},
+    {"id": "ground_out_w", "type": "box", "pos": [-23.075, -0.15, 0.0], "size": [10.15, 0.3, 28.0], "material": "concrete"},
+    {"id": "ground_out_e", "type": "box", "pos": [23.075, -0.15, 0.0], "size": [10.15, 0.3, 28.0], "material": "concrete"},
     {"id": "fence_w", "type": "box", "pos": [-28.0, 1.8, 0.0], "size": [0.3, 3.6, 48.3], "material": "metal"},
     {"id": "fence_e", "type": "box", "pos": [28.0, 1.8, 0.0], "size": [0.3, 3.6, 48.3], "material": "metal"},
     {"id": "fence_s", "type": "box", "pos": [0.0, 1.8, -24.0], "size": [56.3, 3.6, 0.3], "material": "metal"},

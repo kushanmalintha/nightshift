@@ -488,6 +488,7 @@ private:
         if (name == "glass") return Material::Glass;
         if (name == "grass") return Material::Grass;
         if (name == "gravel") return Material::Gravel;
+        if (name == "polished") return Material::Polished;
         fail(std::format("{}: unknown material \"{}\"", id, name));
     }
 

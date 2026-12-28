@@ -49,3 +49,20 @@ TEST_CASE("texture coordinates repeat every metresPerTile metres") {
     CHECK(span.x == doctest::Approx(2.0f));
     CHECK(span.y == doctest::Approx(1.0f));
 }
+
+TEST_CASE("a box can be split into its top and the rest") {
+    using ns::render::BoxFaces;
+    MeshData top;
+    MeshData rest;
+    ns::render::appendBox(top, {0, 0, 0}, {2, 2, 2}, 1.0f, glm::vec3(0.0f), BoxFaces::Top);
+    ns::render::appendBox(rest, {0, 0, 0}, {2, 2, 2}, 1.0f, glm::vec3(0.0f),
+                          BoxFaces::AllButTop);
+    CHECK(top.indices.size() == 6);
+    CHECK(rest.indices.size() == 30);
+    for (const auto& vertex : top.vertices) {
+        CHECK(vertex.normal.y == doctest::Approx(1.0f));
+    }
+    for (const auto& vertex : rest.vertices) {
+        CHECK(vertex.normal.y < 0.5f);
+    }
+}

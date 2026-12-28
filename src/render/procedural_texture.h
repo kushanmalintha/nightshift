@@ -19,13 +19,14 @@ struct SurfaceSettings {
     float roughness = 0.9f; // 0 a mirror, 1 matt
     float metallic = 0.0f;
     float bump = 0.0f;      // how deep its relief looks; 0 is flat
+    float clearCoat = 0.0f; // a glossy layer on top, 0 none to 1 full
 };
 
 // The maps of one material, all the same size and laid out alike.
 struct MaterialMaps {
     Image albedo;  // colour
     Image normal;  // which way each pixel faces, 0 to 255 for -1 to 1; z points out
-    Image surface; // red roughness, green metallic
+    Image surface; // red roughness, green metallic, blue clear coat
 };
 
 // The maps of a material, which tile without visible jumps. The same arguments always give
