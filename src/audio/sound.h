@@ -35,6 +35,8 @@ enum class Sound {
     JammerPulse,
     GrappleFire,
     SensorTrip,
+    RadioCheck,
+    RadioMissing,
     Alarm,     // loops
     Hum,       // loops
     Heartbeat, // loops

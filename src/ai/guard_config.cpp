@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <format>
+#include <set>
 
 namespace ns::ai {
 namespace {
@@ -103,6 +104,9 @@ GuardType readType(core::JsonObject& item) {
     offset.finish();
     light.finish();
 
+    if (item.has("radioIntervalSeconds")) {
+        type.radioIntervalSeconds = readFloat(item, "radioIntervalSeconds", 1.0, 3600.0);
+    }
     // Part of the format, used by later milestones.
     item.ignore({"health"});
     item.finish();
@@ -132,14 +136,41 @@ CameraType readCameraType(core::JsonObject& item) {
     return type;
 }
 
+// The fields of a type, laid over those of the type it inherits from.
+nlohmann::json inherited(const nlohmann::json& types, const std::string& name,
+                         const std::string& fileName, std::set<std::string>& chain) {
+    nlohmann::json own = types.at(name);
+    if (!own.contains("inherits")) {
+        return own;
+    }
+    const auto fail = [&](const char* problem) {
+        throw core::ConfigError(
+            std::format("{}: types.{}.inherits: {}", fileName, name, problem));
+    };
+    if (!own["inherits"].is_string()) {
+        fail("expected the name of a type");
+    }
+    const std::string base = own["inherits"].get<std::string>();
+    if (base == "camera" || !types.contains(base) || !types.at(base).is_object()) {
+        fail("no guard type of that name");
+    }
+    if (!chain.insert(name).second || chain.contains(base)) {
+        fail("goes round in a circle");
+    }
+    nlohmann::json merged = inherited(types, base, fileName, chain);
+    own.erase("inherits");
+    merged.merge_patch(own);
+    return merged;
+}
+
 } // namespace
 
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 6) {
+    if (const int version = root.integer("version", 0, 1000000); version != 7) {
         throw core::ConfigError(
-            std::format("{}: version: expected 6, found {}", fileName, version));
+            std::format("{}: version: expected 7, found {}", fileName, version));
     }
 
     GuardSettings settings;
@@ -157,7 +188,10 @@ GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& 
             settings.camera = readCameraType(item);
             continue;
         }
-        const GuardType type = readType(item);
+        std::set<std::string> chain;
+        const nlohmann::json whole = inherited(json.at("types"), name, fileName, chain);
+        core::JsonObject merged(whole, fileName, "types." + name, warnings);
+        const GuardType type = readType(merged);
         // A flashlight held outside the body could end up inside a wall.
         if (std::hypot(type.flashlight.forward, type.flashlight.right) > type.radius) {
             throw core::ConfigError(std::format(
@@ -179,6 +213,9 @@ GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& 
     settings.sensors.callRepeatSeconds = readFloat(sensors, "callRepeatSeconds", 0.1, 60.0);
     settings.sensors.tripSpeed = readFloat(sensors, "tripSpeed", 0.1, 100.0);
     sensors.finish();
+    auto radio = root.object("radio");
+    settings.radio.responders = radio.integer("responders", 0, 16);
+    radio.finish();
     root.finish();
     return settings;
 }

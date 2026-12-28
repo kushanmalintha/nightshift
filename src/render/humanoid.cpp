@@ -39,6 +39,7 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
                            glm::vec3(1.0f, 0.0f, 0.0f));
     };
 
+    const FigureColor uniform = figure.supervisor ? FigureColor::Officer : FigureColor::Uniform;
     const float hip = 0.47f * h;
     const float shoulder = 0.78f * h;
     for (const float side : {1.0f, -1.0f}) { // left, then right
@@ -47,14 +48,15 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
         add(leg, {0.0f, -hip + 0.04f, 0.04f}, {0.18f, 0.08f, 0.28f}, FigureColor::Gear);
     }
 
-    add(body, {0.0f, 0.635f * h, 0.0f}, {0.44f, 0.33f * h, 0.25f}, FigureColor::Uniform);
+    add(body, {0.0f, 0.635f * h, 0.0f}, {0.44f, 0.33f * h, 0.25f}, uniform);
     add(body, {0.0f, 0.49f * h, 0.0f}, {0.46f, 0.07f, 0.27f}, FigureColor::Gear); // belt
     add(body, {0.0f, 0.875f * h, 0.0f}, {0.23f, 0.13f * h, 0.23f}, FigureColor::Skin);
-    add(body, {0.0f, 0.96f * h, 0.02f}, {0.26f, 0.07f * h, 0.29f}, FigureColor::Gear); // cap
+    add(body, {0.0f, 0.96f * h, 0.02f}, {0.26f, 0.07f * h, 0.29f},
+        figure.supervisor ? FigureColor::Metal : FigureColor::Gear); // cap
 
     // The left arm swings freely, against the left leg.
     const glm::mat4 free = limb({0.285f, shoulder, 0.0f}, -figure.armDegrees);
-    add(free, {0.0f, -0.16f * h, 0.0f}, {0.12f, 0.32f * h, 0.14f}, FigureColor::Uniform);
+    add(free, {0.0f, -0.16f * h, 0.0f}, {0.12f, 0.32f * h, 0.14f}, uniform);
     add(free, {0.0f, -0.35f * h, 0.0f}, {0.09f, 0.1f, 0.1f}, FigureColor::Skin);
 
     // The right arm holds the flashlight: upper arm down, forearm reaching to it.
@@ -64,7 +66,7 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
     const glm::vec3 shoulderAt{-0.285f, shoulder, 0.0f};
     const glm::vec3 elbow{-0.285f, torchHeight, -0.04f};
     add(body, (shoulderAt + elbow) * 0.5f, {0.12f, shoulder - torchHeight + 0.08f, 0.14f},
-        FigureColor::Uniform);
+        uniform);
 
     const glm::vec3 hand{torchX, torchHeight, torchForward + 0.04f};
     const glm::vec3 forearm = hand - elbow;
@@ -72,7 +74,7 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
     const glm::mat4 reach =
         glm::rotate(glm::translate(body, elbow + forearm * 0.5f),
                     std::atan2(forearm.x, forearm.z), glm::vec3(0.0f, 1.0f, 0.0f));
-    add(reach, {0.0f, 0.0f, 0.0f}, {0.1f, 0.1f, length}, FigureColor::Uniform);
+    add(reach, {0.0f, 0.0f, 0.0f}, {0.1f, 0.1f, length}, uniform);
     add(body, hand, {0.09f, 0.09f, 0.09f}, FigureColor::Skin);
     add(body, {torchX, torchHeight, torchForward + 0.13f}, {0.07f, 0.07f, 0.14f},
         FigureColor::Gear);
@@ -104,6 +106,7 @@ Image makeFigurePalette() {
         {255, 66, 52, 0},     // a camera's lamp, glowing
         {90, 255, 150, 0},    // a button or a camera turned off, glowing
         {255, 170, 40, 0},    // anchors, sensor spaces and jammed cameras, glowing
+        {124, 46, 54, 255},   // a supervisor's uniform
     }};
     Image image{count, 1, {}};
     for (const auto& color : colors) {

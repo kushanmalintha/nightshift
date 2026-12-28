@@ -33,6 +33,11 @@ void HudTracker::update(float stepSeconds, const HudInput& input) {
     }
     state_.checkpointMessage = messageLeft_ > 0.0f;
     messageLeft_ = std::max(0.0f, messageLeft_ - stepSeconds);
+    if (input.missedCheckIn) {
+        radioLeft_ = timings_.messageSeconds;
+    }
+    state_.missedCheckInMessage = radioLeft_ > 0.0f;
+    radioLeft_ = std::max(0.0f, radioLeft_ - stepSeconds);
     state_.seconds += stepSeconds;
 }
 

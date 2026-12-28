@@ -61,3 +61,21 @@ TEST_CASE("the checkpoint message stays a moment") {
     }
     CHECK_FALSE(tracker.state().checkpointMessage);
 }
+
+TEST_CASE("a missed check-in is announced for a while") {
+    HudTimings timings;
+    timings.messageSeconds = 1.0f;
+    HudTracker tracker(timings);
+    tracker.update(0.1f, {});
+    CHECK_FALSE(tracker.state().missedCheckInMessage);
+
+    HudInput missed;
+    missed.missedCheckIn = true;
+    tracker.update(0.1f, missed);
+    CHECK(tracker.state().missedCheckInMessage);
+    CHECK_FALSE(tracker.state().checkpointMessage);
+    for (int i = 0; i < 12; ++i) {
+        tracker.update(0.1f, {});
+    }
+    CHECK_FALSE(tracker.state().missedCheckInMessage);
+}

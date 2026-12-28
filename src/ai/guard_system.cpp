@@ -12,6 +12,9 @@
 namespace ns::ai {
 namespace {
 
+// Ticks of 1/60 s do not add up exactly: a timer this close to its end has ended.
+constexpr float slack = 1e-3f;
+
 // Lamps use the first streams of the level seed; guards take these.
 constexpr std::uint64_t guardStream = 1000;
 
@@ -25,7 +28,7 @@ bool sameGrid(const world::NavGrid& grid, const world::NavSettings& settings) {
 
 GuardSystem::GuardSystem(const world::Level& level, const GuardSettings& settings,
                          const world::World& world, core::Logger& log)
-    : log_(log), avoidance_(settings.avoidance) {
+    : log_(log), avoidance_(settings.avoidance), radio_(settings.radio) {
     std::vector<world::Aabb> doorways;
     for (std::size_t i = 0; i < world.doorCount(); ++i) {
         doorways.push_back(world.doorway(i));
@@ -123,7 +126,61 @@ GuardReport GuardSystem::update(world::World& world, const world::Capsule& playe
             }
         }
     }
+    radio(stepSeconds, report);
     return report;
+}
+
+void GuardSystem::radio(float stepSeconds, GuardReport& report) {
+    radioLeft_.resize(guards_.size(), 0.0f);
+    reported_.resize(guards_.size(), false);
+    for (std::size_t i = 0; i < guards_.size(); ++i) {
+        const float interval = guards_[i].type().radioIntervalSeconds;
+        if (interval <= 0.0f || guards_[i].out()) {
+            continue;
+        }
+        if (radioLeft_[i] <= 0.0f) {
+            radioLeft_[i] = interval; // its first tick
+        }
+        radioLeft_[i] -= stepSeconds;
+        if (radioLeft_[i] <= slack) {
+            radioLeft_[i] += interval;
+            report.checkIns.push_back(guards_[i].capsule().feet);
+        }
+    }
+    if (report.checkIns.empty()) {
+        return;
+    }
+    std::vector<bool> sent(guards_.size(), false);
+    for (std::size_t i = 0; i < guards_.size(); ++i) {
+        if (guards_[i].out() && !reported_[i]) {
+            reported_[i] = true;
+            ++report.missing;
+            searchFor(i, sent);
+        }
+    }
+}
+
+void GuardSystem::searchFor(std::size_t missing, std::vector<bool>& sent) {
+    const std::vector<world::Waypoint>& route = guards_[missing].spawn().route;
+    // Nobody knows where the body is: only where that guard was meant to be.
+    const auto distance = [&](std::size_t guard) {
+        const glm::vec3 to = route.front().position - guards_[guard].capsule().feet;
+        return std::hypot(to.x, to.z) + 2.0f * std::abs(to.y);
+    };
+    std::vector<std::size_t> free;
+    for (std::size_t i = 0; i < guards_.size(); ++i) {
+        const Guard& guard = guards_[i];
+        if (!guard.out() && !sent[i] && !guard.called() && guard.state() != AlertState::Alert) {
+            free.push_back(i);
+        }
+    }
+    std::stable_sort(free.begin(), free.end(),
+                     [&](std::size_t a, std::size_t b) { return distance(a) < distance(b); });
+    const std::size_t count = std::min(free.size(), static_cast<std::size_t>(radio_.responders));
+    for (std::size_t i = 0; i < count; ++i) {
+        guards_[free[i]].call(route[i % route.size()].position);
+        sent[free[i]] = true;
+    }
 }
 
 void GuardSystem::call(const glm::vec3& point, float radius) {

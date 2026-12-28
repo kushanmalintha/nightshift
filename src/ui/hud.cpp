@@ -485,6 +485,10 @@ void drawMap(render::Canvas& canvas, const game::HudState& state, const HudConfi
             cone(guard, colour);
         }
         arrow(canvas, put(guard.position), guard.yawDegrees, std::max(3.0f, at(6)), colour);
+        if (guard.supervisor) { // ringed, so that the one with the radio can be picked out
+            canvas.ring(put(guard.position), std::max(5.0f, at(9)), std::max(6.0f, at(11)),
+                        1.0f, colour);
+        }
     }
     if (map.goal) {
         const glm::vec2 goal = put(*map.goal);
@@ -770,6 +774,11 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
         const float scale = scaleFor(height);
         centredText(canvas, static_cast<float>(width) / 2.0f, std::round(150 * scale),
                     "CHECKPOINT REACHED", pixelFor(2, scale), labelSpacing, config.accent);
+    }
+    if (state.missedCheckInMessage) {
+        const float scale = scaleFor(height);
+        centredText(canvas, static_cast<float>(width) / 2.0f, std::round(185 * scale),
+                    "GUARD MISSED CHECK-IN", pixelFor(2, scale), labelSpacing, config.warning);
     }
     if (state.failure != game::Failure::None) {
         drawFailure(canvas, state.failure, config, width, height);

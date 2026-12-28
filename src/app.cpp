@@ -896,7 +896,7 @@ std::vector<render::Figure> App::guardFigures(float alpha) const {
                            condition == ai::GuardCondition::Down,
                            condition == ai::GuardCondition::Carried ||
                                condition == ai::GuardCondition::Hidden,
-                           !guard.out()});
+                           !guard.out(), type.radioIntervalSeconds > 0.0f});
     }
     return figures;
 }

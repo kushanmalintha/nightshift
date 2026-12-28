@@ -10,6 +10,7 @@ add_executable(nightshift_tests
     test_ai_alert.cpp
     test_ai_guard.cpp
     test_ai_path.cpp
+    test_ai_radio.cpp
     test_ai_senses.cpp
     test_ai_states.cpp
     test_audio_mix.cpp

@@ -112,6 +112,8 @@ public:
 
     // Another guard says the player is there. Acted on at the next update.
     void call(const glm::vec3& point) { call_ = point; }
+    // Somebody has called it and it has not yet acted on that.
+    bool called() const { return call_.has_value(); }
     // Alerted, with the player in view this tick.
     bool seesPlayer() const { return seesPlayer_; }
     // Where this guard is telling the others the player is, this tick.

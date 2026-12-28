@@ -38,6 +38,8 @@
     "jammerPulse": { "volume": 0.45, "rangeMetres": 8 },
     "grappleFire": { "volume": 0.6, "rangeMetres": 14 },
     "sensorTrip": { "volume": 0.65, "rangeMetres": 24 },
+    "radioCheck": { "volume": 0.5, "rangeMetres": 22 },
+    "radioMissing": { "volume": 0.6, "rangeMetres": 0 },
     "alarm": { "volume": 0.3, "rangeMetres": 0 },
     "hum": { "volume": 0.22, "rangeMetres": 0 },
     "heartbeat": { "volume": 0.7, "rangeMetres": 0 }

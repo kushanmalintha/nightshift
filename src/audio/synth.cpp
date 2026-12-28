@@ -230,6 +230,22 @@ std::vector<float> synthesize(Sound sound, int sampleRate, std::uint64_t seed) {
             .tone(0.14f, 0.09f, 1900, 1900, 0.55f, 2)
             .tone(0.28f, 0.12f, 2350, 2350, 0.6f, 6)
             .take();
+    case Sound::RadioCheck: // a squelch, two flat tones and a squelch
+        return make(0.5f)
+            .noise(0, 0.05f, 1200, 4000, 0.45f, 20)
+            .tone(0.07f, 0.12f, 980, 980, 0.35f, 2)
+            .tone(0.22f, 0.12f, 1310, 1310, 0.35f, 2)
+            .noise(0.07f, 0.3f, 1500, 3500, 0.07f, 1)
+            .noise(0.39f, 0.06f, 1200, 4000, 0.45f, 25)
+            .take();
+    case Sound::RadioMissing: // the same channel, calling again and again, falling
+        return make(0.9f)
+            .noise(0, 0.05f, 1200, 4000, 0.45f, 20)
+            .tone(0.08f, 0.16f, 1310, 1310, 0.45f, 2)
+            .tone(0.30f, 0.16f, 1310, 1310, 0.45f, 2)
+            .tone(0.52f, 0.28f, 980, 740, 0.5f, 3)
+            .noise(0.08f, 0.7f, 1500, 3500, 0.08f, 1)
+            .take();
     case Sound::Alarm: // two tones, a second round, whole cycles in each half
         return make(1.0f)
             .tone(0.0f, 0.5f, 700, 700, 0.5f, 0)

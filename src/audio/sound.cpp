@@ -13,7 +13,8 @@ std::string_view soundName(Sound sound) {
         "takedown",         "bodyDrop",       "locker",        "terminalBeep",
         "terminalDone",     "guardNotice",    "guardAlert",    "blow",
         "smokeBurst",       "jammerPulse",    "grappleFire",   "sensorTrip",
-        "alarm",            "hum",            "heartbeat"};
+        "radioCheck",       "radioMissing",   "alarm",         "hum",
+        "heartbeat"};
     const auto index = static_cast<std::size_t>(sound);
     return index < soundCount ? names[index] : std::string_view{};
 }

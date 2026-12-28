@@ -99,6 +99,7 @@ struct GuardType {
     float walkWithinDegrees = 0.0f; // turns on the spot until facing this close to the way
     float doorReach = 0.0f;         // how far ahead a closed door is opened
     float retrySeconds = 0.0f;      // before another try when the way is blocked
+    float radioIntervalSeconds = 0.0f; // a supervisor checks in this often; 0 for none
     WalkAnimation animation;
     FlashlightSettings flashlight;
 };
@@ -112,6 +113,11 @@ struct CameraType {
     float holdSeconds = 0.0f;  // the alarm it raises lasts this long after losing sight
     float callRadius = 0.0f;   // guards this near are called
     float callRepeatSeconds = 1.0f;
+};
+
+// What happens when a supervisor's check-in finds a guard missing.
+struct RadioSettings {
+    int responders = 0; // the nearest guards sent to where the missing one patrolled
 };
 
 // How guards keep out of each other's way.
@@ -128,6 +134,7 @@ struct GuardSettings {
     std::optional<CameraType> camera;
     AlarmSettings alarm;
     SensorSettings sensors;
+    RadioSettings radio;
 };
 
 // Throws core::ConfigError for missing or unusable fields.

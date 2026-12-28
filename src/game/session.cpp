@@ -149,11 +149,17 @@ void Session::tick(const TickInput& input, float stepSeconds) {
     const ai::SightTarget target{here.feet, here.height, here.moving, visibility_,
                                  settings_.player.visibility.sampleHeights};
     const std::vector<ai::BodyTarget> lying = bodies();
-    const float struck =
-        guards_
-            .update(world_, player_.capsule(), settings_.player.gravity, stepSeconds,
-                    {hiding() ? nullptr : &target, noises_, settings_.noise.sound, lying})
-            .damage;
+    const ai::GuardReport report =
+        guards_.update(world_, player_.capsule(), settings_.player.gravity, stepSeconds,
+                       {hiding() ? nullptr : &target, noises_, settings_.noise.sound, lying});
+    const float struck = report.damage;
+    for (const glm::vec3& at : report.checkIns) {
+        cue(audio::Sound::RadioCheck, at + glm::vec3(0.0f, here.height * 0.8f, 0.0f));
+    }
+    if (report.missing > 0) {
+        log_.info("Radio check: {} guards missing", report.missing);
+        cue(audio::Sound::RadioMissing, player_.eyePosition(1.0f));
+    }
     if (struck > 0.0f) {
         cue(audio::Sound::Blow, player_.eyePosition(1.0f));
     }
@@ -177,7 +183,8 @@ void Session::tick(const TickInput& input, float stepSeconds) {
                           : !frozen_ && player_.running() ? Stance::Running
                                                           : Stance::Standing;
     hud_.update(stepSeconds, {visibility_, noiseMetres_, !frozen_ && player_.landed(), stance,
-                              damage, checkpointReached, gadgetNoise_ > 0.0f});
+                              damage, checkpointReached, gadgetNoise_ > 0.0f,
+                              report.missing > 0});
 }
 
 std::vector<ai::BodyTarget> Session::bodies() const {

@@ -25,6 +25,7 @@ enum class FigureColor {
     Red,
     Green,
     Amber,
+    Officer, // a supervisor's uniform
     Count
 };
 
@@ -39,6 +40,7 @@ struct Figure {
     bool lying = false;      // unconscious, face down, the middle of the body at feet
     bool hidden = false;     // not to be drawn: carried off or in a locker
     bool torchOn = true;
+    bool supervisor = false; // another uniform and a pale cap, to be told from the others
 };
 
 struct FigurePart {

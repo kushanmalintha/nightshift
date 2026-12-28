@@ -10,6 +10,8 @@ namespace ns::ai {
 // What the guards did during one tick.
 struct GuardReport {
     float damage = 0.0f; // dealt to the player
+    std::vector<glm::vec3> checkIns; // where supervisors radioed from
+    int missing = 0;                 // guards those check-ins have just found missing
 };
 
 // All the guards of a level and the navigation grids they walk on.
@@ -35,11 +37,15 @@ public:
     struct Saved {
         std::vector<Guard> guards;
         std::vector<SecurityCamera> cameras;
+        std::vector<float> radioLeft;
+        std::vector<bool> reported;
     };
-    Saved save() const { return {guards_, cameras_}; }
+    Saved save() const { return {guards_, cameras_, radioLeft_, reported_}; }
     void restore(Saved saved) {
         guards_ = std::move(saved.guards);
         cameras_ = std::move(saved.cameras);
+        radioLeft_ = std::move(saved.radioLeft);
+        reported_ = std::move(saved.reported);
     }
 
     std::span<const SecurityCamera> cameras() const { return cameras_; }
@@ -61,11 +67,17 @@ public:
     std::vector<world::Aabb> shadowBoxes() const;
 
 private:
+    // Supervisors check in, and whoever does not answer is searched for.
+    void radio(float stepSeconds, GuardReport& report);
+    void searchFor(std::size_t missing, std::vector<bool>& sent);
     // Steps guards round and apart from each other.
     void avoid(const world::World& world, float gravity, float stepSeconds);
 
     core::Logger& log_;
     AvoidanceSettings avoidance_;
+    RadioSettings radio_;
+    std::vector<float> radioLeft_; // per guard: until a supervisor's next check-in
+    std::vector<bool> reported_;   // per guard: already found missing
     std::vector<SecurityCamera> cameras_;
     std::vector<Guard> guards_;
     std::vector<Guard> reserve_; // every reinforcement of the level, as it arrives
