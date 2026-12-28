@@ -5,9 +5,9 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: none. Every milestone of the roadmap, M0 to M14, is done
-- State: 1.0.1 is ready to be published
+- State: 1.0.1 is published: https://github.com/kushanmalintha/nightshift/releases/tag/v1.0.1
 - Last updated: 2026-12-29
-- Version: 1.0.1. `v1.0.0` and `v1.0.1` are tagged and pushed; no release has been published. The program, `.pdb` and zip of each are kept in `build/releases/`, which git ignores
+- Version: 1.0.1. `v1.0.0` and `v1.0.1` are tagged and pushed; only 1.0.1 has a release. The program, `.pdb` and zip of each are kept in `build/releases/`, which git ignores
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
 - Tests: 463 of 463 pass in debug and release
 
@@ -36,7 +36,7 @@ Nothing.
 
 ## Next step
 
-The user publishes 1.0.1 on GitHub. Still worth doing first: running the zip on another computer (K-041), playing a mission on Easy or Hard (K-039) and listening to the sound (K-037). After that, work comes from what players report, the open issues below or the parking lot of `docs/ROADMAP.md`.
+Still untried by anyone: running the zip on another computer (K-041), playing a mission on Easy or Hard (K-039) and listening to the sound (K-037). Fixes go into a new version, not into the 1.0.1 tag. Otherwise work comes from what players report, the open issues below or the parking lot of `docs/ROADMAP.md`.
 
 ## Known issues
 
@@ -91,6 +91,10 @@ The user publishes 1.0.1 on GitHub. Still worth doing first: running the zip on 
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-29: 1.0.1 published
+- The user asked for 1.0.1 to be published on GitHub. Done with the GitHub CLI, installed with winget for this and signed in by the user.
+- Checked: the zip downloads without signing in and fits its checksum. The line ending in the `.sha256` file was changed first, because `sha256sum -c` could not read the one CPack writes.
 
 ### 2026-12-29: M14 accepted
 - The user asked for M14 to be marked done (D-094). That finishes the roadmap.
