@@ -4,8 +4,8 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M14: Release preparation**
-- State: built and checked; the user has not yet tried the zip
+- Current milestone: none. Every milestone of the roadmap, M0 to M14, is done
+- State: 1.0.1 is ready to be published
 - Last updated: 2026-12-29
 - Version: 1.0.1. `v1.0.0` and `v1.0.1` are tagged and pushed; no release has been published. The program, `.pdb` and zip of each are kept in `build/releases/`, which git ignores
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
@@ -28,15 +28,15 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M12 Missions 4 to 6
 - [x] M12.5 Visual upgrade
 - [x] M13 Progression and polish
-- [ ] M14 Release preparation
+- [x] M14 Release preparation
 
 ## In progress
 
-M14 is built and waits to be tried.
+Nothing.
 
 ## Next step
 
-The user tries the zip, best of all on another computer (K-041), plays a mission on Easy or Hard (K-039) and listens to the sound (K-037). Then M14 is accepted and the zip can be given out. Publishing a release on GitHub is the user's to do. K-024, leaning, is in no milestone.
+The user publishes 1.0.1 on GitHub. Still worth doing first: running the zip on another computer (K-041), playing a mission on Easy or Hard (K-039) and listening to the sound (K-037). After that, work comes from what players report, the open issues below or the parking lot of `docs/ROADMAP.md`.
 
 ## Known issues
 
@@ -91,6 +91,10 @@ The user tries the zip, best of all on another computer (K-041), plays a mission
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-29: M14 accepted
+- The user asked for M14 to be marked done (D-094). That finishes the roadmap.
+- K-037, K-039 and K-041 stay open: nobody has reported on the sound, on Easy and Hard, or on the zip on another computer.
 
 ### 2026-12-29: an icon, for 1.0.1
 - `packaging/make_icon.cpp` draws the icon during the build, in nine sizes: a lamp's cone of light and a figure just outside it, a design the user approved (D-093, K-042). Explorer and the game's window both show it.

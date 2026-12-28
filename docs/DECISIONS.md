@@ -745,3 +745,11 @@ Context: The program had the plain Windows icon (K-042), and all art has to come
 Decision: A small program, `nightshift_icon`, draws the icon and writes the `.ico` as part of the build. Each size is drawn for itself, and those up to 32 pixels leave out the fine parts. The resource is called `GLFW_ICON`, which GLFW looks for, so the window gets it with no code in the game.
 Alternatives: Setting the window's icon in the game as well (more code for the same picture); keeping a finished `.ico` in the repository.
 Consequences: The picture is changed in `packaging/make_icon.cpp`.
+
+## D-094: M14 is accepted
+Date: 2026-12-29
+Status: Accepted
+Context: M14 was built, checked and tagged as 1.0.0 and 1.0.1.
+Decision: The user asked for M14 to be marked done.
+Alternatives: None.
+Consequences: The roadmap is finished. K-037, K-039 and K-041 are still open, so Hard, the sound and other computers may bring changes in a later version.

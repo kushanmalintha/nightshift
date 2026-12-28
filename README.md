@@ -131,7 +131,7 @@ These are the keys the game comes with. Movement, actions and the gadget slots c
 | Missions 4 to 6 (M12) | Done |
 | Visual upgrade: PBR, clear coat, bloom, colour grading (M12.5) | Done |
 | Settings, accessibility, shop, difficulty and performance (M13) | Done |
-| Release preparation (M14) | Done, to be tried |
+| Release preparation (M14) | Done |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for every milestone and [docs/PROGRESS.md](docs/PROGRESS.md) for the current state.
 
