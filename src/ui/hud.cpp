@@ -313,6 +313,9 @@ constexpr GadgetIcon smokeIcon{"......##...", ".....#..##.", "....#......", "..#
 constexpr GadgetIcon jammerIcon{"#....#....#", ".#...#...#.", "..#..#..#..", "...#.#.#...",
                                 "....###....", "...#####...", "...#...#...", "...#.#.#...",
                                 "...#...#...", "...#.#.#...", "...#####..."};
+constexpr GadgetIcon gasIcon{".....##....", "....#..#...", "...####....", "..#....#...",
+                             ".#......#..", ".#.#..#.#..", ".#..##..#..", ".#.#..#.#..",
+                             ".#......#..", "..#....#...", "...####...."};
 
 // What to do, top left (section 3.1).
 void drawObjectives(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
@@ -484,7 +487,15 @@ void drawMap(render::Canvas& canvas, const game::HudState& state, const HudConfi
         if (guard.cone) {
             cone(guard, colour);
         }
-        arrow(canvas, put(guard.position), guard.yawDegrees, std::max(3.0f, at(6)), colour);
+        if (guard.dog) { // a diamond, not an arrow
+            const glm::vec2 middle = put(guard.position);
+            const float half = std::max(3.0f, at(5));
+            canvas.quad({middle - glm::vec2(0.0f, half), middle + glm::vec2(half, 0.0f),
+                         middle + glm::vec2(0.0f, half), middle - glm::vec2(half, 0.0f)},
+                        {colour, colour, colour, colour});
+        } else {
+            arrow(canvas, put(guard.position), guard.yawDegrees, std::max(3.0f, at(6)), colour);
+        }
         if (guard.supervisor) { // ringed, so that the one with the radio can be picked out
             canvas.ring(put(guard.position), std::max(5.0f, at(9)), std::max(6.0f, at(11)),
                         1.0f, colour);
@@ -720,7 +731,7 @@ void drawFailure(render::Canvas& canvas, game::Failure failure, const HudConfig&
 void drawGadgetIcon(render::Canvas& canvas, game::Gadget gadget, float x, float y, float pixel,
                     const glm::vec4& colour) {
     constexpr std::array<const GadgetIcon*, game::gadgetCount> icons{
-        &batonIcon, &pistolIcon, &coinIcon, &pickIcon, &hookIcon, &smokeIcon, &jammerIcon};
+        &batonIcon, &pistolIcon, &coinIcon, &pickIcon, &hookIcon, &smokeIcon, &jammerIcon, &gasIcon};
     if (gadget >= game::Gadget::Count) {
         return;
     }

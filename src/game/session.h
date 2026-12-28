@@ -83,6 +83,7 @@ struct Kit {
     std::array<float, gadgetCount> cooldownFull{};
     std::vector<Coin> coins; // in the air
     std::vector<Coin> bombs; // smoke bombs in the air
+    std::vector<Coin> grenades; // sleep grenades in the air
     std::optional<Pull> pull;
     std::vector<bool> usedTerminals;
     std::vector<bool> fullLockers;
@@ -169,6 +170,8 @@ private:
     void shootDart();
     void throwCoin();
     void throwSmoke();
+    void throwGas();
+    void updateGas(); // puts to sleep whoever the gas reaches
     Coin thrown(float speed, float lifetime) const; // from the hand, where the player looks
     void updatePull(float stepSeconds);
     void updateSecurity(float moved, float stepSeconds);

@@ -49,6 +49,17 @@ struct JammerSettings {
     float cooldownSeconds = 0.0f;
 };
 
+// A grenade that leaves a cloud of gas. Whoever it reaches falls asleep; the player is immune.
+struct GasSettings {
+    float throwSpeed = 0.0f;
+    float cooldownSeconds = 0.0f;
+    float lifetimeSeconds = 0.0f; // a grenade that never lands is forgotten
+    float radius = 0.0f;          // of the cloud
+    float seconds = 0.0f;         // that the gas goes on working
+    float sleepSeconds = 0.0f;    // from breathing it until the guard drops
+    float riseMetres = 0.0f;      // of the cloud's middle above where the grenade burst
+};
+
 struct GrappleSettings {
     float range = 0.0f;           // from the eye to the anchor
     float aimDegrees = 0.0f;      // the anchor this near the middle of the view
@@ -65,6 +76,7 @@ struct GadgetSettings {
     CoinSettings coin;
     SmokeSettings smoke;
     JammerSettings jammer;
+    GasSettings gas;
     GrappleSettings grapple;
 };
 

@@ -204,6 +204,17 @@ std::string_view medalName(std::string_view id) {
     return id == "underTime" ? "Under target time" : id;
 }
 
+bool isDog(const world::GuardSpawn& guard, const MenuContext& context) {
+    return std::find(context.dogTypes.begin(), context.dogTypes.end(), guard.type) !=
+           context.dogTypes.end();
+}
+
+std::size_t peopleOn(const world::Level& level, const MenuContext& context) {
+    return static_cast<std::size_t>(std::count_if(
+        level.guards.begin(), level.guards.end(),
+        [&](const world::GuardSpawn& guard) { return !isDog(guard, context); }));
+}
+
 std::vector<Rect> mainMenu(Page& page, const Flow& flow, const MenuContext& context) {
     page.backdrop();
     page.text(96, 150, "NIGHTSHIFT", 14, textPrimary, 1);
@@ -285,7 +296,7 @@ std::vector<Rect> missionList(Page& page, const Flow& flow, const MenuContext& c
         const std::string under =
             !item.enabled ? "Finish the job before it"
             : done        ? "Best " + clockTime(record->second.bestTimeSeconds)
-                          : std::format("{} guards on site", level.guards.size());
+                          : std::format("{} guards on site", peopleOn(level, context));
         page.textRight(1512, top + 58, under, 1.6f, textSecondary);
         if (focused) {
             page.focusRing(77, top, 1459, 92);
@@ -296,12 +307,17 @@ std::vector<Rect> missionList(Page& page, const Flow& flow, const MenuContext& c
 }
 
 // The building cut through, with who and what is on each floor (section 4).
-void drawSection(Page& page, const Flow& flow, const world::Level& level) {
+void drawSection(Page& page, const Flow& flow, const world::Level& level,
+                 const MenuContext& context) {
     constexpr float left = 640, top = 56, wide = 896, tall = 722;
     constexpr float slabLeft = 756, slabRight = 1518, rowsTop = 112, rowsBottom = 764;
     page.panel(left, top, wide, tall);
+    const std::size_t people = peopleOn(level, context);
+    const std::size_t dogs = level.guards.size() - people;
+    const std::string dogWords =
+        dogs == 0 ? std::string{} : std::format(", {} DOG{}", dogs, dogs == 1 ? "" : "S");
     page.text(660, 76,
-              std::format("BUILDING SECTION // {} GUARDS ON SITE", level.guards.size()), 1.6f,
+              std::format("BUILDING SECTION // {} GUARDS{} ON SITE", people, dogWords), 1.6f,
               textMuted, spaced);
     page.diamond(1258, 82, 7, page.config.warning);
     page.text(1272, 76, "TARGET", 1.6f, textMuted, spaced);
@@ -337,8 +353,9 @@ void drawSection(Page& page, const Flow& flow, const world::Level& level) {
         const float rowTop = middle(i) - rowHeight / 2.0f + 4.0f;
         page.panel(slabLeft, rowTop, slabRight - slabLeft, rowHeight - 8.0f, slabFill);
         const auto count = std::count_if(
-            level.guards.begin(), level.guards.end(),
-            [&](const world::GuardSpawn& guard) { return floorOf(guard.position.y) == i; });
+            level.guards.begin(), level.guards.end(), [&](const world::GuardSpawn& guard) {
+                return floorOf(guard.position.y) == i && !isDog(guard, context);
+            });
         page.text(slabLeft + 10, rowTop + 10,
                   std::format("{} GUARD{}", count, count == 1 ? "" : "S"), 1.6f,
                   count > 0 ? page.config.danger : textMuted, spaced);
@@ -354,8 +371,10 @@ void drawSection(Page& page, const Flow& flow, const world::Level& level) {
     }
 
     for (const world::GuardSpawn& guard : level.guards) {
-        page.dot(across(guard.position.x), middle(floorOf(guard.position.y)) + 8, 6,
-                 page.config.danger);
+        // A dog is a smaller dot, a little lower.
+        const bool dog = isDog(guard, context);
+        page.dot(across(guard.position.x), middle(floorOf(guard.position.y)) + (dog ? 22.0f : 8.0f),
+                 dog ? 3.0f : 6.0f, page.config.danger);
     }
 
     const auto target =
@@ -465,7 +484,7 @@ std::vector<Rect> briefing(Page& page, const Flow& flow, const MenuContext& cont
             rects.push_back(page.rect(77, top, 520, 62));
         }
     }
-    drawSection(page, flow, level);
+    drawSection(page, flow, level, context);
     return rects;
 }
 
@@ -476,6 +495,7 @@ int carriedCount(const game::CarryLimits& limits, Gadget gadget) {
     case Gadget::Lockpick: return limits.lockpicks;
     case Gadget::SmokeBomb: return limits.smokeBombs;
     case Gadget::Jammer: return limits.jammers;
+    case Gadget::SleepGrenade: return limits.sleepGrenades;
     default: return -1;
     }
 }

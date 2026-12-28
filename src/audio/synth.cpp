@@ -111,6 +111,16 @@ std::vector<float> synthesize(Sound sound, int sampleRate, std::uint64_t seed) {
     case Sound::FootstepGlass:
         return make(0.14f).noise(0, 0.14f, 1500, 6000, 0.6f, 40).tone(0, 0.1f, 2300, 2300, 0.15f, 35)
             .take();
+    case Sound::FootstepGrass: // a soft swish
+        return make(0.2f).noise(0, 0.2f, 700, 2600, 0.55f, 22).noise(0, 0.1f, 60, 300, 0.5f, 35)
+            .take();
+    case Sound::FootstepGravel: // small stones, one after another
+        return make(0.24f)
+            .noise(0.0f, 0.05f, 900, 6000, 0.9f, 60)
+            .noise(0.045f, 0.05f, 1300, 7000, 0.7f, 65)
+            .noise(0.095f, 0.09f, 700, 5000, 0.6f, 35)
+            .noise(0, 0.2f, 100, 900, 0.5f, 25)
+            .take();
     case Sound::Land:
         return make(0.3f).noise(0, 0.3f, 40, 900, 1.0f, 18).tone(0, 0.25f, 90, 45, 0.7f, 14).take();
     case Sound::DoorOpen:
@@ -245,6 +255,26 @@ std::vector<float> synthesize(Sound sound, int sampleRate, std::uint64_t seed) {
             .tone(0.30f, 0.16f, 1310, 1310, 0.45f, 2)
             .tone(0.52f, 0.28f, 980, 740, 0.5f, 3)
             .noise(0.08f, 0.7f, 1500, 3500, 0.08f, 1)
+            .take();
+    case Sound::DogBark: // two short barks, falling
+        return make(0.55f)
+            .tone(0.0f, 0.13f, 620, 330, 0.7f, 12)
+            .tone(0.0f, 0.13f, 930, 500, 0.35f, 14)
+            .noise(0.0f, 0.12f, 500, 3500, 0.6f, 22)
+            .tone(0.24f, 0.16f, 560, 280, 0.75f, 11)
+            .tone(0.24f, 0.16f, 840, 420, 0.35f, 13)
+            .noise(0.24f, 0.15f, 500, 3000, 0.6f, 20)
+            .take();
+    case Sound::DogGrowl: // low and rough
+        return make(0.9f)
+            .tone(0, 0.85f, 92, 104, 0.6f, 1.5f)
+            .tone(0, 0.85f, 137, 151, 0.35f, 2)
+            .noise(0, 0.85f, 60, 420, 0.7f, 1.5f)
+            .take();
+    case Sound::SleepGas: // a long soft hiss
+        return make(1.8f)
+            .noise(0, 0.05f, 300, 2000, 0.6f, 40)
+            .noise(0.02f, 1.75f, 2000, 7000, 0.35f, 1.6f)
             .take();
     case Sound::Alarm: // two tones, a second round, whole cycles in each half
         return make(1.0f)

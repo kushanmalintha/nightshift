@@ -7,7 +7,7 @@ namespace {
 
 constexpr std::array<const char*, gadgetCount> ids{"stunBaton", "dartPistol", "coin",
                                                    "lockpick",  "grapple",    "smokeBomb",
-                                                   "jammer"};
+                                                   "jammer",    "sleepGrenade"};
 
 } // namespace
 
@@ -30,6 +30,7 @@ Inventory::Inventory(const CarryLimits& limits) {
     limits_[static_cast<std::size_t>(Gadget::Lockpick)] = limits.lockpicks;
     limits_[static_cast<std::size_t>(Gadget::SmokeBomb)] = limits.smokeBombs;
     limits_[static_cast<std::size_t>(Gadget::Jammer)] = limits.jammers;
+    limits_[static_cast<std::size_t>(Gadget::SleepGrenade)] = limits.sleepGrenades;
     counts_ = limits_;
 }
 

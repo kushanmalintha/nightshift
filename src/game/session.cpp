@@ -131,6 +131,7 @@ void Session::tick(const TickInput& input, float stepSeconds) {
     }
     updateBusy(input, stepSeconds);
     updateCoins(stepSeconds);
+    updateGas();
 
     std::vector<world::Capsule> blockers{player_.capsule()};
     for (const ai::Guard& guard : guards_.guards()) {
@@ -153,6 +154,9 @@ void Session::tick(const TickInput& input, float stepSeconds) {
         guards_.update(world_, player_.capsule(), settings_.player.gravity, stepSeconds,
                        {hiding() ? nullptr : &target, noises_, settings_.noise.sound, lying});
     const float struck = report.damage;
+    for (const glm::vec3& at : report.barks) {
+        cue(audio::Sound::DogBark, at);
+    }
     for (const glm::vec3& at : report.checkIns) {
         cue(audio::Sound::RadioCheck, at + glm::vec3(0.0f, here.height * 0.8f, 0.0f));
     }
@@ -266,7 +270,9 @@ void Session::updateMission(float stepSeconds, bool& checkpointReached) {
     }
 
     const auto seeing = std::count_if(guards_.guards().begin(), guards_.guards().end(),
-                                      [](const ai::Guard& guard) { return guard.seesPlayer(); });
+                                      [](const ai::Guard& guard) {
+                                          return guard.seesPlayer() && !guard.dog();
+                                      });
     if (health_.dead()) {
         failure_ = Failure::Health;
         log_.info("Mission failed: no health left");
@@ -333,10 +339,11 @@ HudState Session::hud() const {
     state.status = securityStatus(guards, alarm_.lockedDown());
     state.guardsAlerted = static_cast<int>(
         std::count_if(guards.begin(), guards.end(), [](const ai::Guard& guard) {
-            return guard.state() == ai::AlertState::Alert ||
-                   guard.state() == ai::AlertState::Searching;
+            return !guard.dog() && (guard.state() == ai::AlertState::Alert ||
+                                    guard.state() == ai::AlertState::Searching);
         }));
-    state.guardCount = static_cast<int>(guards.size());
+    state.guardCount = static_cast<int>(std::count_if(
+        guards.begin(), guards.end(), [](const ai::Guard& guard) { return !guard.dog(); }));
     state.lockdownSeconds =
         alarm_.ringing() && !alarm_.lockedDown() ? alarm_.secondsToLockdown() : -1.0f;
     state.failure = failure_;

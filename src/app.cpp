@@ -77,7 +77,15 @@ App::App(core::Logger& log, const Settings& settings, const game::Campaign& camp
         if (level.lights.size() > world::maxLights) {
             log_.warn("Only the first {} lights are used", world::maxLights);
         }
-        if (level.guards.size() + level.reinforcements.size() > world::maxFlashlights) {
+        // Dogs carry no torch.
+        const auto carries = [this](const world::GuardSpawn& guard) {
+            const auto type = settings_.guards.types.find(guard.type);
+            return type == settings_.guards.types.end() || !type->second.dog;
+        };
+        const auto torches = std::count_if(level.guards.begin(), level.guards.end(), carries) +
+                             std::count_if(level.reinforcements.begin(),
+                                           level.reinforcements.end(), carries);
+        if (static_cast<std::size_t>(torches) > world::maxFlashlights) {
             log_.warn("Only the first {} flashlights give light", world::maxFlashlights);
         }
     }
@@ -458,6 +466,7 @@ void App::tick(float stepSeconds) {
                             noise.source == world::NoiseSource::Dart ||
                             noise.source == world::NoiseSource::Lift ||
                             noise.source == world::NoiseSource::Smoke ||
+                            noise.source == world::NoiseSource::Gas ||
                             noise.source == world::NoiseSource::Grapple;
         noiseRings_.push_back({noise, single ? hudConfig_.timings.noiseHoldSeconds : 0.0f});
     }
@@ -881,22 +890,29 @@ std::vector<render::LineVertex> App::noiseDebugLines() const {
 
 std::vector<render::Figure> App::guardFigures(float alpha) const {
     std::vector<render::Figure> figures;
-    for (const ai::Guard& guard : session_->guards().guards()) {
-        const ai::GuardPose pose = guard.pose(alpha);
-        const ai::GuardType& type = guard.type();
-        const float swing = std::sin(pose.walkPhase) * pose.walkAmount;
-        // A blow swings the free arm up and out, and back again.
-        const float strike = std::sin(pose.strike * glm::pi<float>());
-        const float arm = swing * type.animation.armSwingDegrees * (1.0f - strike) -
-                          strike * type.animation.strikeArmDegrees;
-        const ai::GuardCondition condition = guard.condition();
-        figures.push_back({pose.feet, pose.yawDegrees, type.height,
-                           swing * type.animation.legSwingDegrees, arm,
-                           {type.flashlight.up, type.flashlight.forward, type.flashlight.right},
-                           condition == ai::GuardCondition::Down,
-                           condition == ai::GuardCondition::Carried ||
-                               condition == ai::GuardCondition::Hidden,
-                           !guard.out(), type.radioIntervalSeconds > 0.0f});
+    // Those with torches first, in the order of the torches, then the dogs: the renderer
+    // leaves figure i out of the shadows of torch i.
+    for (const bool dogs : {false, true}) {
+        for (const ai::Guard& guard : session_->guards().guards()) {
+            if (guard.dog() != dogs) {
+                continue;
+            }
+            const ai::GuardPose pose = guard.pose(alpha);
+            const ai::GuardType& type = guard.type();
+            const float swing = std::sin(pose.walkPhase) * pose.walkAmount;
+            // A blow swings the free arm up and out, and back again.
+            const float strike = std::sin(pose.strike * glm::pi<float>());
+            const float arm = swing * type.animation.armSwingDegrees * (1.0f - strike) -
+                              strike * type.animation.strikeArmDegrees;
+            const ai::GuardCondition condition = guard.condition();
+            figures.push_back(
+                {pose.feet, pose.yawDegrees, type.height, swing * type.animation.legSwingDegrees,
+                 arm, {type.flashlight.up, type.flashlight.forward, type.flashlight.right},
+                 condition == ai::GuardCondition::Down,
+                 condition == ai::GuardCondition::Carried ||
+                     condition == ai::GuardCondition::Hidden,
+                 !guard.out(), type.radioIntervalSeconds > 0.0f, type.dog});
+        }
     }
     return figures;
 }
@@ -928,8 +944,14 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
                                         hudConfig_.edgeRangeMetres);
         ui::drawHud(canvas_, state, hudConfig_, size.width, size.height);
     }
+    std::vector<std::string> dogTypes;
+    for (const auto& [name, type] : settings_.guards.types) {
+        if (type.dog) {
+            dogTypes.push_back(name);
+        }
+    }
     const ui::MenuContext context{level(), save_, playerConfig_.carryLimits,
-                                  debrief_ ? &*debrief_ : nullptr, levels_};
+                                  debrief_ ? &*debrief_ : nullptr, levels_, dogTypes};
     menuRects_ = ui::drawMenu(canvas_, *flow_, context, hudConfig_, size.width, size.height);
     canvasRenderer_->draw(canvas_, size.width, size.height);
 }
@@ -1095,6 +1117,14 @@ std::vector<render::SmokePuffs> App::smoke() const {
         const float grown = std::min(1.0f, cloud.age / spreadSeconds);
         clouds.push_back({cloud.center, cloud.radius * (0.35f + 0.65f * grown),
                           std::min(1.0f, cloud.secondsLeft / clearSeconds), cloud.age});
+    }
+    // Thinner than smoke: it hides nothing.
+    constexpr float gasDensity = 0.6f;
+    for (const world::GasCloud& cloud : session_->world().gas()) {
+        const float grown = std::min(1.0f, cloud.age / spreadSeconds);
+        clouds.push_back({cloud.center, cloud.radius * (0.35f + 0.65f * grown),
+                          gasDensity * std::min(1.0f, cloud.secondsLeft / clearSeconds),
+                          cloud.age, true});
     }
     return clouds;
 }

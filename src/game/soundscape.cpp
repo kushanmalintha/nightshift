@@ -14,6 +14,8 @@ audio::Sound footstepOn(std::optional<world::Material> surface) {
     case world::Material::Carpet: return audio::Sound::FootstepCarpet;
     case world::Material::Metal: return audio::Sound::FootstepMetal;
     case world::Material::Glass: return audio::Sound::FootstepGlass;
+    case world::Material::Grass: return audio::Sound::FootstepGrass;
+    case world::Material::Gravel: return audio::Sound::FootstepGravel;
     case world::Material::Concrete:
     case world::Material::Count: break;
     }
@@ -137,16 +139,19 @@ void Soundscape::tick(const Session& session, float stepSeconds) {
     for (std::size_t i = 0; i < guards.size(); ++i) {
         const ai::Guard& guard = guards[i];
         const glm::vec3 at = guard.capsule().feet;
+        constexpr float pawVolume = 0.35f; // of a guard's step
         if (guard.stepped()) {
-            play(session, footstepOn(world.surfaceUnder(at)), at);
+            play(session, footstepOn(world.surfaceUnder(at)), at, guard.dog() ? pawVolume : 1.0f);
         }
         const ai::AlertState state = guard.state();
         if (state != guards_[i]) {
             const glm::vec3 mouth = at + glm::vec3(0.0f, guard.type().vision.eyeHeight, 0.0f);
-            if (state == ai::AlertState::Alert) {
+            // A dog that has seen somebody barks, which the session reports.
+            if (state == ai::AlertState::Alert && !guard.dog()) {
                 play(session, audio::Sound::GuardAlert, mouth);
             } else if (state == ai::AlertState::Suspicious) {
-                play(session, audio::Sound::GuardNotice, mouth);
+                play(session, guard.dog() ? audio::Sound::DogGrowl : audio::Sound::GuardNotice,
+                     mouth);
             }
             guards_[i] = state;
         }

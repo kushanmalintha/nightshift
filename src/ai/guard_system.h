@@ -12,6 +12,7 @@ struct GuardReport {
     float damage = 0.0f; // dealt to the player
     std::vector<glm::vec3> checkIns; // where supervisors radioed from
     int missing = 0;                 // guards those check-ins have just found missing
+    std::vector<glm::vec3> barks;    // where dogs barked from
 };
 
 // All the guards of a level and the navigation grids they walk on.
@@ -60,10 +61,11 @@ public:
     void forgetBody(std::size_t index);
     const world::NavGrid& grid(std::size_t guard) const { return *grids_[gridOf_[guard]]; }
 
+    // Of those who carry one, in the order of the guards. Dogs carry none.
     std::vector<world::Light> flashlights(float alpha = 1.0f) const;
     // Those of every guard there can be: the ones here, then the reinforcements.
     std::vector<world::Light> allFlashlights() const;
-    // What blocks light, in the order of the flashlights.
+    // What blocks light: first the holders of the flashlights, in their order, then the dogs.
     std::vector<world::Aabb> shadowBoxes() const;
 
 private:

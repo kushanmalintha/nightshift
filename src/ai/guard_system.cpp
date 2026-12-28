@@ -99,6 +99,9 @@ GuardReport GuardSystem::update(world::World& world, const world::Capsule& playe
         guards_[i].update(world, *grids_[gridOf_[i]], blockers, stimuli, gravity, stepSeconds,
                           log_);
         report.damage += guards_[i].strikeDamage();
+        if (guards_[i].dog() && guards_[i].callOut()) {
+            report.barks.push_back(guards_[i].capsule().feet);
+        }
     }
     avoid(world, gravity, stepSeconds);
     for (SecurityCamera& camera : cameras_) {
@@ -152,7 +155,7 @@ void GuardSystem::radio(float stepSeconds, GuardReport& report) {
     }
     std::vector<bool> sent(guards_.size(), false);
     for (std::size_t i = 0; i < guards_.size(); ++i) {
-        if (guards_[i].out() && !reported_[i]) {
+        if (guards_[i].out() && !guards_[i].dog() && !reported_[i]) {
             reported_[i] = true;
             ++report.missing;
             searchFor(i, sent);
@@ -170,7 +173,8 @@ void GuardSystem::searchFor(std::size_t missing, std::vector<bool>& sent) {
     std::vector<std::size_t> free;
     for (std::size_t i = 0; i < guards_.size(); ++i) {
         const Guard& guard = guards_[i];
-        if (!guard.out() && !sent[i] && !guard.called() && guard.state() != AlertState::Alert) {
+        if (!guard.out() && !guard.dog() && !sent[i] && !guard.called() &&
+            guard.state() != AlertState::Alert) {
             free.push_back(i);
         }
     }
@@ -262,7 +266,9 @@ std::size_t GuardSystem::reinforce(std::size_t count, const glm::vec3& lastKnown
 std::vector<world::Light> GuardSystem::allFlashlights() const {
     std::vector<world::Light> lights = flashlights();
     for (std::size_t i = guards_.size() - startCount_; i < reserve_.size(); ++i) {
-        lights.push_back(reserve_[i].flashlight());
+        if (!reserve_[i].dog()) {
+            lights.push_back(reserve_[i].flashlight());
+        }
     }
     return lights;
 }
@@ -271,6 +277,9 @@ std::vector<world::Light> GuardSystem::flashlights(float alpha) const {
     std::vector<world::Light> lights;
     lights.reserve(guards_.size());
     for (const Guard& guard : guards_) {
+        if (guard.dog()) {
+            continue;
+        }
         lights.push_back(guard.flashlight(alpha));
         if (guard.out()) {
             lights.back().intensity = 0.0f; // kept in the list, which follows the guards
@@ -282,9 +291,14 @@ std::vector<world::Light> GuardSystem::flashlights(float alpha) const {
 std::vector<world::Aabb> GuardSystem::shadowBoxes() const {
     std::vector<world::Aabb> boxes;
     boxes.reserve(guards_.size());
-    for (const Guard& guard : guards_) {
-        boxes.push_back(guard.out() ? world::Aabb{guard.capsule().feet, guard.capsule().feet}
+    for (const bool dogs : {false, true}) {
+        for (const Guard& guard : guards_) {
+            if (guard.dog() == dogs) {
+                boxes.push_back(guard.out()
+                                    ? world::Aabb{guard.capsule().feet, guard.capsule().feet}
                                     : guard.shadowBox());
+            }
+        }
     }
     return boxes;
 }

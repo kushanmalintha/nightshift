@@ -24,6 +24,7 @@ struct NoiseSettings {
     float lift = 0.0f;     // a lift arriving
     float smoke = 0.0f;    // a smoke bomb bursting
     float grapple = 0.0f;  // the hook being fired
+    float gas = 0.0f;      // a sleep grenade bursting
     world::SoundSettings sound; // how walls and doors muffle
     std::array<float, world::materialCount> surfaceMultiplier{}; // indexed by world::Material
 };

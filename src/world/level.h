@@ -11,7 +11,7 @@
 
 namespace ns::world {
 
-enum class Material { Concrete, Carpet, Metal, Glass, Count };
+enum class Material { Concrete, Carpet, Metal, Glass, Grass, Gravel, Count };
 
 inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::Count);
 

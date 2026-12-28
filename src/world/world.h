@@ -36,6 +36,14 @@ struct SmokeCloud {
     float blockMetres = 0.0f; // a line this far inside the cloud is blocked
 };
 
+// A cloud of sleeping gas. It puts people to sleep; it does not hide anything.
+struct GasCloud {
+    glm::vec3 center{};
+    float radius = 0.0f;
+    float secondsLeft = 0.0f;
+    float age = 0.0f;
+};
+
 // The changing state of a loaded level: what is solid, the doors, the lamps, and the smoke
 // and jamming the player's gadgets leave.
 class World {
@@ -66,6 +74,10 @@ public:
 
     void addSmoke(const glm::vec3& center, float radius, float seconds, float blockMetres);
     std::span<const SmokeCloud> smoke() const { return smoke_; }
+    void addGas(const glm::vec3& center, float radius, float seconds) {
+        gas_.push_back({center, radius, seconds, 0.0f});
+    }
+    std::span<const GasCloud> gas() const { return gas_; }
     // Whether smoke hides one point from the other.
     bool smokeBetween(const glm::vec3& from, const glm::vec3& to) const;
 
@@ -177,6 +189,7 @@ private:
     FlickerSettings flicker_;
     bool lockedDown_ = false;
     std::vector<SmokeCloud> smoke_;
+    std::vector<GasCloud> gas_;
     glm::vec3 jamCenter_{};
     float jamRadius_ = 0.0f;
     float jamLeft_ = 0.0f;

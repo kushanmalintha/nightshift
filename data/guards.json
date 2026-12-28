@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "navigation": { "cellSize": 0.5, "avoidAheadMetres": 1.2, "sidestepSpeed": 1.5, "clearance": 0.02 },
   "types": {
     "patrol": {
@@ -51,6 +51,22 @@
       "walkSpeed": 3.0,
       "vision": { "range": 20, "fovDegrees": 110 },
       "radioIntervalSeconds": 30
+    },
+    "dog": {
+      "inherits": "patrol",
+      "dog": true,
+      "walkSpeed": 2.0,
+      "searchSpeed": 3.5,
+      "chaseSpeed": 5.0,
+      "vision": { "range": 12, "fovDegrees": 120, "eyeHeight": 0.6, "detectSecondsAtFullLight5m": 1.0, "ignoresShadow": true },
+      "hearing": { "sensitivity": 1.8 },
+      "alert": { "callRadius": 25, "callRepeatSeconds": 1.5 },
+      "search": { "lookSeconds": 1.5 },
+      "meleeDamage": 10,
+      "melee": { "reach": 1.2, "standDistance": 0.9, "windupSeconds": 0.6, "repeatSeconds": 1.5 },
+      "body": { "radius": 0.3, "height": 0.8, "shadowWidth": 0.5 },
+      "turnDegreesPerSecond": 360,
+      "walkAnimation": { "strideMetres": 0.9, "legSwingDegrees": 35, "armSwingDegrees": 0, "strikeArmDegrees": 40 }
     },
     "camera": {
       "vision": {

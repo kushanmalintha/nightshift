@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "gadgets": {
     "stunBaton":  { "takedownSeconds": 1.5, "reach": 1.4, "behindDegrees": 120, "aimDegrees": 60, "swingSeconds": 0.6 },
     "dartPistol": { "sleepSeconds": 1.0, "range": 20, "cooldownSeconds": 1.0, "lampHitRadius": 0.25 },
@@ -7,6 +7,7 @@
     "coin":       { "throwSpeed": 11, "cooldownSeconds": 0.6, "lifetimeSeconds": 10 },
     "smokeBomb":  { "throwSpeed": 10, "cooldownSeconds": 1.0, "lifetimeSeconds": 10, "radius": 4, "seconds": 8, "riseMetres": 1.0, "blockMetres": 0.8 },
     "jammer":     { "radius": 10, "seconds": 15, "cooldownSeconds": 1.0 },
+    "sleepGrenade": { "throwSpeed": 10, "cooldownSeconds": 1.0, "lifetimeSeconds": 10, "radius": 5, "seconds": 3, "sleepSeconds": 1.0, "riseMetres": 0.6 },
     "grapple":    { "range": 15, "aimDegrees": 12, "pullSpeed": 8, "cooldownSeconds": 6, "clearance": 0.5 }
   }
 }

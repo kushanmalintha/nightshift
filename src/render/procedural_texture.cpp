@@ -66,6 +66,10 @@ Style styleFor(world::Material material) {
         return {{0.46f, 0.51f, 0.58f}, 3, 48, 0.14f, 8, 128, 0.10f, 0.04f, true};
     case world::Material::Glass:
         return {{0.45f, 0.66f, 0.74f}, 3, 3, 0.04f, 16, 16, 0.02f, 0.01f, true};
+    case world::Material::Grass:
+        return {{0.13f, 0.23f, 0.12f}, 6, 6, 0.10f, 96, 96, 0.22f, 0.22f, false};
+    case world::Material::Gravel:
+        return {{0.42f, 0.39f, 0.34f}, 4, 4, 0.06f, 40, 40, 0.30f, 0.20f, false};
     case world::Material::Count:
         break;
     }

@@ -244,8 +244,12 @@ std::size_t Guard::nearestRoutePoint() const {
 
 bool Guard::pathTo(const world::World& world, const world::NavGrid& grid,
                    const glm::vec3& goal) {
-    const auto unlocked = [&world](std::size_t door) { return !world.keyLocked(door); };
-    auto path = findPath(grid, body_.feet, goal, unlocked);
+    // A guard opens what has no lock; a dog only goes through a door that stands open.
+    const auto passable = [this, &world](std::size_t door) {
+        return type_.dog ? world.doorState(door) == world::DoorState::Open
+                         : !world.keyLocked(door);
+    };
+    auto path = findPath(grid, body_.feet, goal, passable);
     next_ = 0;
     stuckSeconds_ = 0.0f;
     path_.clear();
@@ -273,7 +277,9 @@ void Guard::perceive(const world::World& world, const Stimuli& stimuli, float st
     std::optional<glm::vec3> point;
     bool coin = false;
     std::optional<glm::vec3> found; // somebody made out lying there, just now
-    for (const BodyTarget& body : stimuli.bodies) {
+    // A dog makes nothing of somebody lying there.
+    const auto lying = type_.dog ? std::span<const BodyTarget>{} : stimuli.bodies;
+    for (const BodyTarget& body : lying) {
         float& made = bodies_[body.guard];
         if (made >= 1.0f) {
             continue; // found already
@@ -301,7 +307,7 @@ void Guard::perceive(const world::World& world, const Stimuli& stimuli, float st
             coin = true;
         } else {
             signals.heard = true;
-            coin = false;
+            coin = type_.dog; // a dog goes to see what it hears
         }
         point = noise.position; // the latest thing heard wins
     }
@@ -662,11 +668,12 @@ bool Guard::handleDoorAhead(world::World& world, float stepSeconds) {
                     !world::overlaps(there, world.doorway(door))) {
                     continue;
                 }
-                if (world.keyLocked(door)) {
+                const bool shut = type_.dog && world.doorState(door) != world::DoorState::Opening;
+                if (shut || (!type_.dog && world.keyLocked(door))) {
                     path_.clear(); // find another way
                     return true;
                 }
-                if (world.doorState(door) != world::DoorState::Opening) {
+                if (!type_.dog && world.doorState(door) != world::DoorState::Opening) {
                     world.useDoor(door, true); // guards have keys for a lockdown
                     if (std::find(openedDoors_.begin(), openedDoors_.end(), door) ==
                         openedDoors_.end()) {

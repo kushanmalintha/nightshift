@@ -110,7 +110,7 @@ TEST_CASE("guard settings reject a flashlight outside the body and an unknown ve
     CHECK_THROWS_AS(ai::parseGuardSettings(json, "guards.json", warnings), core::ConfigError);
 
     json = core::loadJsonFile(dataFile("guards.json"));
-    json["version"] = 8;
+    json["version"] = 9;
     CHECK_THROWS_AS(ai::parseGuardSettings(json, "guards.json", warnings), core::ConfigError);
 }
 

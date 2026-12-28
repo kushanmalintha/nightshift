@@ -14,6 +14,7 @@ const char* gadgetName(Gadget gadget) {
     case Gadget::Grapple: return "Grapple hook";
     case Gadget::SmokeBomb: return "Smoke bomb";
     case Gadget::Jammer: return "Camera jammer";
+    case Gadget::SleepGrenade: return "Sleep grenade";
     case Gadget::Count: break;
     }
     return "";

@@ -60,8 +60,8 @@ Sight sightOf(const world::World& world, const VisionSettings& vision, const glm
 
     const float motion = target.moving ? vision.movingFactor : 1.0f;
     // Close up it is as if fully lit.
-    sight.rate = rateOf(vision, sight.close ? 100.0f : target.visibility, distance, sight.shown) *
-                 motion;
+    const bool lit = sight.close || vision.ignoresShadow;
+    sight.rate = rateOf(vision, lit ? 100.0f : target.visibility, distance, sight.shown) * motion;
     return sight;
 }
 

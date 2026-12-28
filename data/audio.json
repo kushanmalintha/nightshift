@@ -14,6 +14,8 @@
     "footstepCarpet": { "volume": 0.3, "rangeMetres": 9 },
     "footstepMetal": { "volume": 0.5, "rangeMetres": 18 },
     "footstepGlass": { "volume": 0.45, "rangeMetres": 14 },
+    "footstepGrass": { "volume": 0.3, "rangeMetres": 9 },
+    "footstepGravel": { "volume": 0.55, "rangeMetres": 18 },
     "land": { "volume": 0.7, "rangeMetres": 16 },
     "doorOpen": { "volume": 0.6, "rangeMetres": 18 },
     "doorClose": { "volume": 0.65, "rangeMetres": 18 },
@@ -40,6 +42,9 @@
     "sensorTrip": { "volume": 0.65, "rangeMetres": 24 },
     "radioCheck": { "volume": 0.5, "rangeMetres": 22 },
     "radioMissing": { "volume": 0.6, "rangeMetres": 0 },
+    "dogBark": { "volume": 0.85, "rangeMetres": 40 },
+    "dogGrowl": { "volume": 0.6, "rangeMetres": 16 },
+    "sleepGas": { "volume": 0.6, "rangeMetres": 14 },
     "alarm": { "volume": 0.3, "rangeMetres": 0 },
     "hum": { "volume": 0.22, "rangeMetres": 0 },
     "heartbeat": { "volume": 0.7, "rangeMetres": 0 }

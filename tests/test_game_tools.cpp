@@ -409,3 +409,31 @@ TEST_CASE("going back to a checkpoint gives back what was used") {
     CHECK(mission.session.kit().selected == Gadget::Baton);
     CHECK(mission.guard().condition() == ai::GuardCondition::Awake);
 }
+
+TEST_CASE("a sleep grenade puts everyone near it to sleep, but not through a wall") {
+    world::Level level = openMission();
+    level.guards = {standing("ahead", {0, 0, 5}, 0.0f), standing("beside", {2, 0, 4}, 0.0f),
+                    standing("far", {0, 0, 14}, 0.0f), standing("walled", {-3, 0, 4}, 0.0f)};
+    level.boxes.push_back({"wall", {-2, 1.5f, 4}, {0.3f, 3, 5}, {}});
+    game::SessionSettings settings = toolSettings();
+    settings.loadout = {Gadget::SleepGrenade, Gadget::DartPistol, Gadget::Coin, Gadget::Lockpick};
+    Mission mission(level, settings);
+    CHECK(mission.count(Gadget::SleepGrenade) == 2);
+
+    mission.select(Gadget::SleepGrenade);
+    mission.look(0.0f, 20.0f); // at the floor, a few metres ahead
+    mission.fire();
+    mission.wait(2.5f);
+
+    CHECK(mission.count(Gadget::SleepGrenade) == 1);
+    CHECK(mission.noisesFrom(world::NoiseSource::Gas) == 1);
+    CHECK(mission.firstNoise(world::NoiseSource::Gas)->radius == doctest::Approx(5.0f));
+    CHECK(mission.guard(0).condition() == ai::GuardCondition::Down);
+    CHECK(mission.guard(1).condition() == ai::GuardCondition::Down);
+    CHECK(mission.guard(2).condition() == ai::GuardCondition::Awake);
+    CHECK(mission.guard(3).condition() == ai::GuardCondition::Awake);
+    CHECK(mission.session.health().value() == doctest::Approx(100.0f));
+
+    mission.wait(2.0f); // the gas has gone
+    CHECK(mission.session.world().gas().empty());
+}

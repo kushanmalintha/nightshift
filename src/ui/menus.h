@@ -34,6 +34,7 @@ struct MenuContext {
     const game::CarryLimits& carried;
     const game::Debrief* debrief = nullptr; // of the mission just finished
     std::span<const world::Level> levels;   // of every mission of the campaign, in order
+    std::span<const std::string> dogTypes;  // the guard types that are dogs, not people
 };
 
 // Draws the screen the flow is on (docs/UI_SPEC.md sections 4 and 5) and returns where each

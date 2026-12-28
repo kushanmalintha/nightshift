@@ -73,6 +73,7 @@ public:
 
     const std::string& id() const { return spawn_.id; }
     const GuardType& type() const { return type_; }
+    bool dog() const { return type_.dog; }
     const world::GuardSpawn& spawn() const { return spawn_; }
     GuardActivity activity() const;
     AlertState state() const { return brain_.state(); }

@@ -1,10 +1,10 @@
 {
-  "version": 4,
+  "version": 5,
   "radius": {
     "crouchWalk": 3, "walk": 8, "run": 18, "land": 14,
-    "coin": 12, "dart": 5, "lockpick": 2, "lift": 9, "smokeBomb": 7, "grapple": 6
+    "coin": 12, "dart": 5, "lockpick": 2, "lift": 9, "smokeBomb": 7, "grapple": 6, "sleepGrenade": 5
   },
-  "surfaceMultiplier": { "concrete": 1.0, "carpet": 0.5, "metal": 1.5, "glass": 1.0 },
+  "surfaceMultiplier": { "concrete": 1.0, "carpet": 0.5, "metal": 1.5, "glass": 1.0, "grass": 0.5, "gravel": 1.6 },
   "closedDoorMultiplier": 0.4,
   "wallMultiplierPerMetre": 0.05
 }

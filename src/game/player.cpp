@@ -14,9 +14,9 @@ namespace ns::game {
 PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fileName,
                                std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 4) {
+    if (const int version = root.integer("version", 0, 1000000); version != 5) {
         throw core::ConfigError(
-            std::format("{}: version: expected 4, found {}", fileName, version));
+            std::format("{}: version: expected 5, found {}", fileName, version));
     }
 
     const auto read = [&root](const char* key, double min, double max) {
@@ -64,6 +64,7 @@ PlayerConfig parsePlayerConfig(const nlohmann::json& json, const std::string& fi
     config.carryLimits.darts = carry.integer("darts", 0, 999);
     config.carryLimits.smokeBombs = carry.integer("smokeBombs", 0, 999);
     config.carryLimits.jammers = carry.integer("jammers", 0, 999);
+    config.carryLimits.sleepGrenades = carry.integer("sleepGrenades", 0, 999);
     carry.finish();
     root.finish();
 

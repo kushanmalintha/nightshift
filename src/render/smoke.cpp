@@ -16,6 +16,7 @@ constexpr float puffShare = 0.45f;   // of the cloud's radius: half the width of
 constexpr float puffDensity = 0.42f; // of one puff at its middle
 constexpr float turnSpeed = 0.15f;   // radians per second
 const glm::vec3 colour(0.36f, 0.39f, 0.43f);
+const glm::vec3 gasColour(0.34f, 0.52f, 0.30f);
 
 // Puffs spread through a ball, the same every time: a turn of the golden angle for each,
 // and further out as the number goes up.
@@ -60,18 +61,28 @@ void SmokeRenderer::draw(const glm::mat4& view, const glm::mat4& projection, con
                          std::span<const SmokePuffs> clouds) {
     scratch_.clear();
     constexpr glm::vec2 corners[6] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
-    for (const SmokePuffs& cloud : clouds) {
-        const float turn = cloud.age * turnSpeed;
-        const float cosine = std::cos(turn);
-        const float sine = std::sin(turn);
-        for (int i = 0; i < puffs; ++i) {
-            const glm::vec3 at = spread(i) * cloud.radius * (1.0f - puffShare * 0.5f);
-            const glm::vec3 centre = cloud.center + glm::vec3(at.x * cosine - at.z * sine, at.y,
-                                                              at.x * sine + at.z * cosine);
-            for (const glm::vec2& corner : corners) {
-                scratch_.push_back(
-                    {centre, corner, {cloud.radius * puffShare, puffDensity * cloud.density}});
+    // Smoke first, then gas, each in its own colour.
+    std::size_t smokeVertices = 0;
+    for (const bool gas : {false, true}) {
+        for (const SmokePuffs& cloud : clouds) {
+            if (cloud.gas != gas) {
+                continue;
             }
+            const float turn = cloud.age * turnSpeed;
+            const float cosine = std::cos(turn);
+            const float sine = std::sin(turn);
+            for (int i = 0; i < puffs; ++i) {
+                const glm::vec3 at = spread(i) * cloud.radius * (1.0f - puffShare * 0.5f);
+                const glm::vec3 centre = cloud.center + glm::vec3(at.x * cosine - at.z * sine, at.y,
+                                                                  at.x * sine + at.z * cosine);
+                for (const glm::vec2& corner : corners) {
+                    scratch_.push_back(
+                        {centre, corner, {cloud.radius * puffShare, puffDensity * cloud.density}});
+                }
+            }
+        }
+        if (!gas) {
+            smokeVertices = scratch_.size();
         }
     }
     if (scratch_.empty()) {
@@ -91,7 +102,6 @@ void SmokeRenderer::draw(const glm::mat4& view, const glm::mat4& projection, con
     // The rows of the view's turning are the camera's own axes.
     glUniform3f(location("uRight"), view[0][0], view[1][0], view[2][0]);
     glUniform3f(location("uUp"), view[0][1], view[1][1], view[2][1]);
-    glUniform3fv(location("uColor"), 1, glm::value_ptr(colour));
     glUniform3fv(location("uCameraPosition"), 1, glm::value_ptr(eye));
 
     glEnable(GL_DEPTH_TEST);
@@ -100,7 +110,11 @@ void SmokeRenderer::draw(const glm::mat4& view, const glm::mat4& projection, con
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     glBindVertexArray(vertexArray_.get());
-    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(scratch_.size()));
+    glUniform3fv(location("uColor"), 1, glm::value_ptr(colour));
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(smokeVertices));
+    glUniform3fv(location("uColor"), 1, glm::value_ptr(gasColour));
+    glDrawArrays(GL_TRIANGLES, static_cast<GLint>(smokeVertices),
+                 static_cast<GLsizei>(scratch_.size() - smokeVertices));
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
     glEnable(GL_CULL_FACE);

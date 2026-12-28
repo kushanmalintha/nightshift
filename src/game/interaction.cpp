@@ -49,7 +49,7 @@ bool isHeld(Action action) {
 
 bool canTakeDown(const world::World& world, const ai::Guard& guard, const glm::vec3& feet,
                  float yawDegrees, const BatonSettings& baton) {
-    if (guard.condition() != ai::GuardCondition::Awake) {
+    if (guard.condition() != ai::GuardCondition::Awake || guard.dog()) {
         return false;
     }
     const glm::vec3 there = guard.capsule().feet;
@@ -125,7 +125,7 @@ Interaction findInteraction(const InteractionScene& scene) {
         }
     } else {
         for (std::size_t i = 0; i < scene.guards.size(); ++i) {
-            if (scene.guards[i].condition() == ai::GuardCondition::Down &&
+            if (scene.guards[i].condition() == ai::GuardCondition::Down && !scene.guards[i].dog() &&
                 seen(scene, lyingBox(scene.guards[i]))) {
                 return {Action::CarryBody, i};
             }

@@ -11,6 +11,8 @@ enum class Sound {
     FootstepCarpet,
     FootstepMetal,
     FootstepGlass,
+    FootstepGrass,
+    FootstepGravel,
     Land,
     DoorOpen,
     DoorClose,
@@ -37,6 +39,9 @@ enum class Sound {
     SensorTrip,
     RadioCheck,
     RadioMissing,
+    DogBark,
+    DogGrowl,
+    SleepGas,
     Alarm,     // loops
     Hum,       // loops
     Heartbeat, // loops

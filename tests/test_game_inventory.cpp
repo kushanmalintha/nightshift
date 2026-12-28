@@ -53,7 +53,7 @@ TEST_CASE("the shipped gadgets load, with the times of the design") {
 TEST_CASE("gadget settings reject an unknown version and no lock times") {
     std::vector<std::string> warnings;
     auto json = shippedJson("gadgets.json");
-    json["version"] = 3;
+    json["version"] = 4;
     CHECK_THROWS_AS(game::parseGadgetSettings(json, "gadgets.json", warnings), core::ConfigError);
     json = shippedJson("gadgets.json");
     json["gadgets"]["lockpick"]["pickSecondsByTier"] = nlohmann::json::array();

@@ -43,6 +43,9 @@ GuardType readType(core::JsonObject& item) {
     sight.forgetSeconds = readFloat(vision, "forgetSeconds", 0.05, 600.0);
     sight.noticeAt = readFloat(vision, "noticeAt", 0.0, 1.0);
     sight.eyeHeight = readFloat(vision, "eyeHeight", 0.2, 3.0);
+    if (vision.has("ignoresShadow")) {
+        sight.ignoresShadow = vision.boolean("ignoresShadow");
+    }
     vision.finish();
 
     auto hearing = item.object("hearing");
@@ -89,23 +92,30 @@ GuardType readType(core::JsonObject& item) {
     type.animation.strikeArmDegrees = readFloat(walk, "strikeArmDegrees", 0.0, 180.0);
     walk.finish();
 
-    auto light = item.object("flashlight");
-    FlashlightSettings& flashlight = type.flashlight;
-    const auto color = light.vec3("color", 0.0, 1.0);
-    flashlight.color = {color[0], color[1], color[2]};
-    flashlight.intensity = readFloat(light, "intensity", 0.0, 100.0);
-    flashlight.range = readFloat(light, "range", 0.1, 1000.0);
-    flashlight.coneDegrees = readFloat(light, "coneDegrees", 1.0, 150.0);
-    flashlight.pitchDownDegrees = readFloat(light, "pitchDownDegrees", -89.0, 89.0);
-    auto offset = light.object("offset");
-    flashlight.up = readFloat(offset, "up", 0.0, 3.0);
-    flashlight.forward = readFloat(offset, "forward", -1.0, 1.0);
-    flashlight.right = readFloat(offset, "right", -1.0, 1.0);
-    offset.finish();
-    light.finish();
-
-    if (item.has("radioIntervalSeconds")) {
-        type.radioIntervalSeconds = readFloat(item, "radioIntervalSeconds", 1.0, 3600.0);
+    if (item.has("dog")) {
+        type.dog = item.boolean("dog");
+    }
+    if (type.dog) {
+        // Inherited from the guard it is built on, and of no use to a dog.
+        item.ignore({"flashlight", "radioIntervalSeconds"});
+    } else {
+        auto light = item.object("flashlight");
+        FlashlightSettings& flashlight = type.flashlight;
+        const auto color = light.vec3("color", 0.0, 1.0);
+        flashlight.color = {color[0], color[1], color[2]};
+        flashlight.intensity = readFloat(light, "intensity", 0.0, 100.0);
+        flashlight.range = readFloat(light, "range", 0.1, 1000.0);
+        flashlight.coneDegrees = readFloat(light, "coneDegrees", 1.0, 150.0);
+        flashlight.pitchDownDegrees = readFloat(light, "pitchDownDegrees", -89.0, 89.0);
+        auto offset = light.object("offset");
+        flashlight.up = readFloat(offset, "up", 0.0, 3.0);
+        flashlight.forward = readFloat(offset, "forward", -1.0, 1.0);
+        flashlight.right = readFloat(offset, "right", -1.0, 1.0);
+        offset.finish();
+        light.finish();
+        if (item.has("radioIntervalSeconds")) {
+            type.radioIntervalSeconds = readFloat(item, "radioIntervalSeconds", 1.0, 3600.0);
+        }
     }
     // Part of the format, used by later milestones.
     item.ignore({"health"});
@@ -168,9 +178,9 @@ nlohmann::json inherited(const nlohmann::json& types, const std::string& name,
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 7) {
+    if (const int version = root.integer("version", 0, 1000000); version != 8) {
         throw core::ConfigError(
-            std::format("{}: version: expected 7, found {}", fileName, version));
+            std::format("{}: version: expected 8, found {}", fileName, version));
     }
 
     GuardSettings settings;

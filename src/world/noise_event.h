@@ -4,7 +4,7 @@
 
 namespace ns::world {
 
-enum class NoiseSource { CrouchWalk, Walk, Run, Landing, Coin, Dart, Lockpick, Lift, Smoke, Grapple };
+enum class NoiseSource { CrouchWalk, Walk, Run, Landing, Coin, Dart, Lockpick, Lift, Smoke, Grapple, Gas };
 
 inline const char* noiseSourceName(NoiseSource source) {
     switch (source) {
@@ -18,6 +18,7 @@ inline const char* noiseSourceName(NoiseSource source) {
     case NoiseSource::Lift: return "lift";
     case NoiseSource::Smoke: return "smoke bomb";
     case NoiseSource::Grapple: return "grappling hook";
+    case NoiseSource::Gas: return "sleep grenade";
     }
     return "";
 }

@@ -16,9 +16,9 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 6) {
+    if (const int version = root.integer("version", 0, 1000000); version != 7) {
         throw core::ConfigError(
-            std::format("{}: version: expected 6, found {}", fileName, version));
+            std::format("{}: version: expected 7, found {}", fileName, version));
     }
 
     AppConfig config;
@@ -49,7 +49,8 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
         static_cast<std::uint64_t>(renderer.integer("textureSeed", 0, 1000000000));
 
     auto tiles = renderer.object("metresPerTile");
-    const char* names[world::materialCount] = {"concrete", "carpet", "metal", "glass"};
+    const char* names[world::materialCount] = {"concrete", "carpet", "metal",
+                                               "glass",    "grass",  "gravel"};
     for (std::size_t i = 0; i < world::materialCount; ++i) {
         config.render.metresPerTile[i] = readFloat(tiles, names[i], 0.1, 100.0);
     }

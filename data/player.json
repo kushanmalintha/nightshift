@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "health": 100,
   "healthStep": 25,
   "healthRegenPerSecond": 2.0,
@@ -21,7 +21,7 @@
   "doorOpenSeconds": 0.5,
   "fallDamageStartsAt": 4.0,
   "fallLethalAt": 12.0,
-  "carryLimits": { "coins": 10, "lockpicks": 3, "smokeBombs": 2, "jammers": 1, "darts": 6 },
+  "carryLimits": { "coins": 10, "lockpicks": 3, "smokeBombs": 2, "jammers": 1, "darts": 6, "sleepGrenades": 2 },
   "profileCrouched": 0.6,
   "profileStill": 0.8,
   "visibility": { "fullLightLevel": 0.8, "sampleHeights": [0.1, 0.55, 0.9] }

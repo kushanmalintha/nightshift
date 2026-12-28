@@ -10,9 +10,9 @@ namespace ns::game {
 GadgetSettings parseGadgetSettings(const nlohmann::json& json, const std::string& fileName,
                                    std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 2) {
+    if (const int version = root.integer("version", 0, 1000000); version != 3) {
         throw core::ConfigError(
-            std::format("{}: version: expected 2, found {}", fileName, version));
+            std::format("{}: version: expected 3, found {}", fileName, version));
     }
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
         return static_cast<float>(object.number(key, min, max));
@@ -65,6 +65,16 @@ GadgetSettings parseGadgetSettings(const nlohmann::json& json, const std::string
     settings.jammer.seconds = read(jammer, "seconds", 0.5, 600.0);
     settings.jammer.cooldownSeconds = read(jammer, "cooldownSeconds", 0.05, 600.0);
     jammer.finish();
+
+    auto gas = gadgets.object("sleepGrenade");
+    settings.gas.throwSpeed = read(gas, "throwSpeed", 0.1, 100.0);
+    settings.gas.cooldownSeconds = read(gas, "cooldownSeconds", 0.05, 30.0);
+    settings.gas.lifetimeSeconds = read(gas, "lifetimeSeconds", 0.5, 600.0);
+    settings.gas.radius = read(gas, "radius", 0.5, 50.0);
+    settings.gas.seconds = read(gas, "seconds", 0.1, 600.0);
+    settings.gas.sleepSeconds = read(gas, "sleepSeconds", 0.0, 30.0);
+    settings.gas.riseMetres = read(gas, "riseMetres", 0.0, 10.0);
+    gas.finish();
 
     auto grapple = gadgets.object("grapple");
     settings.grapple.range = read(grapple, "range", 1.0, 1000.0);

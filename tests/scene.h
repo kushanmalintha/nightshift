@@ -87,6 +87,7 @@ struct Scene {
     bool moving = false;
     std::vector<world::NoiseEvent> noises; // used up by the next step
     float damage = 0.0f;                   // done to the player so far
+    int barks = 0;                         // ticks a dog barked
 
     explicit Scene(const world::Level& level)
         : world(level, 0.5f), guards(level, shippedGuards(), world, log) {
@@ -109,9 +110,10 @@ struct Scene {
         world.update(tick, bodies);
         const ai::SightTarget target{feet, height(), moving, visibility(),
                                      player.visibility.sampleHeights};
-        damage +=
-            guards.update(world, capsule, player.gravity, tick, {&target, noises, noise.sound})
-                .damage;
+        const ai::GuardReport report =
+            guards.update(world, capsule, player.gravity, tick, {&target, noises, noise.sound});
+        damage += report.damage;
+        barks += static_cast<int>(report.barks.size());
         world.setFlashlights(guards.flashlights());
         world.setBodies(guards.shadowBoxes());
         noises.clear();

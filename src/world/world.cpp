@@ -110,6 +110,11 @@ void World::update(float stepSeconds, std::span<const Capsule> blockers) {
         cloud.secondsLeft -= stepSeconds;
     }
     std::erase_if(smoke_, [](const SmokeCloud& cloud) { return cloud.secondsLeft <= 0.0f; });
+    for (GasCloud& cloud : gas_) {
+        cloud.age += stepSeconds;
+        cloud.secondsLeft -= stepSeconds;
+    }
+    std::erase_if(gas_, [](const GasCloud& cloud) { return cloud.secondsLeft <= 0.0f; });
     jamLeft_ = std::max(0.0f, jamLeft_ - stepSeconds);
 
 

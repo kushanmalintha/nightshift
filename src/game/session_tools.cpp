@@ -213,6 +213,12 @@ void Session::useGadget() {
             cool(gadgets.smoke.cooldownSeconds);
         }
         break;
+    case Gadget::SleepGrenade:
+        if (kit_.inventory.take(Gadget::SleepGrenade)) {
+            throwGas();
+            cool(gadgets.gas.cooldownSeconds);
+        }
+        break;
     case Gadget::Jammer:
         if (kit_.inventory.take(Gadget::Jammer)) {
             world_.jam(player_.eyePosition(1.0f), gadgets.jammer.radius, gadgets.jammer.seconds);
@@ -302,6 +308,33 @@ void Session::throwSmoke() {
     cue(audio::Sound::ThrowCoin, player_.eyePosition(1.0f));
 }
 
+void Session::throwGas() {
+    const GasSettings& gas = settings_.gadgets.gas;
+    kit_.grenades.push_back(thrown(gas.throwSpeed, gas.lifetimeSeconds));
+    cue(audio::Sound::ThrowCoin, player_.eyePosition(1.0f));
+}
+
+void Session::updateGas() {
+    for (std::size_t i = 0; i < guards_.guards().size(); ++i) {
+        const ai::Guard& guard = guards_.guards()[i];
+        if (guard.condition() != ai::GuardCondition::Awake || guard.drugged()) {
+            continue;
+        }
+        const glm::vec3 chest =
+            guard.capsule().feet + glm::vec3(0.0f, guard.type().height * 0.5f, 0.0f);
+        const bool breathes = std::any_of(
+            world_.gas().begin(), world_.gas().end(), [&](const world::GasCloud& cloud) {
+                // Walls and closed doors keep it out.
+                return glm::distance(cloud.center, chest) <= cloud.radius &&
+                       !world::blockedBetween(world_.solids(), cloud.center, chest);
+            });
+        if (breathes) {
+            guards_.guard(i).sedate(settings_.gadgets.gas.sleepSeconds);
+            mission_.guardDown();
+        }
+    }
+}
+
 std::optional<GrappleShot> Session::grappleAim() const {
     const auto hook = static_cast<std::size_t>(Gadget::Grapple);
     if (kit_.selected != Gadget::Grapple || !carries(Gadget::Grapple) || kit_.cooldown[hook] > 0.0f ||
@@ -342,6 +375,13 @@ void Session::updateCoins(float stepSeconds) {
                         smoke.blockMetres);
         noises_.push_back({at, settings_.noise.smoke, world::NoiseSource::Smoke});
         cue(audio::Sound::SmokeBurst, at);
+    }
+    const GasSettings& gas = settings_.gadgets.gas;
+    for (const glm::vec3& at :
+         flyCoins(kit_.grenades, world_.solids(), settings_.player.gravity, stepSeconds)) {
+        world_.addGas(at + glm::vec3(0.0f, gas.riseMetres, 0.0f), gas.radius, gas.seconds);
+        noises_.push_back({at, settings_.noise.gas, world::NoiseSource::Gas});
+        cue(audio::Sound::SleepGas, at);
     }
 }
 

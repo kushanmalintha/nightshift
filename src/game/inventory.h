@@ -8,7 +8,7 @@
 namespace ns::game {
 
 // The gadgets there are so far (GDD section 9).
-enum class Gadget { Baton, DartPistol, Coin, Lockpick, Grapple, SmokeBomb, Jammer, Count };
+enum class Gadget { Baton, DartPistol, Coin, Lockpick, Grapple, SmokeBomb, Jammer, SleepGrenade, Count };
 
 inline constexpr std::size_t gadgetCount = static_cast<std::size_t>(Gadget::Count);
 
@@ -29,6 +29,7 @@ struct CarryLimits {
     int darts = 0;
     int smokeBombs = 0;
     int jammers = 0;
+    int sleepGrenades = 0;
 };
 
 // What the player carries. It starts full. The baton and the hook are not counted: there is

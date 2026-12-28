@@ -26,6 +26,7 @@ enum class FigureColor {
     Green,
     Amber,
     Officer, // a supervisor's uniform
+    Coat,    // a dog's
     Count
 };
 
@@ -41,6 +42,9 @@ struct Figure {
     bool hidden = false;     // not to be drawn: carried off or in a locker
     bool torchOn = true;
     bool supervisor = false; // another uniform and a pale cap, to be told from the others
+    // A guard dog, height to the top of its head. armDegrees lowers its head, for a bite,
+    // and lying puts it on its side. It holds no torch.
+    bool dog = false;
 };
 
 struct FigurePart {

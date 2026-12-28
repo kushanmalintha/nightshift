@@ -11,6 +11,58 @@
 #include <cmath>
 
 namespace ns::render {
+namespace {
+
+// In the dog's own space Z is forward and its right is -X. About 0.8 m tall as built.
+std::vector<FigurePart> dogParts(const Figure& figure) {
+    const float s = figure.height / 0.8f;
+    glm::mat4 body =
+        glm::rotate(glm::translate(glm::mat4(1.0f), figure.feet),
+                    glm::radians(-figure.yawDegrees), glm::vec3(0.0f, 1.0f, 0.0f));
+    if (figure.lying) {
+        // Over on its side, the legs out: the middle of the body stays at feet.
+        body = glm::rotate(glm::translate(body, {0.46f * s, 0.14f * s, 0.0f}),
+                           glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    }
+    std::vector<FigurePart> parts;
+    const auto add = [&parts, s](const glm::mat4& frame, const glm::vec3& centre,
+                                 const glm::vec3& size, FigureColor color) {
+        parts.push_back({glm::translate(frame, centre * s), size * s, color});
+    };
+    const auto swung = [s](const glm::mat4& frame, const glm::vec3& pivot, float degrees) {
+        return glm::rotate(glm::translate(frame, pivot * s), glm::radians(-degrees),
+                           glm::vec3(1.0f, 0.0f, 0.0f));
+    };
+
+    // Legs move in diagonal pairs.
+    for (const float side : {1.0f, -1.0f}) {
+        for (const float end : {1.0f, -1.0f}) {
+            const glm::mat4 leg = swung(body, {side * 0.1f, 0.38f, end * 0.27f},
+                                        side * end * figure.legDegrees);
+            add(leg, {0.0f, -0.19f, 0.0f}, {0.08f, 0.38f, 0.09f}, FigureColor::Coat);
+        }
+    }
+    add(body, {0.0f, 0.47f, 0.0f}, {0.26f, 0.27f, 0.72f}, FigureColor::Coat);
+    add(body, {0.0f, 0.49f, 0.2f}, {0.28f, 0.29f, 0.3f}, FigureColor::Coat); // chest
+    add(swung(body, {0.0f, 0.55f, -0.36f}, 0.0f), {0.0f, 0.09f, -0.08f}, {0.06f, 0.2f, 0.07f},
+        FigureColor::Gear); // tail, up
+
+    // Neck and head turn down together to bite.
+    const glm::mat4 neck = swung(body, {0.0f, 0.55f, 0.32f}, -figure.armDegrees);
+    add(neck, {0.0f, 0.06f, 0.05f}, {0.15f, 0.2f, 0.15f}, FigureColor::Coat);
+    add(neck, {0.0f, 0.16f, 0.14f}, {0.2f, 0.18f, 0.2f}, FigureColor::Coat);
+    add(neck, {0.0f, 0.12f, 0.29f}, {0.11f, 0.09f, 0.14f}, FigureColor::Gear); // muzzle
+    for (const float side : {1.0f, -1.0f}) {
+        add(neck, {side * 0.065f, 0.28f, 0.1f}, {0.05f, 0.09f, 0.04f}, FigureColor::Gear); // ear
+    }
+    // A collar with a small lamp: a dog carries no torch, and must still be seen coming.
+    add(neck, {0.0f, -0.01f, 0.06f}, {0.17f, 0.045f, 0.17f}, FigureColor::Gear);
+    add(neck, {0.0f, -0.035f, 0.15f}, {0.035f, 0.035f, 0.02f},
+        figure.torchOn ? FigureColor::Amber : FigureColor::Gear);
+    return parts;
+}
+
+} // namespace
 
 std::vector<FigurePart> figureParts(const Figure& figure) {
     // In the figure's own space Z is forward and its right is -X. Heights are shares of the
@@ -22,6 +74,9 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
     std::vector<FigurePart> parts;
     if (figure.hidden) {
         return parts;
+    }
+    if (figure.dog) {
+        return dogParts(figure);
     }
     if (figure.lying) {
         // Tipped onto its front: up becomes forward, and the chest faces the floor.
@@ -107,6 +162,7 @@ Image makeFigurePalette() {
         {90, 255, 150, 0},    // a button or a camera turned off, glowing
         {255, 170, 40, 0},    // anchors, sensor spaces and jammed cameras, glowing
         {124, 46, 54, 255},   // a supervisor's uniform
+        {104, 74, 46, 255},   // a dog's coat
     }};
     Image image{count, 1, {}};
     for (const auto& color : colors) {

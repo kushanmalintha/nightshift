@@ -44,6 +44,7 @@ struct VisionSettings {
     float forgetSeconds = 1.0f; // from full awareness to none with nothing in view
     float noticeAt = 0.0f;      // awareness at which the guard stops to look
     float eyeHeight = 0.0f;
+    bool ignoresShadow = false; // sees in the dark as in full light
 };
 
 struct MeleeSettings {
@@ -100,6 +101,9 @@ struct GuardType {
     float doorReach = 0.0f;         // how far ahead a closed door is opened
     float retrySeconds = 0.0f;      // before another try when the way is blocked
     float radioIntervalSeconds = 0.0f; // a supervisor checks in this often; 0 for none
+    // A guard dog: it carries no torch, opens no doors, takes no notice of bodies, walks to
+    // what it hears, barks, and can only be put to sleep from a distance (D-067).
+    bool dog = false;
     WalkAnimation animation;
     FlashlightSettings flashlight;
 };

@@ -19,6 +19,7 @@ struct SmokePuffs {
     float radius = 0.0f;  // of the whole cloud
     float density = 0.0f; // 0 to 1, lower while it spreads and as it clears
     float age = 0.0f;     // for its slow turning
+    bool gas = false;     // sleeping gas, of another colour
 };
 
 // Draws smoke over the finished scene, hidden by what stands in front of it.

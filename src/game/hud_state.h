@@ -68,6 +68,7 @@ struct MapMarker {
     MapMood mood = MapMood::Calm;
     bool cone = false; // seen now, so its view is shown
     bool supervisor = false;
+    bool dog = false;
 };
 
 // Something on the minimap that must not be walked into: a laser gate or a watched space.
