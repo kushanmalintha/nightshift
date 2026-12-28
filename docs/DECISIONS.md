@@ -696,3 +696,36 @@ Context: A mission in progress was lost on quitting (K-022, D-052).
 Decision: The last checkpoint is written to `mission.json` beside the save when it is reached, and again, with the time played, on quitting the game. The main menu then offers RESUME MISSION. Finishing or abandoning that run removes it; a checkpoint reached in another run replaces it; NEW GAME removes it. Each class lists its changing fields once, in a `serialize` member that writes and reads; level layout and tuning come from the data files. A file made with another layout or before the mission file changed is set aside.
 Alternatives: Replaying the recorded input (slow, and broken by any change of rules); writing only position and inventory (guards would forget everything).
 Consequences: A field added to a class that changes during play must be added to its list and the layout number in `game/suspended.cpp` raised. A test runs every mission on from a resumed checkpoint and compares it with the original.
+
+## D-088: M13 is accepted
+Date: 2026-12-29
+Status: Accepted
+Context: M13 was built and waited to be tried by the user (D-078).
+Decision: The user asked to start M14 without reporting on M13, which is taken as accepting it.
+Alternatives: Waiting for a report first.
+Consequences: Nobody has yet reported on Easy and Hard or on the sound, so K-037 and K-039 stay open.
+
+## D-089: A zip, made by CPack
+Date: 2026-12-29
+Status: Accepted
+Context: The roadmap leaves open whether players get an installer or a zip.
+Decision: A zip with one folder, made by CPack, which comes with CMake. The Visual C++ runtime goes beside the program, so nothing has to be installed. The release build opens no console window, carries version information and a manifest that makes text and file names UTF-8, and asks laptops for the faster graphics chip. It is built with a `.pdb`, which is not in the zip, and names it without its folder, which would give away the builder's user name. The version is 1.0.0, set in `CMakeLists.txt` and shown on the main menu.
+Alternatives: An installer (NSIS, Inno Setup or WiX, each a new tool, for a game that needs nothing installed); linking the runtime into the program (a second set of library builds).
+Consequences: No Start menu entry and no uninstaller. The program is not signed, so Windows may warn about it. In the release build, a shell does not wait for the game to end. The UTF-8 setting needs Windows 10 version 1903.
+
+## D-090: Crash reports
+Date: 2026-12-29
+Status: Accepted
+Context: A crash left nothing but the end of the log, and an error at the start closed the game without a word.
+Decision: `platform::CrashHandler` writes a text report (reason, calls, end of the log) and a minidump into the log's folder and says where they are. It covers bad memory access, stack overflow, abort, failed assertions, exceptions nobody caught, pure virtual calls and bad values to library functions, on any thread. A thread started beforehand does the writing, since the one that crashed may have no stack left. It uses dbghelp, which is part of Windows. Nothing is sent. An error that ends the game is shown in a window.
+Alternatives: A crash reporting library or service (a dependency, and it would send data); only a dump, which players cannot read.
+Consequences: Windows passes its crash callbacks no context, so `crash.cpp` holds one pointer to the handler in use: the one exception to the rule against global state. Heap corruption and overrun stack buffers end the program before any handler runs and leave no report. A report can hold folder names, so the user name; the README for players says so. This covers what D-013 left open about assertions.
+
+## D-091: Final balance pass
+Date: 2026-12-29
+Status: Accepted
+Context: The roadmap asks for a final balance pass. What there is to go on: one timed playthrough by the user (Mission 1, 8 min 44 s, the first to be finished), the user's word that all missions play well on Normal, and measurements.
+Decision: The target time of Mission 1 goes from 15 to 9 minutes and of Mission 2 from 18 to 13. A scripted player that walks straight through with no guards needs, averaged over the ways in, 50, 82, 137, 206, 162 and 226 seconds. The targets were 18 and 13 times that on Missions 1 and 2, and 6 to 9 times on the others, so the first two medals came for free. They are now 11 and 9.5 times. This replaces the note in D-055 that the target stays at 900 s.
+Nothing else changes. The jobs before the last pay $51,500 without bonuses or loot, against $50,000 for the whole shop, so about everything can be bought by the last job but not much sooner. Detection, guards and prices have no evidence against them.
+Alternatives: Also tuning Hard and the prices by feel, without anyone having played them.
+Consequences: Medals already earned stay. "Take only the target" pays $500 to $2,000 where the loot is worth $3,000 to $8,700, so it is a goal for its own sake and not for the money. Hard may still need tuning once it has been played (K-039).

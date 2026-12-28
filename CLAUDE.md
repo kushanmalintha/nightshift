@@ -31,6 +31,8 @@ ctest --preset windows-debug --output-on-failure
 build\windows-debug\Debug\nightshift.exe
 ```
 
+The zip for players: `cpack --preset windows-release` after a release build, then `packaging\check_package.ps1`.
+
 The presets and `vcpkg.json` are created in Milestone 0. If they do not exist yet, create them first. Also provide `windows-release`.
 
 ## Folder layout
@@ -51,6 +53,7 @@ src/
   game/      player, gadgets, interactions, missions, objectives, game states
   ui/        HUD, menus, briefing screen, ImGui debug panels
   tools/     in-game level editor
+packaging/   the zip for players: contents, checks, crash report lookup
 tests/       doctest unit tests, one file per module
 ```
 

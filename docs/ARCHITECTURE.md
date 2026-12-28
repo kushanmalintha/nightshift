@@ -63,7 +63,7 @@ window.swap()
 ## 4. Modules
 
 ### platform
-Window and OpenGL context (GLFW), the names of the keys, keyboard, mouse and gamepad state, high-resolution timer, file reading. No game logic.
+Window and OpenGL context (GLFW), the names of the keys, keyboard, mouse and gamepad state, high-resolution timer, file reading, crash reports (`crash`, D-090), the error window and the console (`system`). No game logic.
 
 ### core
 Math helpers over GLM, logger, assertions, config loading (JSON), seeded RNG, fixed timestep, PNG encoding, event bus (typed, synchronous), small utilities (handle types, ring buffers). Everything here is unit tested.
@@ -151,7 +151,8 @@ game state   ->  ui (HUD) and render (interpolated transforms)
 
 - Assertions in debug builds. Fail fast on programmer errors.
 - Load errors (bad JSON, missing file) are logged with file and field, and the game exits to the menu with a message. Never crash on bad data.
-- Logger levels: trace, debug, info, warn, error. Write to console and `logs/nightshift.log`.
+- Logger levels: trace, debug, info, warn, error. Write to console and `logs/nightshift.log` beside `data/`, or in `%LOCALAPPDATA%\nightshift` if the game may not write there.
+- An error that ends the game is logged and shown in a window, unless `--frames` is given. A crash, a failed assertion included, writes a report beside the log (D-090).
 
 ## 8. Performance budget
 
@@ -166,4 +167,4 @@ Seed the RNG per mission. The AI must produce the same behaviour for the same in
 
 ## 10. Build structure
 
-One static library per module, plus the executable and one test executable. Targets: `nightshift_core`, `nightshift_platform`, `nightshift_render`, `nightshift_world`, `nightshift_ai`, `nightshift_audio`, `nightshift_game`, `nightshift_ui`, `nightshift` (exe), `nightshift_tests`. Warnings as errors in debug (`/W4 /WX`).
+One static library per module, plus the executable and one test executable. Targets: `nightshift_core`, `nightshift_platform`, `nightshift_render`, `nightshift_world`, `nightshift_ai`, `nightshift_audio`, `nightshift_game`, `nightshift_ui`, `nightshift` (exe), `nightshift_tests`, `nightshift_crash_probe` (crashes for the tests). Warnings as errors in debug (`/W4 /WX`). `packaging/package.cmake` says what goes into the zip for players (D-089).

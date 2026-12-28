@@ -72,7 +72,7 @@ Player controls: mouse to look, W A S D to move, left Shift to run, Space to jum
 
 To check rendering without pressing keys: `nightshift --frames 300 --screenshot shot.png` draws 300 frames, saves the last one and exits. The exit code is non-zero if OpenGL reported an error (debug builds). `--level <file>` loads another level, `--no-audio` opens no sound device, `--no-capture` leaves the mouse free and `--no-vsync` removes the frame rate cap, for speed measurements. The log reports the frame rate and the number of shadow maps drawn.
 
-`--screen <main|briefing|loadout|play|pause|failed|debrief>` opens straight on a screen, `--entry <n>` picks the way in (from 1), `--view x,y,z,yaw,pitch` draws from a chosen point without moving the player, and `--save-dir <folder>` keeps the save there. A run with `--frames` leaves the real save alone. `--screen failed` shows the screen without the player having been hurt, so the failure panel does not appear.
+`--screen <main|briefing|loadout|play|pause|failed|debrief>` opens straight on a screen, `--entry <n>` picks the way in (from 1), `--view x,y,z,yaw,pitch` draws from a chosen point without moving the player, and `--save-dir <folder>` keeps the save there, and `--crash-test` crashes on purpose after 30 frames. A run with `--frames` leaves the real save alone. `--screen failed` shows the screen without the player having been hurt, so the failure panel does not appear.
 
 For Mission 1, `tests/test_mission_01.cpp` loads the shipped level, checks that every start is safe and every guard can walk its round, completes the mission from all four entries with the guards taken out, and plays five long noisy runs with the guards in.
 
@@ -117,3 +117,20 @@ Seed / level:
 Screenshot or log:
 Priority: (blocker / high / medium / low)
 ```
+
+## 8. Release checks
+
+```
+cmake --build --preset windows-release
+ctest --preset windows-release -j 8
+cpack --preset windows-release
+powershell -ExecutionPolicy Bypass -File packaging\check_package.ps1
+```
+
+The script unpacks the zip into a folder with a space and Sinhala letters in its name, takes the developer tools off the path and gives the game an empty user folder. It checks the checksum and contents, that the Visual C++ runtime in use is the one in the zip, that the exe does not hold the builder's user name, that the main menu and all six missions (on hard) run without a warning in the log, that the log goes to the user folder when it must, that a crash leaves a report, that the game uses its own files wherever it is started from and that a missing one is named. It takes about 15 seconds. `-Keep` leaves the folder with a picture of each run.
+
+It cannot check: a computer without the developer tools or with another graphics card, and what Windows SmartScreen says about an unsigned program.
+
+Keep `nightshift.exe` and `nightshift.pdb` of every version given out. `packaging\find_line.ps1 -Report <file> -Folder <folder with both>` gives the lines of a player's crash report, and the `.dmp` opens in Visual Studio.
+
+The long tests are one test case for each run or mission, so that `ctest -j` can spread them over the cores.

@@ -98,7 +98,7 @@ Money, upgrades, medals, difficulty modes, settings (key bindings, volume, graph
 Built in three parts (D-078): 1 settings and accessibility, 2 shop, money, medals and difficulty, 3 performance and bug fixing.
 
 ### M14: Release preparation
-Installer or zip, release build checks, README, final balance pass, crash logging.
+Installer or zip, release build checks, README, final balance pass, crash logging. A zip was chosen (D-089).
 
 ## Parking lot (not scheduled)
 

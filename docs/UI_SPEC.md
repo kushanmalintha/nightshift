@@ -145,7 +145,7 @@ All are keyboard (arrows or W A S D, Enter, Space or E, Esc) and mouse driven, w
 
 | Screen | Contents | Picture |
 |---|---|---|
-| Main menu | Title, then RESUME MISSION with its name, difficulty and time (if one was left part way), CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), SETTINGS (M13), QUIT | `ui/menu.png` |
+| Main menu | Title, then RESUME MISSION with its name, difficulty and time (if one was left part way), CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), SETTINGS (M13), QUIT. The version bottom right (M14) | `ui/menu.png` |
 | Jobs | Shown after NEW GAME or CONTINUE: each mission with its number, name, description and DONE (with best time), READY or LOCKED. A finished one shows its three medals and the hardest difficulty it was finished on (M13). Funds and UPGRADES bottom right | `ui/missions.png` |
 | Briefing | Section 4. Esc or BACK returns to the job list. EASY, NORMAL and HARD beside BACK, with a line saying what the choice does; the section shows the guards of that choice (M13) | `ui/briefing_built.png` |
 | Loadout | A card for each of the eight gadgets, those not yet handed out marked NOT YOURS YET; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |

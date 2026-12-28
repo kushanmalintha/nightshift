@@ -4,11 +4,12 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M13: Progression and polish**
-- State: all 3 parts are built (settings and accessibility; shop, money, difficulty; performance and known bugs). The user has not yet said how any of them plays (D-078)
+- Current milestone: **M14: Release preparation**
+- State: built and checked; the user has not yet tried the zip
 - Last updated: 2026-12-29
+- Version: 1.0.0. Nothing has been published or tagged
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 418 of 418 pass in debug and release
+- Tests: 463 of 463 pass in debug and release
 
 ## Milestone checklist
 
@@ -26,23 +27,23 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M11 Missions 2 and 3
 - [x] M12 Missions 4 to 6
 - [x] M12.5 Visual upgrade
-- [ ] M13 Progression and polish
+- [x] M13 Progression and polish
 - [ ] M14 Release preparation
 
 ## In progress
 
-M13 is built and waits to be tried.
+M14 is built and waits to be tried.
 
 ## Next step
 
-The user tries the settings screen, the shop, a mission on Easy or Hard (K-039), the sound (K-037) and quitting part way and resuming. Then M13 is accepted and M14 starts. K-024, leaning, is in no milestone.
+The user tries the zip, best of all on another computer (K-041), plays a mission on Easy or Hard (K-039) and listens to the sound (K-037). Then M14 is accepted and the zip can be given out. Two things are the user's to decide first: a licence for the project, which has none, and whether to tag and publish 1.0.0 on GitHub. K-024, leaning, is in no milestone.
 
 ## Known issues
 
 | ID | Description | How to reproduce | Priority | Status |
 |---|---|---|---|---|
 | K-001 | The project is inside OneDrive, so `build/` is synced too. This can slow builds or lock files. Incremental debug builds have twice failed with `LNK1235` (corrupt library); `--clean-first` fixes it. Script edits have also hit a brief file lock. | Build with OneDrive sync running | low | Open |
-| K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Open |
+| K-002 | No test covers a failing `NS_ASSERT` (it aborts the process). | n/a | low | Fixed in M14: a small program is made to fail one, and its crash report is read |
 | K-003 | The picture freezes while the window edge is being dragged (Windows blocks the event loop). | Drag the window border | low | Open |
 | K-006 | `stairs` and `ramp` level geometry are not loaded. Steps are built from boxes. | Use `type: stairs` | medium | Fixed in M10 |
 | K-007 | The "open door" prompt appears only in the debug panel, so release builds show none. | Run a release build | low | Fixed in M9 |
@@ -69,7 +70,7 @@ The user tries the settings screen, the shop, a mission on Easy or Hard (K-039),
 | K-027 | Glass Museum has not been played by a person: length (target 20 min), difficulty, fairness with 10 guards and the breaker puzzle are unknown. | Play Mission 3 | medium | Fixed: the user played it and reported it fine |
 | K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37, 46, 28 and 22 fps for Missions 1 to 6 from the start). Release is well above. | Run the debug build | low | Fixed in M13 (D-085): 84 to 179 fps on Missions 1 to 5 and 58 to 73 on Mission 6, from the way in on hard at 1920x1055; the low figure was with the laptop hot |
 | K-029 | Black Site has not been played by a person: length (target 22 min), difficulty, fairness with 12 guards and whether the radio check-ins can be worked with are unknown. | Play Mission 4 | medium | Fixed: the user played it and found no issues |
-| K-030 | A full debug test run takes about 12 minutes with eight at once, nearly all of it the noisy runs of Missions 3 to 6. | `ctest --preset windows-debug -j 8` | low | Better in M13: 6 to 8 minutes (D-085) |
+| K-030 | A full debug test run takes about 12 minutes with eight at once, nearly all of it the noisy runs of Missions 3 to 6. | `ctest --preset windows-debug -j 8` | low | Better in M14: 5 min 15 s for debug with seven at once, beside the release run, which takes about 1 minute |
 | K-031 | Skyline Estate has not been played by a person: length (target 25 min), difficulty, whether the dogs are fair and can be darted or gassed in time, and how loud gravel is are unknown. | Play Mission 5 | medium | Fixed: the user played it and found no issues |
 | K-032 | The puffs of the gas and smoke clouds are drawn on the far side of a wall that stops their effect. | Throw a sleep grenade beside a wall | low | Fixed in M13 (D-086). Unit tested, not seen in play |
 | K-033 | Helix Core has not been played by a person: length (target 30 min), difficulty, whether heavy guards are fair with six darts and two grenades, and the breaker puzzle are unknown. | Play Mission 6 | medium | Fixed: the user played it and found no issues |
@@ -79,6 +80,9 @@ The user tries the settings screen, the shop, a mission on Easy or Hard (K-039),
 | K-038 | The record on the main menu ran out of its panel once five or more missions were finished. | Finish five missions and look at the main menu | low | Fixed in M13 |
 | K-039 | Nobody has played Easy or Hard: where the added guards and checkpoints are, whether Hard is fair and whether the prices are right are unknown. The guards' rounds and the safety of every way in are tested. | Play a mission on each | medium | Open |
 | K-034 | Gloss shows only where a lamp or torch reflects: there are no reflections of the room (D-075). The gloss on heavy guards' armour is faint in the one view checked. | Look at a polished floor or a heavy guard | low | Open |
+| K-040 | In the noisy test runs of Missions 4 to 6, four of the five runs never get caught by a guard, so they test less than those of Missions 1 to 3. The same was true before the runs were split. | Count what `noisyRun` returns | low | Open |
+| K-041 | The zip has only run on the computer it was built on, though without the developer tools on the path and with the runtime from the zip. Another graphics card, Windows 10 and the SmartScreen warning are untried. | Run it on another computer | medium | Open |
+| K-042 | The program has the plain Windows icon. | Look at `nightshift.exe` in Explorer | low | Open |
 
 ## Open questions
 
@@ -87,6 +91,19 @@ The user tries the settings screen, the shop, a mission on Easy or Hard (K-039),
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-29: M14 release preparation
+- The user asked to start M14, which is taken as accepting M13 (D-088).
+- A zip for players, made by CPack, with the Visual C++ runtime, a README and the libraries' licences (D-089). The release build has no console window, has version information, handles any letters in folder names and asks laptops for the faster graphics chip. The version is on the main menu.
+- Crash reports with a dump, and a window for errors that end the game (D-090). `--crash-test` tries it and `packaging/find_line.ps1` turns a player's report into lines of code.
+- Logs and screenshots go to the user's folder if the game may not write beside itself.
+- Found and fixed: the exe held the full path of its `.pdb`, and so the builder's Windows user name. The game also preferred `data/` of the folder it was started from to its own.
+- Balance: target times of Missions 1 and 2 cut to 9 and 13 minutes (D-091).
+- README brought up to date, with pictures of the game in place of the mockup.
+- Tests: every run of the noisy tests, and every mission of two difficulty tests, is now a test case of its own, so that they go side by side (K-030). Each noisy run has its own random numbers in place of one stream for all five; how often guards catch the runner was compared and is about the same. Test folders carry the process number, so debug and release can be tested at once.
+- Changed on purpose: the target time tests of Missions 1 and 2.
+- Checked: `packaging/check_package.ps1` passes (contents, all six missions on hard, crash report, user folder, missing file). Every kind of crash has a test. Release at 1920x1080 on hard, from the first way in, no vsync, RTX 2050: 107 to 260 fps. Debug: 0 OpenGL errors on Missions 1 and 6.
+- Not checked by anyone: the zip on another computer (K-041).
 
 ### 2026-12-29: M13 part 3, performance and known bugs
 - Debug build: much faster (D-085, K-028). From the way in on hard at 1920x1055 it is above 60 fps on Missions 1 to 5 and 58 to 73 on Mission 6, depending on how hot the laptop is. Release measured 66 to 145 at the same size. The debug test run takes 6 to 8 minutes, down from about 12 (K-030).

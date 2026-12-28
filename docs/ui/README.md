@@ -21,6 +21,8 @@ Screenshots of the game as built in M10 (1280 x 720), for the screens that had n
 | `settings.png` | Settings, the controls tab (M13) |
 | `shop.png` | Upgrades (M13) |
 
+`game_museum.png` and `game_black_site.png` are pictures of the game for the project's README, taken with `--view` (M14).
+
 `hud.png` and `briefing.png` are screenshots of the design mockups, so they include a thin grey border and a file name strip, which are not part of the design. The layout numbers in `UI_SPEC.md` are the source of truth.
 
 The editable design file is here: https://claude.ai/artifact/JCAoqMUhsMYYcAWT2YKLd2
