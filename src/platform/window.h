@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/keys.h"
+
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -9,19 +11,12 @@ struct GLFWwindow;
 
 namespace ns::platform {
 
-enum class Key {
-    Escape, F1, F2, F9, R, LeftControl, RightControl,
-    W, A, S, D, C, Space, LeftShift, E, F5, F6, F3, F8, F4, Enter,
-    F, Num1, Num2, Num3, Num4,
-    Up, Down, Left, Right,
-    Count
-};
-
 struct WindowDesc {
     int width = 0;
     int height = 0;
     std::string title;
     bool vsync = true;
+    bool fullscreen = false; // over the whole of the main screen, at the desktop's resolution
     bool debugContext = false;
 };
 
@@ -59,9 +54,17 @@ public:
 
     void swapBuffers();
 
-    // True if the key went down during the last pollEvents or waitEvents.
+    // True if the key or mouse button went down during the last pollEvents or waitEvents.
     bool wasPressed(Key key) const { return pressed_[static_cast<std::size_t>(key)]; }
     bool isDown(Key key) const { return down_[static_cast<std::size_t>(key)]; }
+    // The first key or button that went down then, or None.
+    Key firstPressed() const { return first_; }
+
+    // Changes what is shown while running. The size is that of the window when not fullscreen.
+    void setDisplay(bool fullscreen, int width, int height);
+    void setVsync(bool vsync);
+    // Of the main screen's desktop, or nothing known: {0, 0}.
+    Size desktopSize() const;
 
     // Hides the cursor and keeps it in the window, for mouse look.
     void setCursorCaptured(bool captured);
@@ -84,8 +87,6 @@ public:
     static void* getGlProcAddress(const char* name);
 
 private:
-    static constexpr std::size_t keyCount = static_cast<std::size_t>(Key::Count);
-
     struct Library {
         Library();
         ~Library();
@@ -101,11 +102,15 @@ private:
     static void onMouseButton(GLFWwindow* window, int button, int action, int mods);
 
     void clearFrameInput();
+    void press(Key key, int action);
 
     Library library_; // declared first so it is destroyed after the window
     std::unique_ptr<GLFWwindow, WindowDeleter> window_;
     std::array<bool, keyCount> pressed_{};
     std::array<bool, keyCount> down_{};
+    Key first_ = Key::None;
+    bool fullscreen_ = false;
+    Size windowed_{}; // what to go back to from fullscreen
     MouseDelta mouseDelta_{};
     double lastMouseX_ = 0.0;
     double lastMouseY_ = 0.0;

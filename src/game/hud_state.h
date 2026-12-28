@@ -109,6 +109,25 @@ struct HudObjective {
     float sinceTurn = 0.0f;
 };
 
+// A sound put into words, and which way it came from (docs/UI_SPEC.md section 3.13).
+enum class Caption {
+    Alarm,
+    RadioCheck,
+    RadioMissing,
+    SensorTrip,
+    DogBark,
+    DogGrowl,
+    GuardNotice,
+    GuardAlert,
+};
+
+enum class Side { None, Ahead, Right, Behind, Left };
+
+struct Subtitle {
+    Caption caption = Caption::Alarm;
+    Side side = Side::None;
+};
+
 // Everything the HUD shows. The ui module reads only this (docs/UI_SPEC.md section 7).
 struct HudState {
     float visibility = 0.0f;  // 0 to 100, smoothed
@@ -145,6 +164,9 @@ struct HudState {
     MapState map;
     std::vector<EdgeMarker> edges;
     bool hiding = false;      // inside a locker
+    std::vector<Subtitle> subtitles; // empty when they are turned off
+    std::string interactKey = "E";   // the names of the keys the player has chosen
+    std::string useKey = "LMB";      // for the gadget
     float missionSeconds = 0.0f;
     int clockMinutes = 0;     // after midnight
 };

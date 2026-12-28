@@ -12,6 +12,7 @@ data/
   player.json
   noise.json
   audio.json
+  settings.json
   guards.json
   gadgets.json
   difficulty.json
@@ -28,17 +29,15 @@ data/
 
 ## 0. app.json
 
-Window, free camera, drawing, flicker and lighting settings (see D-016). Colours are linear, 0 to 1. `campaign` is a path inside `data/`. `fovDegrees` is the vertical field of view. `metresPerTile` is how far a material texture stretches before repeating.
+Window title, free camera, drawing, flicker and lighting settings (see D-016). Colours are linear, 0 to 1. `campaign` is a path inside `data/`. `mouseDegreesPerCount` is the mouse sensitivity at 100 percent; the window size, vsync, field of view and inverting are the player's (section 9). `metresPerTile` is how far a material texture stretches before repeating.
 
 ```json
 {
-  "version": 8,
-  "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
+  "version": 9,
+  "window": { "title": "NIGHTSHIFT" },
   "campaign": "campaign.json",
   "camera": {
-    "fovDegrees": 70,
     "mouseDegreesPerCount": 0.08,
-    "invertY": false,
     "pitchLimitDegrees": 89,
     "flySpeed": 3.5,
     "flyFastMultiplier": 2.5
@@ -113,7 +112,7 @@ The missions in order (D-059).
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "visibility": { "dimFrom": 34, "litFrom": 67, "smoothingSeconds": 0.15 },
   "noise": { "barMetres": [1, 3, 8, 14], "holdSeconds": 0.4 },
   "awareness": { "rangeMetres": 30, "aboveHeadMetres": 0.45, "ringRadius": 20, "ringWidth": 5 },
@@ -125,11 +124,12 @@ The missions in order (D-059).
   },
   "edgeMarker": { "rangeMetres": 20 },
   "objectives": { "dimAfterSeconds": 3.0, "flashSeconds": 2.0 },
-  "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D" }
+  "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D", "success": "#7BE0A8" },
+  "colourBlindColours": { "accent": "#56B4E9", "warning": "#F0E442", "danger": "#D55E00", "success": "#FFFFFF" }
 }
 ```
 
-`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter (and a single sound's ring in the F4 view). `awareness` is the ring over a guard: how near it shows without the guard being aware of the player, how far above the head it sits, and its size in pixels at a 900 pixel tall screen. `pulseSeconds` is one beat of the status banner while hunted or spotted. `damage` shapes the red edges: a blow of `fullAtDamage` turns them fully on, to `opacity`, reaching in `edgeShare` of the screen height, and they fade in `fadeSeconds`. `messageSeconds` is how long "checkpoint reached" stays. `minimap`: a guard is put on the map while in sight (within `seeMetres` and `seeHalfDegrees` of the view) or making noise within `hearMetres`, stays `rememberSeconds` after, and its view cone is `coneMetres` long. `edgeMarker.rangeMetres` is how near an off-screen guard or camera must be to be marked. A done objective dims after `dimAfterSeconds`, and a new one flashes for `flashSeconds`.
+`dimFrom` and `litFrom` are the visibility values where the bands begin. Noise bar 2 lights above the first `barMetres` value, bar 3 above the second, and so on. `holdSeconds` keeps a landing on the noise meter (and a single sound's ring in the F4 view). `awareness` is the ring over a guard: how near it shows without the guard being aware of the player, how far above the head it sits, and its size in pixels at a 900 pixel tall screen. `pulseSeconds` is one beat of the status banner while hunted or spotted. `damage` shapes the red edges: a blow of `fullAtDamage` turns them fully on, to `opacity`, reaching in `edgeShare` of the screen height, and they fade in `fadeSeconds`. `messageSeconds` is how long "checkpoint reached" stays. `minimap`: a guard is put on the map while in sight (within `seeMetres` and `seeHalfDegrees` of the view) or making noise within `hearMetres`, stays `rememberSeconds` after, and its view cone is `coneMetres` long. `edgeMarker.rangeMetres` is how near an off-screen guard or camera must be to be marked. A done objective dims after `dimAfterSeconds`, and a new one flashes for `flashSeconds`. `colourBlindColours` replaces `colours` when the player turns the colour-blind palette on.
 
 ## 1. player.json
 
@@ -309,7 +309,7 @@ What the player hears. What guards hear is `noise.json` (D-044).
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "masterVolume": 0.8,
   "fullVolumeMetres": 1.5,
   "occlusion": { "strength": 0.8, "muffledHertz": 600 },
@@ -319,6 +319,8 @@ What the player hears. What guards hear is `noise.json` (D-044).
   },
   "rhythm": { "lockpickClickSeconds": 0.35, "hackBeepSeconds": 0.5 },
   "heartbeatAtOrBelowHealth": 25,
+  "music": { "suspiciousLevel": 0.6, "riseSeconds": 1.5, "fallSeconds": 4.0 },
+  "subtitles": { "seconds": 3.0, "lines": 3 },
   "sounds": {
     "footstepConcrete": { "volume": 0.45, "rangeMetres": 14 },
     "alarm": { "volume": 0.3, "rangeMetres": 0 }
@@ -326,7 +328,7 @@ What the player hears. What guards hear is `noise.json` (D-044).
 }
 ```
 
-`sounds` must name every sound (the example is cut short): `footstepConcrete`, `footstepCarpet`, `footstepMetal`, `footstepGlass`, `land`, `doorOpen`, `doorClose`, `unlock`, `lockpick`, `switchClick`, `coin`, `throwCoin`, `dartShot`, `dartHit`, `lampBreak`, `batonSwing`, `takedown`, `bodyDrop`, `locker`, `terminalBeep`, `terminalDone`, `guardNotice`, `guardAlert`, `blow`, `alarm`, `hum`, `heartbeat`, `smokeBurst`, `jammerPulse`, `grappleFire`, `sensorTrip`, `radioCheck`, `radioMissing`, `footstepGrass`, `footstepGravel`, `dogBark`, `dogGrowl`, `sleepGas`. `volume` is 0 to 1. A sound is at full volume within `fullVolumeMetres` and silent beyond its `rangeMetres`; 0 means it has no place in the world. `occlusion.strength` is how much walls take away, and `muffledHertz` the low-pass cutoff of a fully muffled sound. `footsteps` sets how far one step covers and how loud running and crouching are. `rhythm` is the time between clicks of a pick and beeps of a hack.
+`sounds` must name every sound (the example is cut short): `footstepConcrete`, `footstepCarpet`, `footstepMetal`, `footstepGlass`, `land`, `doorOpen`, `doorClose`, `unlock`, `lockpick`, `switchClick`, `coin`, `throwCoin`, `dartShot`, `dartHit`, `lampBreak`, `batonSwing`, `takedown`, `bodyDrop`, `locker`, `terminalBeep`, `terminalDone`, `guardNotice`, `guardAlert`, `blow`, `alarm`, `hum`, `heartbeat`, `smokeBurst`, `jammerPulse`, `grappleFire`, `sensorTrip`, `radioCheck`, `radioMissing`, `footstepGrass`, `footstepGravel`, `dogBark`, `dogGrowl`, `sleepGas`, `music`, `tension`. `volume` is 0 to 1. A sound is at full volume within `fullVolumeMetres` and silent beyond its `rangeMetres`; 0 means it is heard the same everywhere. `occlusion.strength` is how much walls take away, and `muffledHertz` the low-pass cutoff of a fully muffled sound. `footsteps` sets how far one step covers and how loud running and crouching are. `rhythm` is the time between clicks of a pick and beeps of a hack. `music`: the drone plays through a mission, and the tension layer rises over it to `suspiciousLevel` while guards are suspicious or searching and to full while one is after the player; `riseSeconds` and `fallSeconds` are the time from nothing to full and back. `subtitles`: how long a caption stays and how many show at once.
 
 ## 5. difficulty.json
 
@@ -494,7 +496,31 @@ Field notes
 
 ## 9. Settings file
 
-Not built yet (M13). `settings.json` in the user's config folder: resolution, fullscreen, vsync, mouse sensitivity, invert Y, field of view, master, effects and music volume, key bindings, colour-blind mode.
+What the player has chosen (D-079). `data/settings.json` holds the values the game comes with and must name every field. `%LOCALAPPDATA%\nightshift\settings.json` is the player's own; it is written on leaving the settings screen, and fields it does not name keep the shipped values. A file that cannot be used is renamed to `settings.broken.json`.
+
+```json
+{
+  "version": 1,
+  "controls": {
+    "mouseSensitivity": 100,
+    "invertY": false,
+    "keys": {
+      "moveForward": ["W"], "moveBack": ["S"], "moveLeft": ["A"], "moveRight": ["D"],
+      "jump": ["SPACE"], "crouch": ["C", "L CTRL"], "run": ["L SHIFT"], "interact": ["E"],
+      "useGadget": ["LMB", "F"],
+      "slot1": ["1"], "slot2": ["2"], "slot3": ["3"], "slot4": ["4"]
+    }
+  },
+  "audio": { "master": 100, "effects": 100, "music": 70 },
+  "graphics": { "fullscreen": false, "width": 1280, "height": 720, "vsync": true, "fieldOfView": 70, "bloom": true },
+  "accessibility": {
+    "colourBlind": false, "uiScale": 100, "subtitles": false, "reduceMotion": false,
+    "toggleCrouch": false, "toggleRun": false
+  }
+}
+```
+
+Volumes are 0 to 100 percent of the mix in `audio.json`. `mouseSensitivity` is 10 to 300 percent, `fieldOfView` (vertical) 50 to 100 degrees, `uiScale` (the in-game display) 80 to 150 percent. `width` and `height` are the window's when not `fullscreen`. A control takes up to two keys, named as on the settings screen (`platform::keyName`), with `""` for an empty place. Esc, the function keys, Backspace and Delete cannot be used.
 
 ## 10. Validation rules
 

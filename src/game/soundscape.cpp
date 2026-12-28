@@ -3,6 +3,7 @@
 #include "ai/senses.h"
 #include "core/json_reader.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 
@@ -23,6 +24,20 @@ audio::Sound footstepOn(std::optional<world::Material> surface) {
     return audio::Sound::FootstepConcrete;
 }
 
+// The sounds a player should not miss for want of hearing them.
+std::optional<Caption> captionFor(audio::Sound sound) {
+    switch (sound) {
+    case audio::Sound::RadioCheck: return Caption::RadioCheck;
+    case audio::Sound::RadioMissing: return Caption::RadioMissing;
+    case audio::Sound::SensorTrip: return Caption::SensorTrip;
+    case audio::Sound::DogBark: return Caption::DogBark;
+    case audio::Sound::DogGrowl: return Caption::DogGrowl;
+    case audio::Sound::GuardNotice: return Caption::GuardNotice;
+    case audio::Sound::GuardAlert: return Caption::GuardAlert;
+    default: return std::nullopt;
+    }
+}
+
 bool opening(world::DoorState state) {
     return state == world::DoorState::Opening || state == world::DoorState::Open;
 }
@@ -32,9 +47,9 @@ bool opening(world::DoorState state) {
 AudioSettings parseAudioSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 1) {
+    if (const int version = root.integer("version", 0, 1000000); version != 2) {
         throw core::ConfigError(
-            std::format("{}: version: expected 1, found {}", fileName, version));
+            std::format("{}: version: expected 2, found {}", fileName, version));
     }
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
         return static_cast<float>(object.number(key, min, max));
@@ -55,6 +70,17 @@ AudioSettings parseAudioSettings(const nlohmann::json& json, const std::string& 
     scape.hackBeepSeconds = read(rhythm, "hackBeepSeconds", 0.05, 10.0);
     rhythm.finish();
     scape.heartbeatAtOrBelowHealth = read(root, "heartbeatAtOrBelowHealth", 0.0, 10000.0);
+
+    auto music = root.object("music");
+    scape.suspiciousMusicLevel = read(music, "suspiciousLevel", 0.0, 1.0);
+    scape.musicRiseSeconds = read(music, "riseSeconds", 0.05, 60.0);
+    scape.musicFallSeconds = read(music, "fallSeconds", 0.05, 60.0);
+    music.finish();
+
+    auto subtitles = root.object("subtitles");
+    scape.subtitleSeconds = read(subtitles, "seconds", 0.5, 30.0);
+    scape.subtitleLines = subtitles.integer("lines", 1, 6);
+    subtitles.finish();
     root.ignore({"masterVolume", "fullVolumeMetres", "occlusion", "sounds"}); // the mix
     root.finish();
 
@@ -64,7 +90,11 @@ AudioSettings parseAudioSettings(const nlohmann::json& json, const std::string& 
 
 Soundscape::Soundscape(audio::Mixer& mixer, const SoundscapeSettings& settings,
                        const world::SoundSettings& muffling, float earHeight)
-    : mixer_(mixer), settings_(settings), muffling_(muffling), earHeight_(earHeight) {}
+    : mixer_(mixer),
+      settings_(settings),
+      muffling_(muffling),
+      earHeight_(earHeight),
+      subtitles_(settings.subtitleSeconds, static_cast<std::size_t>(settings.subtitleLines)) {}
 
 void Soundscape::reset(const Session& session) {
     mixer_.stopAll();
@@ -79,7 +109,10 @@ void Soundscape::reset(const Session& session) {
     for (const ai::Guard& guard : session.guards().guards()) {
         guards_.push_back(guard.state());
     }
+    tension_ = 0.0f;
+    subtitles_.clear();
     mixer_.setLoop(audio::Sound::Hum, true);
+    mixer_.setLoop(audio::Sound::Music, true);
 }
 
 void Soundscape::listen(const glm::vec3& eye, float yawDegrees) {
@@ -93,12 +126,19 @@ void Soundscape::play(const Session& session, audio::Sound sound, const glm::vec
     const float share =
         ai::soundShare(session.world(), muffling_, {at.x, floor, at.z},
                        session.player().feet(), earHeight_);
-    mixer_.play({sound, at, volume, 1.0f - share});
+    if (!mixer_.play({sound, at, volume, 1.0f - share})) {
+        return;
+    }
+    if (const auto caption = captionFor(sound)) {
+        const Player& player = session.player();
+        subtitles_.add(*caption, sideOf(player.feet(), player.look().yawDegrees(), at));
+    }
 }
 
 void Soundscape::tick(const Session& session, float stepSeconds) {
     const world::World& world = session.world();
     const Player& player = session.player();
+    subtitles_.update(stepSeconds);
 
     // The player's own steps.
     const glm::vec3 feet = player.feet();
@@ -181,6 +221,21 @@ void Soundscape::tick(const Session& session, float stepSeconds) {
     mixer_.setLoop(audio::Sound::Alarm, going && session.alarm().ringing());
     mixer_.setLoop(audio::Sound::Heartbeat,
                    going && session.health().value() <= settings_.heartbeatAtOrBelowHealth);
+    if (going && session.alarm().ringing()) {
+        subtitles_.add(Caption::Alarm, Side::None);
+    }
+
+    // The music: the drone always, and the tension over it as the guards grow suspicious.
+    const SecurityStatus status = session.hud().status;
+    const float wanted = status == SecurityStatus::Spotted || status == SecurityStatus::Lockdown
+                             ? 1.0f
+                         : status == SecurityStatus::Undetected ? 0.0f
+                                                                : settings_.suspiciousMusicLevel;
+    tension_ = wanted > tension_
+                   ? std::min(wanted, tension_ + stepSeconds / settings_.musicRiseSeconds)
+                   : std::max(wanted, tension_ - stepSeconds / settings_.musicFallSeconds);
+    mixer_.setLoop(audio::Sound::Music, going);
+    mixer_.setLoop(audio::Sound::Tension, going && tension_ > 0.0f, tension_);
 }
 
 } // namespace ns::game

@@ -26,13 +26,19 @@ constexpr float referenceHeight = 900.0f; // layout numbers are for a 1600 x 900
 constexpr int labelSpacing = 2;           // wide letter spacing for small labels
 constexpr int meterSegments = 20;
 constexpr int noiseBarCount = 5;
+constexpr float bannerHalf = 180; // the status banner is at least twice this wide
+
+// Reference pixels to screen pixels, with the size the player has chosen.
+float scaleFor(int height, const HudConfig& config) {
+    return static_cast<float>(height) / referenceHeight * config.uiScale;
+}
 
 // The visibility and noise panel, bottom left (sections 3.4 and 3.5).
 class MeterPanel {
 public:
-    MeterPanel(render::Canvas& canvas, int screenHeight)
-        : canvas_(canvas), scale_(static_cast<float>(screenHeight) / referenceHeight),
-          left_(at(32)), top_(static_cast<float>(screenHeight) - at(32) - at(height)) {}
+    MeterPanel(render::Canvas& canvas, float scale, int screenHeight)
+        : canvas_(canvas), scale_(scale), left_(at(32)),
+          top_(static_cast<float>(screenHeight) - at(32) - at(height)) {}
 
     // Reference pixels to screen pixels, kept whole so edges stay sharp.
     float at(float reference) const { return std::round(reference * scale_); }
@@ -133,7 +139,7 @@ private:
 // The ring over a guard's head (section 3.7): it fills as detection builds.
 void drawMarker(render::Canvas& canvas, const game::AwarenessMarker& marker,
                 const HudConfig& config, int width, int height) {
-    const float scale = static_cast<float>(height) / referenceHeight;
+    const float scale = scaleFor(height, config);
     const glm::vec2 centre{std::round(marker.position.x * static_cast<float>(width)),
                            std::round(marker.position.y * static_cast<float>(height))};
     const float radius = config.ringRadius * scale;
@@ -161,10 +167,6 @@ void drawMarker(render::Canvas& canvas, const game::AwarenessMarker& marker,
         canvas.text(std::round(centre.x - textWide / 2.0f), std::round(centre.y + radius + 4 * scale),
                     label, small, labelSpacing, colour);
     }
-}
-
-float scaleFor(int height) {
-    return static_cast<float>(height) / referenceHeight;
 }
 
 int pixelFor(float reference, float scale) {
@@ -207,7 +209,7 @@ void drawIcon(render::Canvas& canvas, const Icon& icon, float x, float y, int pi
 void drawStatus(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
                 int width, int height) {
     using game::SecurityStatus;
-    const float scale = scaleFor(height);
+    const float scale = scaleFor(height, config);
     const auto at = [scale](float reference) { return std::round(reference * scale); };
     const float middle = std::round(static_cast<float>(width) / 2.0f);
     const bool countdown = state.lockdownSeconds >= 0.0f;
@@ -217,7 +219,7 @@ void drawStatus(render::Canvas& canvas, const game::HudState& state, const HudCo
     const std::string alerted =
         std::format("{} OF {} GUARDS ALERTED", state.guardsAlerted, state.guardCount);
     const float half = std::max(
-        at(180), static_cast<float>(render::textWidth(alerted, labelSpacing) * small) / 2.0f +
+        at(bannerHalf), static_cast<float>(render::textWidth(alerted, labelSpacing) * small) / 2.0f +
                      at(16));
     canvas.panel(middle - half, at(28), half * 2.0f, at(countdown ? 104.0f : 80.0f), at(4),
                  std::max(1.0f, at(1)), panelFill, panelBorder);
@@ -246,7 +248,7 @@ void drawStatus(render::Canvas& canvas, const game::HudState& state, const HudCo
         icon = &lockIcon;
         break;
     }
-    if (pulses) {
+    if (pulses && !config.reduceMotion) {
         const float beat = std::cos(glm::two_pi<float>() * state.seconds / config.pulseSeconds);
         colour.a = 0.7f + 0.3f * beat;
     }
@@ -319,16 +321,16 @@ constexpr GadgetIcon gasIcon{".....##....", "....#..#...", "...####....", "..#..
 
 // What to do, top left (section 3.1).
 void drawObjectives(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
-                    int height) {
+                    int width, int height) {
     if (state.objectives.empty()) {
         return;
     }
-    const float scale = scaleFor(height);
+    const float scale = scaleFor(height, config);
     const auto at = [scale](float reference) { return std::round(reference * scale); };
     const int large = pixelFor(2, scale);
     const int small = pixelFor(1.6f, scale);
     const float left = at(32);
-    const float top = at(28);
+    float top = at(28);
     // Text is drawn in whole pixels, so at some sizes it is wider than the panel is
     // meant to be: the panel widens to its longest row.
     float wide = at(360);
@@ -336,6 +338,11 @@ void drawObjectives(render::Canvas& canvas, const game::HudState& state, const H
         const int pixel = objective.optional ? small : large;
         const auto length = static_cast<float>(render::textWidth(objective.text, 1) * pixel);
         wide = std::max(wide, at(38) + length + at(16));
+    }
+    // A large display on a narrow screen would run into the banner: go under it.
+    if (state.guardCount > 0 &&
+        left + wide > static_cast<float>(width) / 2.0f - at(bannerHalf) - at(8)) {
+        top = at(28.0f + (state.lockdownSeconds >= 0.0f ? 104.0f : 80.0f) + 8.0f);
     }
     const bool optionals = std::any_of(state.objectives.begin(), state.objectives.end(),
                                        [](const game::HudObjective& o) { return o.optional; });
@@ -365,8 +372,11 @@ void drawObjectives(render::Canvas& canvas, const game::HudState& state, const H
         }
         // A new one flashes: the row lights up and fades, a few times over.
         if (objective.current && objective.sinceTurn < config.objectiveFlashSeconds) {
+            // Held steady where motion is turned down.
             const float beat =
-                0.5f - 0.5f * std::cos(glm::two_pi<float>() * objective.sinceTurn * 2.0f);
+                config.reduceMotion
+                    ? 1.0f
+                    : 0.5f - 0.5f * std::cos(glm::two_pi<float>() * objective.sinceTurn * 2.0f);
             canvas.rect(left + at(4), y - at(5), wide - at(8), at(26),
                         {config.accent.r, config.accent.g, config.accent.b, 0.22f * beat});
         }
@@ -411,7 +421,7 @@ void drawMap(render::Canvas& canvas, const game::HudState& state, const HudConfi
     if (!map.shown) {
         return;
     }
-    const float scale = scaleFor(height);
+    const float scale = scaleFor(height, config);
     const auto at = [scale](float reference) { return std::round(reference * scale); };
     const int small = pixelFor(1.6f, scale);
     const float size = at(220);
@@ -533,10 +543,13 @@ void drawMap(render::Canvas& canvas, const game::HudState& state, const HudConfi
 // Guards that are aware of the player and out of view, at the sides (section 3.8).
 void drawEdgeMarkers(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
                      int width, int height) {
-    const float scale = scaleFor(height);
+    const float scale = scaleFor(height, config);
     const auto at = [scale](float reference) { return std::round(reference * scale); };
     const int small = pixelFor(1.6f, scale);
     std::array<int, 2> used{};
+    // Under the minimap and its clock, which end this far down.
+    const float first = std::max(std::round(static_cast<float>(height) * 0.46f),
+                                 at(28 + 220 + 8 + 44 + 8));
     for (const game::EdgeMarker& marker : state.edges) {
         const std::string text = std::format("GUARD {} M", std::lround(marker.metres));
         const auto textWide = static_cast<float>(render::textWidth(text, labelSpacing) * small);
@@ -545,8 +558,7 @@ void drawEdgeMarkers(render::Canvas& canvas, const game::HudState& state, const 
         int& row = used[marker.right ? 1 : 0];
         const float left =
             marker.right ? static_cast<float>(width) - at(32) - wide : at(32);
-        const float top = std::round(static_cast<float>(height) * 0.46f) +
-                          static_cast<float>(row++) * (tall + at(8));
+        const float top = first + static_cast<float>(row++) * (tall + at(8));
         const glm::vec4 colour = marker.alert ? config.danger : config.warning;
         canvas.panel(left, top, wide, tall, at(4), std::max(1.0f, at(1)), panelFill, panelBorder);
         const glm::vec2 point{marker.right ? left + wide - at(16) : left + at(16),
@@ -580,7 +592,7 @@ void drawLocker(render::Canvas& canvas, int width, int height) {
 // The gadget slots, bottom right (section 3.6).
 void drawGadgets(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
                  int width, int height) {
-    const float scale = scaleFor(height);
+    const float scale = scaleFor(height, config);
     const auto at = [scale](float reference) { return std::round(reference * scale); };
     const float size = at(76);
     const float gap = at(10);
@@ -627,7 +639,7 @@ void drawGadgets(render::Canvas& canvas, const game::HudState& state, const HudC
         }
     }
 
-    const std::string_view hint = gadgetHint(state.selected);
+    const std::string hint = gadgetHint(state.selected, state.interactKey);
     const auto wide = static_cast<float>(render::textWidth(hint, labelSpacing) * small);
     canvas.text(right - wide, top - at(22), hint, small, labelSpacing, textMuted);
     if (state.jamSeconds > 0.0f) {
@@ -644,7 +656,7 @@ void drawGadgets(render::Canvas& canvas, const game::HudState& state, const HudC
 void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
                 int width, int height) {
     using game::Action;
-    const float scale = scaleFor(height);
+    const float scale = scaleFor(height, config);
     const auto at = [scale](float reference) { return std::round(reference * scale); };
     const glm::vec2 centre{std::round(static_cast<float>(width) / 2.0f),
                            std::round(static_cast<float>(height) / 2.0f)};
@@ -674,11 +686,14 @@ void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudCo
         state.prompt != Action::LockedDoor && state.prompt != Action::LiftStopped &&
         state.prompt != Action::TooStrong;
     const bool working = state.progress >= 0.0f;
-    const std::string_view keyName = grapple ? "LMB" : "E";
-    const int key = pixelFor(grapple ? 2.0f : 2.6f, scale);
+    const std::string_view keyName = grapple ? state.useKey : state.interactKey;
+    // A letter fills the cap; a longer name is smaller and widens it.
+    const bool letter = keyName.size() == 1;
+    const int key = pixelFor(letter ? 2.6f : 2.0f, scale);
     const float cap = at(36);
-    const float capWide =
-        grapple ? static_cast<float>(render::textWidth(keyName, 1) * key) + at(16) : cap;
+    const int spacing = letter ? 0 : 1;
+    const auto keyWide = static_cast<float>(render::textWidth(keyName, spacing) * key);
+    const float capWide = letter ? cap : std::max(cap, keyWide + at(16));
     const float gap = at(12);
     const float textWide = static_cast<float>(render::textWidth(label, 1) * pixel);
     const float labelWide = textWide + at(28);
@@ -688,9 +703,6 @@ void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudCo
 
     if (usable) {
         canvas.panel(left, top, capWide, cap, at(4), 0.0f, textPrimary, textPrimary);
-        const int spacing = grapple ? 1 : 0;
-        const auto keyWide =
-            static_cast<float>(render::textWidth(keyName, spacing) * key);
         canvas.text(std::round(left + (capWide - keyWide) / 2),
                     std::round(top + (cap - static_cast<float>(render::glyphHeight * key)) / 2),
                     keyName, key, spacing, {0.0f, 0.0f, 0.0f, 1.0f});
@@ -707,10 +719,28 @@ void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudCo
     }
 }
 
+// The sounds in words, above the meters (section 3.13). The newest is the lowest.
+void drawSubtitles(render::Canvas& canvas, const game::HudState& state, const HudConfig& config,
+                   int width, int height) {
+    const float scale = scaleFor(height, config);
+    const auto at = [scale](float reference) { return std::round(reference * scale); };
+    const int small = pixelFor(1.6f, scale);
+    const float middle = std::round(static_cast<float>(width) / 2.0f);
+    float top = static_cast<float>(height) - at(244);
+    for (std::size_t i = state.subtitles.size(); i-- > 0;) {
+        const std::string text = subtitleText(state.subtitles[i]);
+        const auto wide = static_cast<float>(render::textWidth(text, 1) * small);
+        canvas.rect(std::round(middle - wide / 2.0f) - at(8), top - at(5), wide + at(16), at(22),
+                    panelFill);
+        centredText(canvas, middle, top, text, small, 1, textPrimary);
+        top -= at(26);
+    }
+}
+
 // Over everything once the mission is lost (section 3.12).
 void drawFailure(render::Canvas& canvas, game::Failure failure, const HudConfig& config,
                  int width, int height) {
-    const float scale = scaleFor(height);
+    const float scale = scaleFor(height, config);
     const auto at = [scale](float reference) { return std::round(reference * scale); };
     const float middle = std::round(static_cast<float>(width) / 2.0f);
     const float top = std::round(static_cast<float>(height) / 2.0f) - at(130);
@@ -764,7 +794,7 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
     for (const game::AnchorMarker& anchor : state.anchors) {
         const glm::vec2 point{anchor.position.x * static_cast<float>(width),
                               anchor.position.y * static_cast<float>(height)};
-        const float scale = scaleFor(height);
+        const float scale = scaleFor(height, config);
         const float radius = std::round((anchor.aimed ? 24.0f : 17.0f) * scale);
         canvas.ring(point, radius - std::max(2.0f, std::round(3.0f * scale)), radius, 1.0f,
                     anchor.aimed ? config.accent : textMuted);
@@ -773,9 +803,9 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
     for (const game::AwarenessMarker& marker : state.guards) {
         drawMarker(canvas, marker, config, width, height);
     }
-    MeterPanel(canvas, height).draw(state, config);
+    MeterPanel(canvas, scaleFor(height, config), height).draw(state, config);
     drawGadgets(canvas, state, config, width, height);
-    drawObjectives(canvas, state, config, height);
+    drawObjectives(canvas, state, config, width, height);
     drawMap(canvas, state, config, width, height);
     drawEdgeMarkers(canvas, state, config, width, height);
     if (state.failure == game::Failure::None) {
@@ -784,18 +814,19 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
     if (state.guardCount > 0) {
         drawStatus(canvas, state, config, width, height);
     }
+    drawSubtitles(canvas, state, config, width, height);
     if (state.checkpointMessage) {
-        const float scale = scaleFor(height);
+        const float scale = scaleFor(height, config);
         centredText(canvas, static_cast<float>(width) / 2.0f, std::round(150 * scale),
                     "CHECKPOINT REACHED", pixelFor(2, scale), labelSpacing, config.accent);
     }
     if (state.missedCheckInMessage) {
-        const float scale = scaleFor(height);
+        const float scale = scaleFor(height, config);
         centredText(canvas, static_cast<float>(width) / 2.0f, std::round(185 * scale),
                     "GUARD MISSED CHECK-IN", pixelFor(2, scale), labelSpacing, config.warning);
     }
     if (state.stillStandingMessage) {
-        const float scale = scaleFor(height);
+        const float scale = scaleFor(height, config);
         centredText(canvas, static_cast<float>(width) / 2.0f, std::round(220 * scale),
                     "HEAVY GUARD: ONE DOSE IS NOT ENOUGH", pixelFor(2, scale), labelSpacing,
                     config.warning);

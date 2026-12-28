@@ -1,11 +1,9 @@
 {
-  "version": 8,
-  "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
+  "version": 9,
+  "window": { "title": "NIGHTSHIFT" },
   "campaign": "campaign.json",
   "camera": {
-    "fovDegrees": 70,
     "mouseDegreesPerCount": 0.08,
-    "invertY": false,
     "pitchLimitDegrees": 89,
     "flySpeed": 3.5,
     "flyFastMultiplier": 2.5

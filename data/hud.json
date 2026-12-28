@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "visibility": { "dimFrom": 34, "litFrom": 67, "smoothingSeconds": 0.15 },
   "noise": { "barMetres": [1, 3, 8, 14], "holdSeconds": 0.4 },
   "awareness": { "rangeMetres": 30, "aboveHeadMetres": 0.45, "ringRadius": 20, "ringWidth": 5 },
@@ -15,5 +15,6 @@
   },
   "edgeMarker": { "rangeMetres": 20 },
   "objectives": { "dimAfterSeconds": 3.0, "flashSeconds": 2.0 },
-  "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D" }
+  "colours": { "accent": "#8FD3FF", "warning": "#FFB454", "danger": "#FF4A3D", "success": "#7BE0A8" },
+  "colourBlindColours": { "accent": "#56B4E9", "warning": "#F0E442", "danger": "#D55E00", "success": "#FFFFFF" }
 }

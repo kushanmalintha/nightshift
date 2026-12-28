@@ -45,6 +45,8 @@ enum class Sound {
     Alarm,     // loops
     Hum,       // loops
     Heartbeat, // loops
+    Music,     // loops: the low drone under a mission
+    Tension,   // loops: what rises over it while the guards are suspicious
     Count
 };
 
@@ -55,5 +57,8 @@ std::string_view soundName(Sound sound);
 
 // Whether the sound is made to repeat without a gap.
 bool loops(Sound sound);
+
+// Whether the sound is turned up and down with the music rather than the effects.
+bool isMusic(Sound sound);
 
 } // namespace ns::audio

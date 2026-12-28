@@ -103,6 +103,9 @@ public:
 
     [[nodiscard]] bool reloadShaders(std::string& error);
 
+    // Turns the glow around bright things off, or back to the strength of the settings.
+    void setBloom(bool on) { settings_.bloom.strength = on ? bloomStrength_ : 0.0f; }
+
     int lightCount() const { return static_cast<int>(lampCount_ + torchCount_); }
     // Of those, how many lit the last frame, and how many of these cast shadows.
     int drawnLightCount() const { return static_cast<int>(drawn_.size()); }
@@ -139,6 +142,7 @@ private:
     int drawScene() const;
 
     RenderSettings settings_;
+    float bloomStrength_ = settings_.bloom.strength;
     world::LightingSettings lighting_;
     ShaderProgram litShader_;
     ShaderProgram depthShader_;

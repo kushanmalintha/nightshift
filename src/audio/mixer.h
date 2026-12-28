@@ -18,7 +18,7 @@ namespace ns::audio {
 
 struct SoundLevel {
     float volume = 1.0f;
-    float rangeMetres = 0.0f; // where a placed sound can no longer be heard
+    float rangeMetres = 0.0f; // where a placed sound can no longer be heard; 0: everywhere
 };
 
 // How sounds are mixed (data/audio.json).
@@ -51,10 +51,15 @@ public:
 
     void setListener(const Listener& listener);
 
-    // A sound that could not be heard from where the listener is now is not started.
-    void play(const Play& play);
-    // Starts a repeating sound if it is not going, or stops it.
-    void setLoop(Sound sound, bool on);
+    // The player's own volumes, 0 to 1, over those of the settings. They change what is
+    // heard, not what counts as within earshot.
+    void setVolumes(float master, float effects, float music);
+
+    // A sound that could not be heard from where the listener is now is not started. True
+    // if it was.
+    bool play(const Play& play);
+    // Starts a repeating sound if it is not going, or stops it, and sets how loud it is.
+    void setLoop(Sound sound, bool on, float volume = 1.0f);
     void stopAll();
 
     // Fills interleaved left and right samples.
@@ -79,6 +84,9 @@ private:
     std::array<std::vector<float>, soundCount> samples_; // never change once built
     mutable std::mutex mutex_;                           // guards what follows
     Listener listener_;
+    float master_ = 1.0f;
+    float effects_ = 1.0f;
+    float music_ = 1.0f;
     std::vector<Voice> voices_;
     float peak_ = 0.0f;
 };

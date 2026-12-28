@@ -88,6 +88,7 @@ std::vector<MenuItem> Flow::items() const {
         }
         items.push_back(
             {Command::NewGame, 0, confirming_ ? "ERASE SAVE AND START" : "NEW GAME"});
+        items.push_back({Command::OpenSettings, 0, "SETTINGS"});
         items.push_back({Command::Quit, 0, "QUIT"});
         break;
     case Screen::Missions:
@@ -125,6 +126,7 @@ std::vector<MenuItem> Flow::items() const {
     case Screen::Paused:
         items = {{Command::Resume, 0, "RESUME"},
                  {Command::RestartCheckpoint, 0, "RESTART FROM CHECKPOINT"},
+                 {Command::OpenSettings, 0, "SETTINGS"},
                  {Command::Abandon, 0, "ABANDON MISSION"},
                  {Command::Quit, 0, "QUIT GAME"}};
         break;
@@ -133,7 +135,8 @@ std::vector<MenuItem> Flow::items() const {
                  {Command::Abandon, 0, "ESC: ABANDON MISSION"}};
         break;
     case Screen::Debrief: items = {{Command::FinishDebrief, 0, "CONTINUE"}}; break;
-    case Screen::Playing: break;
+    case Screen::Playing:
+    case Screen::Settings: break;
     }
     return items;
 }
@@ -222,6 +225,10 @@ FlowEvent Flow::choose(std::size_t item) {
         return FlowEvent::RestartCheckpoint;
     case Command::Abandon:
     case Command::FinishDebrief: show(Screen::MainMenu); return FlowEvent::LeaveMission;
+    case Command::OpenSettings:
+        before_ = screen_;
+        show(Screen::Settings);
+        break;
     }
     return FlowEvent::None;
 }
@@ -238,8 +245,22 @@ FlowEvent Flow::escape() {
     case Screen::Failed: show(Screen::MainMenu); return FlowEvent::LeaveMission;
     case Screen::Debrief: show(Screen::MainMenu); return FlowEvent::LeaveMission;
     case Screen::MainMenu: confirming_ = false; break;
+    case Screen::Settings: closeSettings(); break;
     }
     return FlowEvent::None;
+}
+
+void Flow::closeSettings() {
+    if (screen_ != Screen::Settings) {
+        return;
+    }
+    show(before_);
+    const auto all = items();
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (all[i].command == Command::OpenSettings) {
+            focus_ = i;
+        }
+    }
 }
 
 void Flow::missionFailed() {

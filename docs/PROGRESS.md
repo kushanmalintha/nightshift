@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M13: Progression and polish**
-- State: not started. M12.5 is accepted (D-077)
+- State: part 1 of 3 (settings and accessibility) is built; the user has not tried it yet (D-078)
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 369 of 369 pass in debug and release
+- Tests: 391 of 391 pass in debug and release
 
 ## Milestone checklist
 
@@ -31,11 +31,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-Nothing.
+M13. Part 2: shop (upgrades only), money (a replay pays only what beats the best), medals, difficulty chosen at each briefing. Part 3: performance pass and known bugs.
 
 ## Next step
 
-Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, difficulty modes, settings, accessibility, a performance pass and bug fixing. It has no acceptance criteria and no design for the upgrade shop or settings screens (`docs/UI_SPEC.md` 5.2), so agree the scope and those screens with the user first.
+The user tries the settings screen, then part 2. The shop screen still has no agreed layout beyond cards of upgrades with prices (`docs/UI_SPEC.md` 5.2). Difficulty needs guards placed by hand in all six missions, and `data/difficulty.json`, which does not exist yet.
 
 ## Known issues
 
@@ -61,7 +61,7 @@ Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, diffi
 | K-020 | The player cannot hide in a locker (GDD section 4); only bodies can. | Look at an empty-handed locker | medium | Fixed in M10 (D-049) |
 | K-021 | Getting into a locker while a guard is looking does nothing, with no message. | Press E at a locker while seen | low | Open |
 | K-022 | A mission in progress is lost on quitting: checkpoints are not written to disk. | Quit mid-mission | low | Open (D-052) |
-| K-023 | No settings screen, so volume and mouse sensitivity are changed in `data/`. | Look in the menus | medium | M13 |
+| K-023 | No settings screen, so volume and mouse sensitivity are changed in `data/`. | Look in the menus | medium | Fixed in M13 |
 | K-024 | Leaning round corners (GDD section 4) is not built and is in no milestone. | n/a | low | Open |
 | K-025 | The stairwell leads to floor 14 without crossing the other floors, so Mission 1 is shorter than designed. | Take the stairs from any entry | low | Accepted (D-055) |
 
@@ -73,6 +73,9 @@ Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, diffi
 | K-031 | Skyline Estate has not been played by a person: length (target 25 min), difficulty, whether the dogs are fair and can be darted or gassed in time, and how loud gravel is are unknown. | Play Mission 5 | medium | Fixed: the user played it and found no issues |
 | K-032 | The puffs of the gas and smoke clouds are drawn on the far side of a wall that stops their effect. | Throw a sleep grenade beside a wall | low | Open |
 | K-033 | Helix Core has not been played by a person: length (target 30 min), difficulty, whether heavy guards are fair with six darts and two grenades, and the breaker puzzle are unknown. | Play Mission 6 | medium | Fixed: the user played it and found no issues |
+| K-035 | The radio call for a missing guard was silent: a placed sound with no range was out of earshot everywhere. | Take down a guard and wait for the supervisor's check-in | medium | Fixed in M13, tested |
+| K-036 | The colour-blind palette changes the HUD and menus only: laser beams and the lamps on cameras and lifts keep their red and green. | Turn the palette on | low | Open (D-081) |
+| K-037 | Nobody has heard the music, its volume levels or the fixed radio call. | Play with sound | medium | Open |
 | K-034 | Gloss shows only where a lamp or torch reflects: there are no reflections of the room (D-075). The gloss on heavy guards' armour is faint in the one view checked. | Look at a polished floor or a heavy guard | low | Open |
 
 ## Open questions
@@ -82,6 +85,17 @@ Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, diffi
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M13 part 1, settings and accessibility
+- The user chose three parts, a shop with upgrades only, difficulty at each briefing and a tabbed settings screen (D-078).
+- Settings screen (UI_SPEC 5.3) on the main and pause menus: key bindings for thirteen actions, mouse, volumes, display, field of view, glow, colour-blind palette, display size, subtitles, reduce motion, hold or press for crouch and run. `data/settings.json` for the defaults, the player's own in `%LOCALAPPDATA%` (D-079, D-080, D-081).
+- Added the music of GDD section 15, which the music volume needs (D-082).
+- Found and fixed: the missed check-in radio call had never been audible (K-035).
+- `app.json` version 9, `hud.json` version 5, `audio.json` version 2. Changed on purpose: the unknown-version tests of the app config and audio settings use the next numbers, and the mission sound test counts the music.
+- Checked in the running game by posted keys and screenshots: all four tabs, fullscreen and back, a window size, rebinding, the saved file, moving on a rebound key, press to crouch, a fullscreen start, the display at 150 percent with the colour-blind palette, 0 OpenGL errors. This found the focus jumping under a still mouse when the window changed (fixed) and captions drawn with `?` for brackets the font lacks (fixed).
+- Subtitles were viewed by a temporary line, not from real sounds.
+- Not checked by anyone: clicking the screen with a real mouse, binding a mouse button in the running game, the music and other sound, and whether the new options feel right in play.
+- Next: the user tries it, then part 2.
 
 ### 2026-12-28: M12.5 accepted
 - The user ran the release build and asked for M12.5 to be marked done (D-077). No changes to the look were asked for.

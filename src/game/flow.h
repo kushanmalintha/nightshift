@@ -10,7 +10,9 @@
 
 namespace ns::game {
 
-enum class Screen { MainMenu, Missions, Briefing, Loadout, Playing, Paused, Failed, Debrief };
+enum class Screen {
+    MainMenu, Missions, Briefing, Loadout, Playing, Paused, Failed, Debrief, Settings
+};
 
 enum class Command {
     Continue,
@@ -26,6 +28,7 @@ enum class Command {
     RestartCheckpoint,
     Abandon,
     FinishDebrief,
+    OpenSettings, // from the main menu or the pause menu
 };
 
 // Something on a screen that can be chosen.
@@ -77,6 +80,9 @@ public:
     FlowEvent choose(std::size_t item);
     FlowEvent chooseFocused() { return choose(focus_); }
     FlowEvent escape(); // the Esc key
+    // Back from the settings to the screen they were opened from, with its button in focus.
+    // What is on the settings screen is not the flow's (game::SettingsPage).
+    void closeSettings();
 
     void missionFailed();
     void missionComplete();
@@ -101,6 +107,7 @@ private:
     std::vector<Gadget> unlocked_;
     std::vector<bool> chosen_; // per gadget
     Screen screen_ = Screen::MainMenu;
+    Screen before_ = Screen::MainMenu; // the one the settings were opened from
     std::size_t focus_ = 0;
     std::size_t entry_ = 0;
     bool hasSave_ = false;

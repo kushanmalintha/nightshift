@@ -34,6 +34,18 @@ bool writeBinaryFile(const std::filesystem::path& path, std::span<const std::uin
     return out.good();
 }
 
+bool replaceTextFile(const std::filesystem::path& path, std::string_view text) {
+    std::filesystem::path fresh = path;
+    fresh += ".new";
+    if (!writeBinaryFile(fresh,
+                         {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()})) {
+        return false;
+    }
+    std::error_code ec;
+    std::filesystem::rename(fresh, path, ec);
+    return !ec;
+}
+
 std::filesystem::path executableDirectory() {
     std::array<wchar_t, 32768> buffer{};
     const DWORD length =

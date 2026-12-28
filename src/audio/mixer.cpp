@@ -41,7 +41,8 @@ MixSettings parseMixSettings(const nlohmann::json& json, const std::string& file
     }
     sounds.finish();
     // Read by the game.
-    root.ignore({"version", "footsteps", "rhythm", "heartbeatAtOrBelowHealth"});
+    root.ignore({"version", "footsteps", "rhythm", "heartbeatAtOrBelowHealth", "music",
+                 "subtitles"});
     root.finish();
     return settings;
 }
@@ -62,7 +63,7 @@ StereoGain Mixer::gainOf(const Play& play) const {
     const SoundLevel& level = settings_.sounds[static_cast<std::size_t>(play.sound)];
     float gain = settings_.masterVolume * level.volume * play.volume *
                  (1.0f - settings_.occlusionStrength * std::clamp(play.occlusion, 0.0f, 1.0f));
-    if (!play.position) {
+    if (!play.position || level.rangeMetres <= 0.0f) {
         return {gain, gain};
     }
     gain *= distanceGain(glm::distance(*play.position, listener_.position),
@@ -71,14 +72,21 @@ StereoGain Mixer::gainOf(const Play& play) const {
     return {gain * pan.left, gain * pan.right};
 }
 
-void Mixer::play(const Play& play) {
+void Mixer::setVolumes(float master, float effects, float music) {
+    const std::lock_guard lock(mutex_);
+    master_ = std::clamp(master, 0.0f, 1.0f);
+    effects_ = std::clamp(effects, 0.0f, 1.0f);
+    music_ = std::clamp(music, 0.0f, 1.0f);
+}
+
+bool Mixer::play(const Play& play) {
     if (play.sound >= Sound::Count) {
-        return;
+        return false;
     }
     const std::lock_guard lock(mutex_);
     const StereoGain gain = gainOf(play);
     if (gain.left <= 0.0f && gain.right <= 0.0f) {
-        return;
+        return false;
     }
     if (voices_.size() >= mostVoices) {
         const auto oldest = std::find_if(voices_.begin(), voices_.end(), [](const Voice& voice) {
@@ -89,17 +97,20 @@ void Mixer::play(const Play& play) {
         }
     }
     voices_.push_back({play});
+    return true;
 }
 
-void Mixer::setLoop(Sound sound, bool on) {
+void Mixer::setLoop(Sound sound, bool on, float volume) {
     const std::lock_guard lock(mutex_);
     const auto found = std::find_if(voices_.begin(), voices_.end(), [sound](const Voice& voice) {
         return voice.play.sound == sound;
     });
     if (on && found == voices_.end()) {
-        voices_.push_back({{sound}});
+        voices_.push_back({{sound, std::nullopt, volume}});
     } else if (!on && found != voices_.end()) {
         voices_.erase(found);
+    } else if (on) {
+        found->play.volume = volume;
     }
 }
 
@@ -116,7 +127,10 @@ void Mixer::render(std::span<float> stereo) {
     for (Voice& voice : voices_) {
         const auto& samples = samples_[static_cast<std::size_t>(voice.play.sound)];
         const bool repeats = loops(voice.play.sound);
-        const StereoGain gain = gainOf(voice.play);
+        StereoGain gain = gainOf(voice.play);
+        const float chosen = master_ * (isMusic(voice.play.sound) ? music_ : effects_);
+        gain.left *= chosen;
+        gain.right *= chosen;
         // A one-pole low-pass, further closed the more is in the way.
         const float closed = 1.0f - std::exp(-glm::two_pi<float>() * settings_.muffledHertz /
                                              static_cast<float>(sampleRate_));

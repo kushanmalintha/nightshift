@@ -29,10 +29,21 @@ struct HudConfig {
     float edgeRangeMetres = 20.0f;  // aware guards this near and out of view get a marker
     float objectiveDimSeconds = 3.0f;   // a done objective stays bright this long
     float objectiveFlashSeconds = 2.0f; // a new one flashes this long
-    // The palette, so that a colour-blind mode can swap it.
+    // The palette, and the one to use in its place for colour-blind players.
+    struct Palette {
+        glm::vec4 accent{1.0f};
+        glm::vec4 warning{1.0f};
+        glm::vec4 danger{1.0f};
+        glm::vec4 success{1.0f};
+    };
     glm::vec4 accent{1.0f};
     glm::vec4 warning{1.0f};
     glm::vec4 danger{1.0f};
+    glm::vec4 success{1.0f};
+    Palette colourBlind;
+    // What the player has chosen, not read from the file.
+    float uiScale = 1.0f;      // of the in-game display
+    bool reduceMotion = false; // nothing pulses or flashes
 };
 
 // Throws core::ConfigError for missing or unusable fields.
@@ -55,8 +66,12 @@ std::string_view stanceName(game::Stance stance);
 std::string_view statusName(game::SecurityStatus status);
 std::string_view failureReason(game::Failure failure);
 
-// The label of the interaction prompt, and the line above the gadget slots.
+// The label of the interaction prompt, and the line above the gadget slots, which names the
+// interaction key.
 std::string_view actionName(game::Action action);
-std::string_view gadgetHint(game::Gadget gadget);
+std::string gadgetHint(game::Gadget gadget, std::string_view interactKey = "E");
+
+// A subtitle in words, such as "(A DOG BARKS - LEFT)".
+std::string subtitleText(const game::Subtitle& subtitle);
 
 } // namespace ns::ui

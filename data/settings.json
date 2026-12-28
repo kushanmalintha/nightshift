@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "controls": {
+    "mouseSensitivity": 100,
+    "invertY": false,
+    "keys": {
+      "moveForward": ["W"],
+      "moveBack": ["S"],
+      "moveLeft": ["A"],
+      "moveRight": ["D"],
+      "jump": ["SPACE"],
+      "crouch": ["C", "L CTRL"],
+      "run": ["L SHIFT"],
+      "interact": ["E"],
+      "useGadget": ["LMB", "F"],
+      "slot1": ["1"],
+      "slot2": ["2"],
+      "slot3": ["3"],
+      "slot4": ["4"]
+    }
+  },
+  "audio": { "master": 100, "effects": 100, "music": 70 },
+  "graphics": { "fullscreen": false, "width": 1280, "height": 720, "vsync": true, "fieldOfView": 70, "bloom": true },
+  "accessibility": {
+    "colourBlind": false,
+    "uiScale": 100,
+    "subtitles": false,
+    "reduceMotion": false,
+    "toggleCrouch": false,
+    "toggleRun": false
+  }
+}

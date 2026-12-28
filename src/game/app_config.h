@@ -11,11 +11,9 @@
 
 namespace ns::game {
 
+// The size of the window and vsync are the player's (game/user_settings.h).
 struct WindowConfig {
-    int width = 0;
-    int height = 0;
     std::string title;
-    bool vsync = true;
 };
 
 // Contents of data/app.json.

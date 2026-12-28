@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace ns::platform {
 
@@ -13,6 +14,10 @@ std::optional<std::string> readTextFile(const std::filesystem::path& path);
 // Creates missing parent directories.
 [[nodiscard]] bool writeBinaryFile(const std::filesystem::path& path,
                                    std::span<const std::uint8_t> bytes);
+
+// Writes the text beside the file first and then puts it in its place, so that a crash
+// cannot leave half a file.
+[[nodiscard]] bool replaceTextFile(const std::filesystem::path& path, std::string_view text);
 
 std::filesystem::path executableDirectory();
 

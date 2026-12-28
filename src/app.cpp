@@ -32,8 +32,9 @@ constexpr bool debugBuild = false;
 constexpr bool debugBuild = true;
 #endif
 
-platform::WindowDesc windowDesc(const game::WindowConfig& config) {
-    return {config.width, config.height, config.title, config.vsync, debugBuild};
+platform::WindowDesc windowDesc(const Settings& settings, bool vsync) {
+    return {settings.user.width,          settings.user.height,     settings.app.window.title,
+            settings.user.vsync && vsync, settings.user.fullscreen, debugBuild};
 }
 
 game::SessionSettings sessionSettings(const Settings& settings) {
@@ -48,17 +49,19 @@ constexpr int sampleRate = 48000;
 } // namespace
 
 App::App(core::Logger& log, const Settings& settings, const game::Campaign& campaign,
-         std::vector<world::Level> levels, const std::filesystem::path& root)
+         std::vector<world::Level> levels, const std::filesystem::path& root, bool vsync)
     : log_(log),
       settings_(settings),
       config_(settings.app),
       playerConfig_(settings.player),
       noise_(settings.noise),
       hudConfig_(settings.hud),
+      user_(settings.user),
+      allowVsync_(vsync),
       campaign_(campaign),
       levels_(std::move(levels)),
       root_(root),
-      window_(windowDesc(settings.app.window)) {
+      window_(windowDesc(settings, vsync)) {
     mixer_.emplace(sampleRate, settings.audio.mix, levels_.front().seed);
     soundscape_.emplace(*mixer_, settings.audio.soundscape, settings.noise.sound,
                         settings.player.eyeHeightStanding);
@@ -92,21 +95,69 @@ App::App(core::Logger& log, const Settings& settings, const game::Campaign& camp
     if (debugBuild) {
         overlay_.emplace(window_.handle());
     }
+    applySettings();
+}
+
+void App::applySettings() {
+    config_.camera = settings_.app.camera;
+    config_.camera.mouseDegreesPerCount *= static_cast<float>(user_.mouseSensitivity) / 100.0f;
+    config_.camera.invertY = user_.invertY;
+    config_.camera.fovDegrees = static_cast<float>(user_.fieldOfView);
+
+    hudConfig_ = settings_.hud;
+    if (user_.colourBlind) {
+        hudConfig_.accent = hudConfig_.colourBlind.accent;
+        hudConfig_.warning = hudConfig_.colourBlind.warning;
+        hudConfig_.danger = hudConfig_.colourBlind.danger;
+        hudConfig_.success = hudConfig_.colourBlind.success;
+    }
+    hudConfig_.uiScale = static_cast<float>(user_.uiScale) / 100.0f;
+    hudConfig_.reduceMotion = user_.reduceMotion;
+
+    mixer_->setVolumes(static_cast<float>(user_.master) / 100.0f,
+                       static_cast<float>(user_.effects) / 100.0f,
+                       static_cast<float>(user_.music) / 100.0f);
+    renderer_->setBloom(user_.bloom);
+    window_.setDisplay(user_.fullscreen, user_.width, user_.height);
+    window_.setVsync(user_.vsync && allowVsync_);
+}
+
+std::vector<game::WindowSize> App::windowSizes() const {
+    constexpr game::WindowSize common[] = {{1280, 720},  {1366, 768},  {1600, 900},
+                                           {1920, 1080}, {2560, 1440}, {3840, 2160}};
+    const platform::Size desktop = window_.desktopSize();
+    std::vector<game::WindowSize> sizes;
+    for (const game::WindowSize& size : common) {
+        if (desktop.width == 0 || (size.width <= desktop.width && size.height <= desktop.height)) {
+            sizes.push_back(size);
+        }
+    }
+    if (sizes.empty()) {
+        sizes.push_back(common[0]);
+    }
+    return sizes;
+}
+
+bool App::pressed(game::Control control, bool mouse) const {
+    const game::ControlKeys& keys = user_.keysOf(control);
+    return std::any_of(keys.begin(), keys.end(), [this, mouse](platform::Key key) {
+        return key != platform::Key::None && (mouse || !platform::isMouseButton(key)) &&
+               window_.wasPressed(key);
+    });
+}
+
+bool App::held(game::Control control) const {
+    const game::ControlKeys& keys = user_.keysOf(control);
+    return std::any_of(keys.begin(), keys.end(), [this](platform::Key key) {
+        return key != platform::Key::None && window_.isDown(key);
+    });
 }
 
 void App::openSave(const RunOptions& options) {
-    // A run for a picture or a measurement leaves the user's progress alone.
-    std::optional<std::filesystem::path> directory = options.saveDirectory;
-    if (!directory && !options.maxFrames) {
-        directory = platform::userDataDirectory();
-        if (!directory) {
-            log_.warn("No folder for saves: progress is not kept");
-        }
-    }
-    if (!directory) {
+    if (!options.saveDirectory) {
         return;
     }
-    savePath_ = *directory / "save_1.json";
+    savePath_ = *options.saveDirectory / "save_1.json";
     std::error_code ec;
     if (!std::filesystem::exists(savePath_, ec)) {
         return;
@@ -135,26 +186,30 @@ void App::writeSave() {
     if (savePath_.empty()) {
         return;
     }
-    const std::string text = game::toJson(save_).dump(2) + "\n";
-    std::filesystem::path fresh = savePath_;
-    fresh += ".new";
-    std::error_code ec;
-    // Written beside it first, so that a crash cannot leave half a save.
-    if (platform::writeBinaryFile(
-            fresh, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()})) {
-        std::filesystem::rename(fresh, savePath_, ec);
-        if (!ec) {
-            log_.info("Saved progress to {}", savePath_.generic_string());
-            return;
-        }
+    if (platform::replaceTextFile(savePath_, game::toJson(save_).dump(2) + "\n")) {
+        log_.info("Saved progress to {}", savePath_.generic_string());
+    } else {
+        log_.error("Could not save progress to {}", savePath_.generic_string());
     }
-    log_.error("Could not save progress to {}", savePath_.generic_string());
 }
 
 void App::openScreen(const RunOptions& options) {
     const std::string screen =
         options.screen.value_or(options.level ? "play" : "main");
     if (screen == "main") {
+        return;
+    }
+    if (screen == "settings") {
+        const auto items = flow_->items();
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (items[i].command == game::Command::OpenSettings) {
+                flow_->choose(i);
+                screenChanged(game::Screen::MainMenu);
+                settingsPage_->setTab(static_cast<game::SettingsTab>(std::min(
+                    options.tab, static_cast<std::size_t>(game::SettingsTab::Count) - 1)));
+                break;
+            }
+        }
         return;
     }
     // Walk the menus, as a player would.
@@ -236,6 +291,7 @@ void App::startMission() {
     useRequested_ = false;
     fireRequested_ = false;
     selectRequested_.reset();
+    latches_ = {};
     noiseRings_.clear();
 }
 
@@ -288,8 +344,84 @@ void App::screenChanged(game::Screen from) {
             mixer_->stopAll();
         }
     }
+    if (from == game::Screen::Settings) {
+        // Kept once on the way out, not at every step of a slider.
+        game::saveUserSettings(settings_.userFile, user_, log_);
+        settingsPage_.reset();
+    }
+    if (now == game::Screen::Settings) {
+        settingsPage_.emplace(user_, settings_.defaults, windowSizes());
+    }
     menuRects_.clear();
+    settingsAreas_.clear();
     cursor_ = window_.cursorPosition();
+}
+
+void App::handleSettingsInput() {
+    using platform::Key;
+    game::SettingsPage& page = *settingsPage_;
+    const auto went = [this](Key a, Key b) {
+        return window_.wasPressed(a) || window_.wasPressed(b);
+    };
+
+    const platform::CursorPosition cursor = window_.cursorPosition();
+    std::optional<game::SettingsHit> under;
+    for (const ui::SettingsArea& area : settingsAreas_) {
+        if (area.rect.contains({cursor.x, cursor.y})) {
+            under = area.hit;
+        }
+    }
+    const bool moved = cursor.x != cursor_.x || cursor.y != cursor_.y;
+    cursor_ = cursor;
+
+    bool leave = false;
+    if (page.capturing()) {
+        page.capture(window_.firstPressed());
+    } else {
+        // Only a mouse that moves takes the focus, as on the other screens.
+        if (under && moved) {
+            page.point(*under);
+        }
+        if (went(Key::Up, Key::W)) {
+            page.moveFocus(-1);
+        }
+        if (went(Key::Down, Key::S)) {
+            page.moveFocus(1);
+        }
+        if (went(Key::Left, Key::A)) {
+            page.sideways(-1);
+        }
+        if (went(Key::Right, Key::D)) {
+            page.sideways(1);
+        }
+        if (went(Key::Backspace, Key::Delete)) {
+            page.clearKey();
+        }
+        if (window_.wasPressed(Key::Escape)) {
+            leave = true;
+        } else if (window_.wasClicked()) {
+            leave = under && page.click(*under);
+        } else if (went(Key::Enter, Key::Space) || window_.wasPressed(Key::E)) {
+            leave = page.activate();
+        }
+    }
+
+    // Changes are seen and heard at once.
+    if (!(page.settings() == user_)) {
+        const bool louder =
+            page.settings().master != user_.master || page.settings().effects != user_.effects;
+        user_ = page.settings();
+        applySettings();
+        // The window may have moved under a mouse that did not: that takes no focus.
+        cursor_ = window_.cursorPosition();
+        if (louder) {
+            mixer_->play({audio::Sound::Coin});
+        }
+    }
+    mixer_->setLoop(audio::Sound::Music, !leave && page.tab() == game::SettingsTab::Audio);
+    if (leave) {
+        flow_->closeSettings();
+    }
 }
 
 void App::handleMenuInput() {
@@ -339,24 +471,27 @@ void App::handlePlayInput() {
         return;
     }
     const bool overPanel = overlay_ && showOverlay_ && overlay_->wantsMouse();
+    const bool mouse = window_.cursorCaptured(); // before a click takes it
     // The click that captures the mouse does nothing else.
-    const bool clickedInGame = window_.wasClicked() && window_.cursorCaptured();
     if (window_.wasClicked() && !window_.cursorCaptured() && !overPanel) {
         captureWanted_ = true;
         window_.setCursorCaptured(true);
     }
-    const platform::MouseDelta mouse = window_.mouseDelta();
+    const platform::MouseDelta turned = window_.mouseDelta();
     if (freeCamera_) {
-        freeCamera_->turn(mouse.x, mouse.y);
+        freeCamera_->turn(turned.x, turned.y);
     } else {
-        session_->turn(config_.camera, mouse.x, mouse.y);
-        jumpRequested_ = jumpRequested_ || window_.wasPressed(Key::Space);
-        useRequested_ = useRequested_ || window_.wasPressed(Key::E);
-        fireRequested_ = fireRequested_ || clickedInGame || window_.wasPressed(Key::F);
-        const Key keys[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4};
+        session_->turn(config_.camera, turned.x, turned.y);
+        using game::Control;
+        jumpRequested_ = jumpRequested_ || pressed(Control::Jump, mouse);
+        useRequested_ = useRequested_ || pressed(Control::Interact, mouse);
+        fireRequested_ = fireRequested_ || pressed(Control::UseGadget, mouse);
+        latches_.press(user_, pressed(Control::Crouch, mouse), pressed(Control::Run, mouse));
+        constexpr Control slotControls[] = {Control::Slot1, Control::Slot2, Control::Slot3,
+                                            Control::Slot4};
         const game::Loadout slots = session_->hud().slots;
         for (std::size_t i = 0; i < game::slotCount; ++i) {
-            if (window_.wasPressed(keys[i])) {
+            if (pressed(slotControls[i], mouse)) {
                 selectRequested_ = slots[i];
             }
         }
@@ -417,6 +552,8 @@ void App::handleInput() {
     const game::Screen from = flow_->screen();
     if (from == game::Screen::Playing) {
         handlePlayInput();
+    } else if (from == game::Screen::Settings) {
+        handleSettingsInput();
     } else {
         handleMenuInput();
     }
@@ -430,6 +567,7 @@ void App::restart() {
     useRequested_ = false;
     fireRequested_ = false;
     selectRequested_.reset();
+    latches_ = {};
     noiseRings_.clear();
     soundscape_->reset(*session_);
 }
@@ -445,7 +583,7 @@ void App::tick(float stepSeconds) {
         input.move = readPlayerInput();
         input.use = useRequested_;
         // A press and release between two ticks still counts as held for this one.
-        input.useHeld = useRequested_ || window_.isDown(platform::Key::E);
+        input.useHeld = useRequested_ || held(game::Control::Interact);
         input.fire = fireRequested_;
         input.select = selectRequested_;
         jumpRequested_ = false;
@@ -573,6 +711,10 @@ int App::run(const RunOptions& options) {
         if (lastFrame) {
             break;
         }
+    }
+
+    if (settingsPage_) { // the window was closed with the screen still up
+        game::saveUserSettings(settings_.userFile, user_, log_);
     }
 
     const double seconds = window_.time() - start;
@@ -943,6 +1085,16 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
         state.edges = game::edgeMarkers(session_->guards().guards(), view->position,
                                         session_->player().look().yawDegrees(), viewProjection,
                                         hudConfig_.edgeRangeMetres);
+        const auto named = [this](game::Control control) {
+            const platform::Key key = user_.keyFor(control);
+            return key == platform::Key::None ? std::string("?")
+                                              : std::string(platform::keyName(key));
+        };
+        state.interactKey = named(game::Control::Interact);
+        state.useKey = named(game::Control::UseGadget);
+        if (user_.subtitles) {
+            state.subtitles = soundscape_->subtitles();
+        }
         ui::drawHud(canvas_, state, hudConfig_, size.width, size.height);
     }
     std::vector<std::string> dogTypes;
@@ -953,7 +1105,12 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
     }
     const ui::MenuContext context{level(), save_, playerConfig_.carryLimits,
                                   debrief_ ? &*debrief_ : nullptr, levels_, dogTypes};
-    menuRects_ = ui::drawMenu(canvas_, *flow_, context, hudConfig_, size.width, size.height);
+    if (settingsPage_) {
+        settingsAreas_ =
+            ui::drawSettings(canvas_, *settingsPage_, hudConfig_, size.width, size.height);
+    } else {
+        menuRects_ = ui::drawMenu(canvas_, *flow_, context, hudConfig_, size.width, size.height);
+    }
     canvasRenderer_->draw(canvas_, size.width, size.height);
 }
 
@@ -1181,19 +1338,20 @@ std::vector<world::Box> App::movingBoxes(float alpha) const {
 }
 
 game::PlayerInput App::readPlayerInput() const {
-    using platform::Key;
     const game::MoveInput move = readFlyInput();
-    const bool crouch = window_.isDown(Key::C) || window_.isDown(Key::LeftControl);
-    return {move.forward, move.right, window_.isDown(Key::LeftShift), crouch, jumpRequested_};
+    const bool run = user_.toggleRun ? latches_.run : held(game::Control::Run);
+    const bool crouch = user_.toggleCrouch ? latches_.crouch : held(game::Control::Crouch);
+    return {move.forward, move.right, run, crouch, jumpRequested_};
 }
 
 game::MoveInput App::readFlyInput() const {
-    using platform::Key;
-    const auto axis = [this](Key positive, Key negative) {
-        return (window_.isDown(positive) ? 1.0f : 0.0f) - (window_.isDown(negative) ? 1.0f : 0.0f);
+    using game::Control;
+    const auto axis = [this](Control positive, Control negative) {
+        return (held(positive) ? 1.0f : 0.0f) - (held(negative) ? 1.0f : 0.0f);
     };
-    return {axis(Key::W, Key::S), axis(Key::D, Key::A), axis(Key::Space, Key::C),
-            window_.isDown(Key::LeftShift)};
+    return {axis(Control::MoveForward, Control::MoveBack),
+            axis(Control::MoveRight, Control::MoveLeft), axis(Control::Jump, Control::Crouch),
+            held(Control::Run)};
 }
 
 render::CameraView App::buildView(float alpha, float aspect) const {

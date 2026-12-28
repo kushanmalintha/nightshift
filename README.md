@@ -56,6 +56,8 @@ The first configure downloads and builds the libraries, so it takes a few minute
 
 ## Controls
 
+These are the keys the game comes with. Movement, actions and the gadget slots can be changed under SETTINGS, along with sound, graphics and accessibility options.
+
 | Input | Action |
 |---|---|
 | Mouse | Look around |
@@ -99,7 +101,9 @@ The first configure downloads and builds the libraries, so it takes a few minute
 | Missions 2 and 3 (M11) | Done |
 | Missions 4 to 6 (M12) | Done |
 | Visual upgrade: PBR, clear coat, bloom, colour grading (M12.5) | Done |
-| Progression and release (M13, M14) | Planned |
+| Settings and accessibility (M13, part 1) | Done, to be tried |
+| Shop, difficulty, performance (M13, parts 2 and 3) | Planned |
+| Release (M14) | Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for every milestone and [docs/PROGRESS.md](docs/PROGRESS.md) for the current state.
 

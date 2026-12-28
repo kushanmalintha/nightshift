@@ -294,6 +294,25 @@ std::vector<float> synthesize(Sound sound, int sampleRate, std::uint64_t seed) {
     case Sound::Heartbeat:
         return make(0.9f).tone(0.0f, 0.16f, 70, 45, 0.9f, 20).tone(0.22f, 0.16f, 62, 40, 0.65f, 22)
             .take();
+    case Sound::Music: { // a low drone, swelling slowly: whole cycles in its eight seconds
+        return make(8.5f)
+            .tone(0, 8.5f, 55, 55, 0.34f, 0)
+            .tone(0, 8.5f, 55.25f, 55.25f, 0.24f, 0)
+            .tone(0, 8.5f, 82.5f, 82.5f, 0.12f, 0)
+            .tone(0, 8.5f, 110.125f, 110.125f, 0.08f, 0)
+            .seamless(0.5f)
+            .take();
+    }
+    case Sound::Tension: { // a slow pulse under two notes that rub
+        Builder pulse = make(8.5f);
+        for (int i = 0; i < 17; ++i) {
+            pulse.tone(0.5f * static_cast<float>(i), 0.4f, 70, 65, 0.6f, 9);
+        }
+        return pulse.tone(0, 8.5f, 233, 233, 0.07f, 0)
+            .tone(0, 8.5f, 247, 247, 0.07f, 0)
+            .seamless(0.5f)
+            .take();
+    }
     case Sound::Count: break;
     }
     return {};

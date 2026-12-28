@@ -3,6 +3,7 @@
 #include "ai/alert.h"
 #include "audio/mixer.h"
 #include "game/session.h"
+#include "game/subtitles.h"
 
 #include <nlohmann/json.hpp>
 
@@ -21,6 +22,11 @@ struct SoundscapeSettings {
     float lockpickClickSeconds = 0.5f;
     float hackBeepSeconds = 0.5f;
     float heartbeatAtOrBelowHealth = 0.0f;
+    float suspiciousMusicLevel = 0.5f; // of the tension layer while a guard is suspicious
+    float musicRiseSeconds = 1.0f;     // from nothing to full
+    float musicFallSeconds = 1.0f;     // and back again
+    float subtitleSeconds = 3.0f;      // how long a caption stays
+    int subtitleLines = 3;             // how many show at once
 };
 
 struct AudioSettings {
@@ -50,6 +56,9 @@ public:
     // Every frame: where the ears are.
     void listen(const glm::vec3& eye, float yawDegrees);
 
+    // The important sounds heard lately, in words for those who cannot hear them.
+    const std::vector<Subtitle>& subtitles() const { return subtitles_.lines(); }
+
 private:
     // placed false: heard the same everywhere, such as the player's own heart.
     void play(const Session& session, audio::Sound sound, const glm::vec3& at,
@@ -62,6 +71,8 @@ private:
     glm::vec3 feet_{}; // of the player, last tick
     float walked_ = 0.0f;
     float rhythm_ = 0.0f; // until the next click or beep of what the player is doing
+    float tension_ = 0.0f; // of the music, 0 to 1
+    Subtitles subtitles_;
     std::vector<world::DoorState> doors_;
     std::vector<ai::AlertState> guards_;
 };

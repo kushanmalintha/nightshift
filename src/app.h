@@ -14,7 +14,9 @@
 #include "game/player.h"
 #include "game/progress.h"
 #include "game/session.h"
+#include "game/settings_page.h"
 #include "game/soundscape.h"
+#include "game/user_settings.h"
 #include "platform/window.h"
 #include "render/canvas_renderer.h"
 #include "render/gl_context.h"
@@ -53,11 +55,13 @@ struct RunOptions {
     std::optional<std::string> screen;
     std::size_t entry = 0;                            // the entry point of those screens
     std::size_t mission = 0;                          // and the mission of the campaign
-    std::optional<std::filesystem::path> saveDirectory; // instead of the user's own
+    // Where the save and the settings are kept. None: nothing is read or written.
+    std::optional<std::filesystem::path> saveDirectory;
+    std::size_t tab = 0; // of the settings screen
     std::optional<Viewpoint> view;
 };
 
-// The settings files of data/, apart from the level.
+// The settings files of data/, apart from the level, and what the player has chosen.
 struct Settings {
     game::AppConfig app;
     game::PlayerConfig player;
@@ -67,15 +71,19 @@ struct Settings {
     game::GadgetSettings gadgets;
     game::AudioSettings audio;
     game::Economy economy;
+    game::UserSettings defaults;    // data/settings.json
+    game::UserSettings user;        // the player's own, over the defaults
+    std::filesystem::path userFile; // where those are kept; empty: nothing is written
 };
 
 // Owns the window and the systems, and runs the main loop.
 class App {
 public:
-    // levels are those of the campaign's missions, in order. Throws std::runtime_error if
-    // the window or renderer cannot be created.
+    // levels are those of the campaign's missions, in order. vsync false keeps it off whatever
+    // the player has chosen. Throws std::runtime_error if the window or renderer cannot be
+    // created.
     App(core::Logger& log, const Settings& settings, const game::Campaign& campaign,
-        std::vector<world::Level> levels, const std::filesystem::path& root);
+        std::vector<world::Level> levels, const std::filesystem::path& root, bool vsync);
 
     // Returns the process exit code.
     int run(const RunOptions& options);
@@ -86,7 +94,14 @@ private:
     void openScreen(const RunOptions& options); // what --screen and --level ask for
     void handleInput();
     void handleMenuInput();
+    void handleSettingsInput();
     void handlePlayInput();
+    void applySettings(); // makes the game what the player has chosen
+    std::vector<game::WindowSize> windowSizes() const; // those the screen has room for
+    // Whether a key of the control went down, or is down. Mouse buttons count only while the
+    // mouse belongs to the game.
+    bool pressed(game::Control control, bool mouse) const;
+    bool held(game::Control control) const;
     void handleDebugKeys();
     void act(game::FlowEvent event);
     void startMission();
@@ -124,6 +139,8 @@ private:
     game::PlayerConfig playerConfig_;
     game::NoiseSettings noise_;
     ui::HudConfig hudConfig_;
+    game::UserSettings user_;
+    bool allowVsync_;
     game::Campaign campaign_;
     std::vector<world::Level> levels_; // one for each mission of the campaign
     std::filesystem::path root_;
@@ -149,6 +166,9 @@ private:
     std::optional<game::Session> session_; // the mission being played, if one is
     std::optional<game::Debrief> debrief_; // of the mission just completed
     std::vector<ui::Rect> menuRects_;      // where the items of the screen are, as drawn
+    std::optional<game::SettingsPage> settingsPage_; // while that screen is up
+    std::vector<ui::SettingsArea> settingsAreas_;    // and what the mouse can be on
+    game::StanceLatches latches_;
     platform::CursorPosition cursor_{};
     bool captureWanted_ = true;                  // the mouse is taken for looking while playing
     std::optional<game::FreeCamera> freeCamera_; // while set, the player is frozen

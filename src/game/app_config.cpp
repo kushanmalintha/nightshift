@@ -30,25 +30,20 @@ render::SurfaceSettings readSurface(core::JsonObject& surfaces, const char* name
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 8) {
+    if (const int version = root.integer("version", 0, 1000000); version != 9) {
         throw core::ConfigError(
-            std::format("{}: version: expected 8, found {}", fileName, version));
+            std::format("{}: version: expected 9, found {}", fileName, version));
     }
 
     AppConfig config;
     config.campaign = root.string("campaign");
 
     auto window = root.object("window");
-    config.window.width = window.integer("width", 320, 7680);
-    config.window.height = window.integer("height", 240, 4320);
     config.window.title = window.string("title");
-    config.window.vsync = window.boolean("vsync");
     window.finish();
 
     auto camera = root.object("camera");
-    config.camera.fovDegrees = readFloat(camera, "fovDegrees", 10.0, 150.0);
     config.camera.mouseDegreesPerCount = readFloat(camera, "mouseDegreesPerCount", 0.001, 5.0);
-    config.camera.invertY = camera.boolean("invertY");
     config.camera.pitchLimitDegrees = readFloat(camera, "pitchLimitDegrees", 0.0, 89.9);
     config.camera.flySpeed = readFloat(camera, "flySpeed", 0.1, 100.0);
     config.camera.flyFastMultiplier = readFloat(camera, "flyFastMultiplier", 1.0, 20.0);

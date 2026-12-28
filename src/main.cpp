@@ -46,10 +46,12 @@ ns::Viewpoint parseViewpoint(std::string_view text) {
 // --no-capture          leave the mouse free at startup
 // --no-vsync            draw as fast as possible, to measure performance
 // --no-audio            play no sound
-// --screen <name>       open on main, missions, briefing, loadout, play, pause, failed or debrief
+// --screen <name>       open on main, settings, missions, briefing, loadout, play, pause, failed
+//                       or debrief
 // --mission <n>         with --screen, the mission of the campaign, counted from 1
 // --entry <n>           with --screen, the entry point, counted from 1
-// --save-dir <folder>   keep progress there instead of the user's own folder
+// --save-dir <folder>   keep progress and settings there instead of the user's own folder
+// --tab <n>             with --screen settings, the tab, counted from 1
 // --view <x,y,z,yaw,pitch>  look from there, for pictures
 ns::RunOptions parseArguments(int argc, char** argv) {
     ns::RunOptions options;
@@ -69,7 +71,7 @@ ns::RunOptions parseArguments(int argc, char** argv) {
         }
         if ((name != "--frames" && name != "--screenshot" && name != "--level" &&
              name != "--screen" && name != "--entry" && name != "--save-dir" &&
-             name != "--mission" &&
+             name != "--mission" && name != "--tab" &&
              name != "--view") ||
             i + 1 >= argc) {
             throw std::runtime_error(std::format("Unknown or incomplete argument: {}", name));
@@ -98,6 +100,8 @@ ns::RunOptions parseArguments(int argc, char** argv) {
         const int number = positive(value, name);
         if (name == "--entry") {
             options.entry = static_cast<std::size_t>(number - 1);
+        } else if (name == "--tab") {
+            options.tab = static_cast<std::size_t>(number - 1);
         } else if (name == "--mission") {
             options.mission = static_cast<std::size_t>(number - 1);
         } else {
@@ -125,7 +129,7 @@ std::filesystem::path locateProjectRoot() {
 int main(int argc, char** argv) {
     ns::core::Logger log(&std::cout);
     try {
-        const ns::RunOptions options = parseArguments(argc, argv);
+        ns::RunOptions options = parseArguments(argc, argv);
         const std::filesystem::path root = locateProjectRoot();
         if (!log.openFile(root / "logs" / "nightshift.log")) {
             log.warn("Could not open logs/nightshift.log, logging to the console only");
@@ -138,7 +142,6 @@ int main(int argc, char** argv) {
         };
         ns::Settings settings;
         settings.app = ns::game::parseAppConfig(load("app.json"), "data/app.json", warnings);
-        settings.app.window.vsync = settings.app.window.vsync && options.vsync;
         ns::game::Campaign campaign = ns::game::parseCampaign(
             load(settings.app.campaign.c_str()), "data/" + settings.app.campaign, warnings);
         if (options.level) { // that one only, with everything there is
@@ -169,11 +172,25 @@ int main(int argc, char** argv) {
             ns::game::parseAudioSettings(load("audio.json"), "data/audio.json", warnings);
         settings.economy =
             ns::game::parseEconomy(load("economy.json"), "data/economy.json", warnings);
+        settings.defaults = ns::game::parseUserSettings(load("settings.json"),
+                                                        "data/settings.json", warnings);
         for (const std::string& warning : warnings) {
             log.warn("{}", warning);
         }
 
-        ns::App app(log, settings, campaign, std::move(levels), root);
+        // A run for a picture or a measurement leaves the user's own files alone.
+        if (!options.saveDirectory && !options.maxFrames) {
+            options.saveDirectory = ns::platform::userDataDirectory();
+            if (!options.saveDirectory) {
+                log.warn("No folder for saves: progress and settings are not kept");
+            }
+        }
+        if (options.saveDirectory) {
+            settings.userFile = *options.saveDirectory / "settings.json";
+        }
+        settings.user = ns::game::loadUserSettings(settings.userFile, settings.defaults, log);
+
+        ns::App app(log, settings, campaign, std::move(levels), root, options.vsync);
         const int result = app.run(options);
         log.info("NIGHTSHIFT closing");
         return result;

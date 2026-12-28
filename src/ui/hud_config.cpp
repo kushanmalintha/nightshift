@@ -10,7 +10,8 @@ namespace ns::ui {
 namespace {
 
 // "#RRGGBB"
-glm::vec4 readColour(core::JsonObject& object, const char* key, const std::string& fileName) {
+glm::vec4 readColour(core::JsonObject& object, const std::string& group, const char* key,
+                     const std::string& fileName) {
     const std::string text = object.string(key);
     unsigned value = 0;
     if (text.size() == 7 && text[0] == '#') {
@@ -21,8 +22,20 @@ glm::vec4 readColour(core::JsonObject& object, const char* key, const std::strin
                     static_cast<float>(value & 255u) / 255.0f, 1.0f};
         }
     }
-    throw core::ConfigError(
-        std::format("{}: colours.{}: expected a colour such as \"#8FD3FF\"", fileName, key));
+    throw core::ConfigError(std::format("{}: {}.{}: expected a colour such as \"#8FD3FF\"",
+                                        fileName, group, key));
+}
+
+HudConfig::Palette readPalette(core::JsonObject& root, const std::string& group,
+                               const std::string& fileName) {
+    auto colours = root.object(group);
+    HudConfig::Palette palette;
+    palette.accent = readColour(colours, group, "accent", fileName);
+    palette.warning = readColour(colours, group, "warning", fileName);
+    palette.danger = readColour(colours, group, "danger", fileName);
+    palette.success = readColour(colours, group, "success", fileName);
+    colours.finish();
+    return palette;
 }
 
 } // namespace
@@ -30,9 +43,9 @@ glm::vec4 readColour(core::JsonObject& object, const char* key, const std::strin
 HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName,
                          std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 4) {
+    if (const int version = root.integer("version", 0, 1000000); version != 5) {
         throw core::ConfigError(
-            std::format("{}: version: expected 4, found {}", fileName, version));
+            std::format("{}: version: expected 5, found {}", fileName, version));
     }
 
     const auto read = [](core::JsonObject& object, const char* key, double min, double max) {
@@ -92,11 +105,12 @@ HudConfig parseHudConfig(const nlohmann::json& json, const std::string& fileName
     config.objectiveFlashSeconds = read(objectives, "flashSeconds", 0.0, 60.0);
     objectives.finish();
 
-    auto colours = root.object("colours");
-    config.accent = readColour(colours, "accent", fileName);
-    config.warning = readColour(colours, "warning", fileName);
-    config.danger = readColour(colours, "danger", fileName);
-    colours.finish();
+    const HudConfig::Palette colours = readPalette(root, "colours", fileName);
+    config.accent = colours.accent;
+    config.warning = colours.warning;
+    config.danger = colours.danger;
+    config.success = colours.success;
+    config.colourBlind = readPalette(root, "colourBlindColours", fileName);
 
     root.finish();
     return config;
@@ -181,12 +195,13 @@ std::string_view actionName(game::Action action) {
     return "";
 }
 
-std::string_view gadgetHint(game::Gadget gadget) {
+std::string gadgetHint(game::Gadget gadget, std::string_view interactKey) {
     switch (gadget) {
     case game::Gadget::Baton: return "STUN BATON: TAKE DOWN FROM BEHIND";
     case game::Gadget::DartPistol: return "DART PISTOL: PUTS A GUARD TO SLEEP";
     case game::Gadget::Coin: return "COIN: THROW TO DISTRACT";
-    case game::Gadget::Lockpick: return "LOCKPICK: HOLD E AT A LOCKED DOOR";
+    case game::Gadget::Lockpick:
+        return std::format("LOCKPICK: HOLD {} AT A LOCKED DOOR", interactKey);
     case game::Gadget::Grapple: return "GRAPPLING HOOK: AIM AT A RING";
     case game::Gadget::SmokeBomb: return "SMOKE BOMB: BLOCKS SIGHT AND LIGHT";
     case game::Gadget::Jammer: return "JAMMER: CAMERAS AND SENSORS OFF";
@@ -194,6 +209,29 @@ std::string_view gadgetHint(game::Gadget gadget) {
     case game::Gadget::Count: break;
     }
     return "";
+}
+
+std::string subtitleText(const game::Subtitle& subtitle) {
+    std::string_view words;
+    switch (subtitle.caption) {
+    case game::Caption::Alarm: words = "THE ALARM IS RINGING"; break;
+    case game::Caption::RadioCheck: words = "A RADIO CHECK-IN"; break;
+    case game::Caption::RadioMissing: words = "THE RADIO CALLS A MISSING GUARD"; break;
+    case game::Caption::SensorTrip: words = "A SENSOR BEEPS"; break;
+    case game::Caption::DogBark: words = "A DOG BARKS"; break;
+    case game::Caption::DogGrowl: words = "A DOG GROWLS"; break;
+    case game::Caption::GuardNotice: words = "A GUARD WONDERS"; break;
+    case game::Caption::GuardAlert: words = "A GUARD SHOUTS"; break;
+    }
+    std::string_view side;
+    switch (subtitle.side) {
+    case game::Side::None: break;
+    case game::Side::Ahead: side = " - AHEAD"; break;
+    case game::Side::Right: side = " - RIGHT"; break;
+    case game::Side::Behind: side = " - BEHIND"; break;
+    case game::Side::Left: side = " - LEFT"; break;
+    }
+    return std::format("({}{})", words, side);
 }
 
 std::string_view stanceName(game::Stance stance) {

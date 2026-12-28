@@ -48,6 +48,7 @@ nightshift_add_module(core
 nightshift_add_module(platform
     SOURCES
         src/platform/files.cpp
+        src/platform/keys.cpp
         src/platform/window.cpp
     PRIVATE_DEPENDS glfw
 )
@@ -124,6 +125,9 @@ nightshift_add_module(game
         src/game/player.cpp
         src/game/progress.cpp
         src/game/session.cpp
+        src/game/settings_page.cpp
+        src/game/subtitles.cpp
+        src/game/user_settings.cpp
         src/game/session_tools.cpp
         src/game/security.cpp
         src/game/soundscape.cpp
@@ -141,6 +145,7 @@ nightshift_add_module(ui
         src/ui/hud.cpp
         src/ui/hud_config.cpp
         src/ui/menus.cpp
+        src/ui/settings_screen.cpp
     DEPENDS nightshift_core nightshift_render nightshift_game
     PRIVATE_DEPENDS imgui::imgui
 )

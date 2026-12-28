@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "masterVolume": 0.8,
   "fullVolumeMetres": 1.5,
   "occlusion": { "strength": 0.8, "muffledHertz": 600 },
@@ -9,6 +9,8 @@
   },
   "rhythm": { "lockpickClickSeconds": 0.35, "hackBeepSeconds": 0.5 },
   "heartbeatAtOrBelowHealth": 25,
+  "music": { "suspiciousLevel": 0.6, "riseSeconds": 1.5, "fallSeconds": 4.0 },
+  "subtitles": { "seconds": 3.0, "lines": 3 },
   "sounds": {
     "footstepConcrete": { "volume": 0.45, "rangeMetres": 14 },
     "footstepCarpet": { "volume": 0.3, "rangeMetres": 9 },
@@ -47,6 +49,8 @@
     "sleepGas": { "volume": 0.6, "rangeMetres": 14 },
     "alarm": { "volume": 0.3, "rangeMetres": 0 },
     "hum": { "volume": 0.22, "rangeMetres": 0 },
-    "heartbeat": { "volume": 0.7, "rangeMetres": 0 }
+    "heartbeat": { "volume": 0.7, "rangeMetres": 0 },
+    "music": { "volume": 0.22, "rangeMetres": 0 },
+    "tension": { "volume": 0.28, "rangeMetres": 0 }
   }
 }

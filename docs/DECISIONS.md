@@ -616,3 +616,43 @@ Context: M12.5 was built and passed its tests, but the look was for the user to 
 Decision: The user ran the release build and asked for M12.5 to be marked done. It is accepted and M13 is next.
 Alternatives: None.
 Consequences: The strengths in `data/app.json` and the mission grades stand as they are. They can still be tuned in data.
+
+## D-078: M13 is built in three parts
+Date: 2026-12-28
+Status: Accepted
+Context: M13 has no acceptance criteria and no design for the settings screen or the shop.
+Decision: Chosen by the user: (1) settings and accessibility, (2) shop, money, medals and difficulty, (3) performance and known bugs, with a try of each before the next. The shop sells upgrades only; tools still arrive with the missions. A replay will pay only what beats the best earlier pay. Difficulty is chosen at each briefing. The settings screen has tabs.
+Alternatives: All at once; a shop that also sells tools; difficulty fixed per save.
+Consequences: GDD section 11's buying of tools is dropped.
+
+## D-079: Where the player's settings live
+Date: 2026-12-28
+Status: Accepted
+Context: D-016 put the window settings in `app.json` until there was a settings file.
+Decision: `data/settings.json` holds the shipped values and `%LOCALAPPDATA%\nightshift\settings.json` the player's, read over them field by field. Window size, vsync, field of view and inverting the mouse moved out of `app.json`, which is version 9. Changes apply at once and are written on leaving the screen. Fullscreen takes the main screen at the desktop's own resolution and refresh rate, so the screen does not change mode. `--frames` runs read and write neither file unless `--save-dir` is given. `--no-vsync` wins over the setting.
+Alternatives: Keeping the defaults in code; a resolution choice in fullscreen.
+Consequences: Changed on purpose: the unknown-version test of the app config uses 10.
+
+## D-080: Keys that can be changed
+Date: 2026-12-28
+Status: Accepted
+Context: UI_SPEC section 6 asks for remappable controls.
+Decision: Thirteen actions, each with up to two keys or mouse buttons. Putting a key on an action that another had gives the other the key that was replaced. Menu keys, Esc and the debug keys are fixed. Crouch and run can each be held or pressed. Running stands the player up and crouching ends a run.
+Alternatives: One key per action; remapping the menu keys.
+Consequences: Keys are named by their place on a US keyboard. Gamepads are still in the parking lot.
+
+## D-081: Accessibility choices
+Date: 2026-12-28
+Status: Accepted
+Context: UI_SPEC section 6 lists them without detail.
+Decision: The colour-blind palette swaps the four UI colours (`hud.json`) and leaves the world's lights as they are. The size setting scales the in-game display, not the menus, which already fill the screen; where the objectives would meet the status banner they move under it. Subtitles cover the alarm, radio, sensors, dogs and guards' voices, with the side each comes from, and show even with the volume at nothing. Reduce motion stops the banner's pulse and the objectives' flash.
+Alternatives: Recolouring lasers and camera lamps; scaling the menus.
+Consequences: In the world, red and green lamps still differ by colour for a colour-blind player, though the map and HUD do not rely on it.
+
+## D-082: Music
+Date: 2026-12-28
+Status: Accepted
+Context: GDD section 15 asks for a low drone that rises when guards are suspicious, and the settings have a music volume, but there was no music.
+Decision: Two synthesized loops: a drone through every mission and a tense layer over it that fades in with the status banner. `audio.json` is version 2.
+Alternatives: A music slider with nothing behind it; leaving both out.
+Consequences: Changed on purpose: the unknown-version test of the audio settings uses 3, and the mission sound test counts one more voice.

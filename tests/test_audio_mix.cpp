@@ -133,7 +133,7 @@ TEST_CASE("audio settings need every sound and a known version") {
     json["sounds"].erase("coin");
     CHECK_THROWS_AS(game::parseAudioSettings(json, "audio.json", warnings), core::ConfigError);
     json = shippedJson("audio.json");
-    json["version"] = 2;
+    json["version"] = 3;
     CHECK_THROWS_AS(game::parseAudioSettings(json, "audio.json", warnings), core::ConfigError);
 }
 
@@ -157,19 +157,55 @@ TEST_CASE("a mission hums, steps, and opens doors out loud") {
     game::Soundscape soundscape(mixer, audioSettings.soundscape, settings.noise.sound, 1.65f);
     soundscape.reset(session);
     soundscape.listen(session.player().eyePosition(1.0f), 0.0f);
-    CHECK(mixer.voiceCount() == 1); // the hum
+    CHECK(mixer.voiceCount() == 2); // the hum and the music
 
     session.tick({game::PlayerInput{}, true, true, false, std::nullopt}, test::tick);
     soundscape.tick(session, test::tick);
-    CHECK(mixer.voiceCount() == 2); // the door
+    CHECK(mixer.voiceCount() == 3); // the door
 
     listen(mixer, 2.0f);
-    CHECK(mixer.voiceCount() == 1);
+    CHECK(mixer.voiceCount() == 2);
     int most = 0;
     for (int i = 0; i < 40; ++i) { // walking, long enough for a step
         session.tick({game::PlayerInput{-1.0f}, false, false, false, std::nullopt}, test::tick);
         soundscape.tick(session, test::tick);
         most = std::max(most, static_cast<int>(mixer.voiceCount()));
     }
-    CHECK(most >= 2);
+    CHECK(most >= 3);
+    CHECK(soundscape.subtitles().empty()); // a door needs no words
+}
+
+TEST_CASE("the player's volumes turn down what is heard, by kind") {
+    const auto loudness = [](float master, float effects, float music, Sound sound) {
+        audio::Mixer mixer(rate, shippedAudio().mix, 1);
+        mixer.setVolumes(master, effects, music);
+        if (audio::loops(sound)) {
+            mixer.setLoop(sound, true);
+        } else {
+            CHECK(mixer.play({sound})); // within earshot whatever the volumes are
+        }
+        return listen(mixer, 0.3f).left;
+    };
+    CHECK(loudness(1, 1, 1, Sound::Coin) > loudness(1, 0.5f, 1, Sound::Coin));
+    CHECK(loudness(1, 0, 1, Sound::Coin) == 0.0f);
+    CHECK(loudness(1, 1, 0, Sound::Coin) > 0.0f);
+    CHECK(loudness(1, 1, 0, Sound::Music) == 0.0f);
+    CHECK(loudness(1, 0, 1, Sound::Music) > 0.0f);
+    CHECK(loudness(0, 1, 1, Sound::Music) == 0.0f);
+}
+
+TEST_CASE("a sound with no range is heard wherever it is put") {
+    // The call for a missing guard is played at the player's own head.
+    audio::Mixer mixer(rate, shippedAudio().mix, 1);
+    CHECK(mixer.play({Sound::RadioMissing, glm::vec3(30.0f, 0.0f, 0.0f)}));
+    CHECK(listen(mixer).left > 0.0f);
+}
+
+TEST_CASE("a loop's volume can be changed while it goes") {
+    audio::Mixer mixer(rate, shippedAudio().mix, 1);
+    mixer.setLoop(Sound::Tension, true, 0.2f);
+    const float quiet = listen(mixer, 1.0f).left;
+    mixer.setLoop(Sound::Tension, true, 1.0f);
+    CHECK(mixer.voiceCount() == 1);
+    CHECK(listen(mixer, 1.0f).left > quiet * 4.0f);
 }

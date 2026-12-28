@@ -124,6 +124,11 @@ A red vignette that scales with recent damage (fades over 1.5 s). Heartbeat audi
 ### 3.12 Mission failed
 The view freezes and dims. A centred panel 600 x 260 shows "MISSION FAILED" in red, the reason ("YOU WERE TAKEN DOWN" or "TOO MANY GUARDS SAW YOU"), "ENTER: RETRY FROM CHECKPOINT" and "ESC: ABANDON MISSION".
 
+### 3.13 Subtitles (M13)
+Off unless turned on. Up to three short lines in the small style on dark strips, centred above the meters, the newest lowest: for example "(A DOG BARKS - LEFT)". The side is AHEAD, RIGHT, BEHIND or LEFT of where the player looks. A line stays 3 s, longer while its sound keeps coming.
+
+The prompt's key cap and the lockpick hint name the key the player has chosen (M13).
+
 ## 4. Mission briefing (`docs/ui/briefing.png`)
 
 Left column: mission number and title, short description, an objectives panel (primary, optional with bonus amounts), and four entry point cards. Each card has a number, name, a one-line note, and a risk tag (LOW RISK green, MEDIUM amber, HIGH RISK red). The selected card has a 2 px accent border and a tinted fill. A card whose requirements are missing is dimmed and shows what is needed.
@@ -140,11 +145,11 @@ All are keyboard (arrows or W A S D, Enter, Space or E, Esc) and mouse driven, w
 
 | Screen | Contents | Picture |
 |---|---|---|
-| Main menu | Title, then CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), QUIT | `ui/menu.png` |
+| Main menu | Title, then CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), SETTINGS (M13), QUIT | `ui/menu.png` |
 | Jobs | Shown after NEW GAME or CONTINUE: each mission with its number, name, description and DONE (with best time), READY or LOCKED | `ui/missions.png` |
 | Briefing | Section 4. Esc or BACK returns to the job list | `ui/briefing_built.png` |
 | Loadout | A card for each of the eight gadgets, those not yet handed out marked NOT YOURS YET; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
-| Pause | RESUME, RESTART FROM CHECKPOINT, ABANDON MISSION, QUIT GAME over the frozen view | `ui/pause.png` |
+| Pause | RESUME, RESTART FROM CHECKPOINT, SETTINGS (M13), ABANDON MISSION, QUIT GAME over the frozen view | `ui/pause.png` |
 | Mission failed | Section 3.12 | `ui/failed.png` |
 | Debrief | Pay: payout, each optional goal, loot, total and funds now. Time against the target time, three medals, CONTINUE | `ui/debrief.png` |
 
@@ -154,10 +159,22 @@ The text is in integer font pixels, so at some window sizes it is wider than the
 
 | Screen | Notes |
 |---|---|
-| Settings | Controls, audio, graphics, accessibility. Then add it to the main and pause menus |
 | Upgrade shop | Gadgets and upgrades with costs |
 
 Design these in the same style before building them.
+
+### 5.3 Settings (M13)
+
+Opened from the main menu and the pause menu, and left by BACK or Esc to the same place. A row of four tabs (CONTROLS, AUDIO, GRAPHICS, ACCESSIBILITY), one row for each setting under them, RESET THIS TAB bottom left and BACK bottom right. Nothing scrolls. Changes apply at once. Picture: `ui/settings.png`.
+
+| Tab | Rows |
+|---|---|
+| Controls | Thirteen actions with two key cells each (KEY and OR), mouse sensitivity, invert mouse |
+| Audio | Master, effects and music volume |
+| Graphics | Display (window or fullscreen), window size, vertical sync, field of view, glow around lamps |
+| Accessibility | Colour-blind palette, size of the in-game display, subtitles, reduce motion, crouch key (hold or press), run key |
+
+Up and down move between the tabs, the rows and the two buttons. Left and right change the tab, the value or the key cell. Enter or a click on a key cell waits for a key ("PRESS A KEY"): Esc cancels, Backspace or Delete empties the cell. Delete also empties the focused cell without waiting. An action with no key shows NOT SET in amber. Values have an arrow at each end, and sliders a bar and the number.
 
 ## 6. Accessibility
 
