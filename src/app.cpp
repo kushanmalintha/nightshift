@@ -915,7 +915,7 @@ int App::run(const RunOptions& options) {
             screenshotRequested_ = false;
             const auto time =
                 std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-            saveScreenshot(root_ / "screenshots" /
+            saveScreenshot(options.pictures /
                                std::format("screenshot_{:%Y%m%d_%H%M%S}_{}.png", time, totalFrames),
                            size);
         }
@@ -930,6 +930,11 @@ int App::run(const RunOptions& options) {
             stats.frameMs = 1000.0 * elapsed / statsFrames;
             statsStart = window_.time();
             statsFrames = 0;
+        }
+        if (options.crashTest && totalFrames == 30) {
+            log_.warn("Crashing on purpose (--crash-test)");
+            volatile int* nowhere = nullptr;
+            *nowhere = 1;
         }
         if (lastFrame) {
             break;
@@ -1336,6 +1341,7 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
                             dogTypes,
                             settings_.economy.upgrades,
                             &settings_.difficulty};
+    context.version = "Version " + settings_.version;
     if (suspended_ && flow_->screen() == game::Screen::MainMenu) {
         const auto left = std::find_if(levels().begin(), levels().end(),
                                        [this](const world::Level& each) {

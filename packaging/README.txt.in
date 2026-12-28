@@ -1,0 +1,69 @@
+NIGHTSHIFT @PROJECT_VERSION@
+
+You are a thief. Break into a guarded building at night, take what you came
+for and get out, using shadow, silence and distraction instead of a fight.
+
+
+TO PLAY
+
+1. Extract the whole zip into a folder.
+2. Run nightshift.exe.
+
+Windows may warn that the program is from an unknown publisher, because it is
+not signed.
+
+You need 64-bit Windows 10 (version 1903 or newer) or Windows 11, and a
+graphics card with OpenGL 4.5. If the game does not start, update the graphics
+driver first.
+
+
+CONTROLS
+
+Mouse               Look around
+W A S D             Move
+Left Shift          Run
+Space               Jump
+C or Left Ctrl      Crouch (hold)
+E                   Interact; hold to pick a lock or hack a terminal
+1 to 4              Choose a gadget
+Left click or F     Use the gadget
+Esc                 Pause, or back in a menu
+Enter               Retry after failing
+F9                  Save a screenshot
+
+Keys, sound, graphics and accessibility options are under SETTINGS.
+
+
+TIPS
+
+- The meter at the bottom left shows how well lit you are. Below 34 you are
+  in shadow and hard to see. Standing still and crouching help.
+- Running is heard from far off, more so on metal. Carpet is quiet.
+- A guard's ring fills as you are made out. Get out of sight before it is
+  full.
+- If three guards see you at once, the job is over.
+- Your last checkpoint is kept when you quit.
+
+
+YOUR FILES
+
+Progress and settings:  %LOCALAPPDATA%\nightshift
+Screenshots and logs:   the screenshots and logs folders beside the game, or
+                        in the folder above if the game may not write there
+
+To remove the game, delete its folder and the one above.
+
+
+IF IT CRASHES
+
+A report is saved in the logs folder as crash_<date>_<time>.txt, with a .dmp
+file beside it. The game sends nothing by itself. To report the problem, open
+an issue and add the .txt file:
+
+  https://github.com/kushanmalintha/nightshift/issues
+
+The report can hold folder names, and so your Windows user name. The .dmp file
+holds a part of the program's memory: share it only with someone you trust.
+
+
+The libraries used and their licences are in THIRD_PARTY_LICENCES.txt.

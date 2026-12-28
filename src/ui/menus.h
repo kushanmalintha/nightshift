@@ -42,6 +42,7 @@ struct MenuContext {
     // The mission left part way, if the main menu offers one: its name, and how it stands.
     std::string resumeName;
     std::string resumeDetail;
+    std::string version; // of the game
 };
 
 // Draws the screen the flow is on (docs/UI_SPEC.md sections 4 and 5) and returns where each

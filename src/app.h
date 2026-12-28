@@ -63,6 +63,8 @@ struct RunOptions {
     std::size_t tab = 0; // of the settings screen
     std::optional<game::Difficulty> difficulty; // in place of the one last played on
     std::optional<Viewpoint> view;
+    std::filesystem::path pictures; // where F9 saves to
+    bool crashTest = false;         // crash on purpose after a few frames
 };
 
 // The settings files of data/, apart from the level, and what the player has chosen.
@@ -78,6 +80,7 @@ struct Settings {
     game::DifficultySettings difficulty;
     game::UserSettings defaults;    // data/settings.json
     game::UserSettings user;        // the player's own, over the defaults
+    std::string version;            // of the game, shown on the main menu
     std::filesystem::path userFile; // where those are kept; empty: nothing is written
 };
 

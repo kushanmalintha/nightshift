@@ -43,6 +43,7 @@ add_executable(nightshift_tests
     test_game_security.cpp
     test_world_smoke.cpp
     test_game_tools.cpp
+    test_platform_crash.cpp
     test_platform_files.cpp
     test_render_canvas.cpp
     test_render_color.cpp
@@ -73,6 +74,16 @@ target_link_libraries(nightshift_tests PRIVATE
 )
 target_compile_definitions(nightshift_tests PRIVATE
     NIGHTSHIFT_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+    NIGHTSHIFT_CRASH_PROBE="$<TARGET_FILE:nightshift_crash_probe>"
 )
+
+# Crashes in the way it is told to, for test_platform_crash.cpp.
+add_executable(nightshift_crash_probe crash_probe.cpp)
+target_link_libraries(nightshift_crash_probe PRIVATE
+    nightshift_options
+    nightshift_core
+    nightshift_platform
+)
+add_dependencies(nightshift_tests nightshift_crash_probe)
 
 doctest_discover_tests(nightshift_tests)

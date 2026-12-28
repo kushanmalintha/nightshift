@@ -39,5 +39,12 @@
       "configuration": "Release",
       "execution": { "noTestsAction": "error" }
     }
+  ],
+  "packagePresets": [
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "configurations": ["Release"]
+    }
   ]
 }

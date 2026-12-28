@@ -94,6 +94,7 @@ std::vector<Rect> mainMenu(Page& page, const Flow& flow, const MenuContext& cont
         }
     }
     page.text(100, 840, "ARROWS AND ENTER, OR THE MOUSE", 1.6f, textMuted, spaced);
+    page.textRight(1500, 840, context.version, 1.6f, textMuted);
     return rects;
 }
 

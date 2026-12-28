@@ -1,18 +1,28 @@
 #include "app.h"
 #include "core/json_reader.h"
 #include "core/log.h"
+#include "platform/crash.h"
 #include "platform/files.h"
+#include "platform/system.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <exception>
 #include <format>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <vector>
+
+// Asks laptops with two graphics chips for the faster one. The drivers look for these names.
+extern "C" {
+__declspec(dllexport) extern const unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) extern const int AmdPowerXpressRequestHighPerformance = 1;
+}
 
 namespace {
 
@@ -54,12 +64,17 @@ ns::Viewpoint parseViewpoint(std::string_view text) {
 // --tab <n>             with --screen settings, the tab, counted from 1
 // --difficulty <name>   easy, normal or hard, in place of the one last played on
 // --view <x,y,z,yaw,pitch>  look from there, for pictures
+// --crash-test          crash on purpose, to see that a report is written
 ns::RunOptions parseArguments(int argc, char** argv) {
     ns::RunOptions options;
     for (int i = 1; i < argc; ++i) {
         const std::string_view name = argv[i];
         if (name == "--no-vsync") {
             options.vsync = false;
+            continue;
+        }
+        if (name == "--crash-test") {
+            options.crashTest = true;
             continue;
         }
         if (name == "--no-audio") {
@@ -123,32 +138,52 @@ ns::RunOptions parseArguments(int argc, char** argv) {
 }
 
 std::filesystem::path locateProjectRoot() {
-    if (auto root = ns::platform::findProjectRoot(std::filesystem::current_path())) {
+    if (auto root = ns::platform::findGameRoot(ns::platform::executableDirectory(),
+                                               std::filesystem::current_path())) {
         return *root;
     }
-    if (auto root = ns::platform::findProjectRoot(ns::platform::executableDirectory())) {
-        return *root;
-    }
-    throw std::runtime_error("Could not find the data/ and shaders/ folders");
+    throw std::runtime_error("Could not find the data and shaders folders. If the game came as a "
+                             "zip, extract all of it first");
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
+    ns::platform::attachConsole();
     ns::core::Logger log(&std::cout);
+    // A run that takes a picture or a measurement has nobody there to close a window.
+    const bool watched = std::none_of(argv + 1, argv + argc, [](const char* argument) {
+        return std::string_view(argument) == "--frames";
+    });
+    std::optional<ns::platform::CrashHandler> crashHandler;
+    std::filesystem::path logFile;
     try {
         ns::RunOptions options = parseArguments(argc, argv);
         const std::filesystem::path root = locateProjectRoot();
-        if (!log.openFile(root / "logs" / "nightshift.log")) {
-            log.warn("Could not open logs/nightshift.log, logging to the console only");
+        const std::optional<std::filesystem::path> userFolder =
+            ns::platform::userDataDirectory();
+        const auto besides = [&userFolder](const char* name) {
+            return userFolder ? std::optional(*userFolder / name) : std::nullopt;
+        };
+        // Beside the game, or in the user's own folder if that may not be written to.
+        if (const auto logs = ns::platform::writableDirectory(root / "logs", besides("logs"))) {
+            logFile = *logs / "nightshift.log";
+            crashHandler.emplace(
+                ns::platform::CrashSettings{*logs, logFile, NIGHTSHIFT_VERSION, watched});
         }
-        log.info("NIGHTSHIFT starting");
+        if (logFile.empty() || !log.openFile(logFile)) {
+            log.warn("Could not open a log file, logging to the console only");
+        }
+        log.info("NIGHTSHIFT {} starting", NIGHTSHIFT_VERSION);
+        options.pictures =
+            ns::platform::writableDirectory(root, userFolder).value_or(root) / "screenshots";
 
         std::vector<std::string> warnings;
         const auto load = [&root](const char* file) {
             return ns::core::loadJsonFile(root / "data" / file);
         };
         ns::Settings settings;
+        settings.version = NIGHTSHIFT_VERSION;
         settings.app = ns::game::parseAppConfig(load("app.json"), "data/app.json", warnings);
         ns::game::Campaign campaign = ns::game::parseCampaign(
             load(settings.app.campaign.c_str()), "data/" + settings.app.campaign, warnings);
@@ -190,7 +225,7 @@ int main(int argc, char** argv) {
 
         // A run for a picture or a measurement leaves the user's own files alone.
         if (!options.saveDirectory && !options.maxFrames) {
-            options.saveDirectory = ns::platform::userDataDirectory();
+            options.saveDirectory = userFolder;
             if (!options.saveDirectory) {
                 log.warn("No folder for saves: progress and settings are not kept");
             }
@@ -206,6 +241,14 @@ int main(int argc, char** argv) {
         return result;
     } catch (const std::exception& e) {
         log.error("Fatal: {}", e.what());
+        if (watched) {
+            ns::platform::showError(
+                "NIGHTSHIFT",
+                std::format("The game had to stop:\n\n{}{}", e.what(),
+                            logFile.empty()
+                                ? std::string()
+                                : "\n\nThe log is in:\n" + logFile.string()));
+        }
         return EXIT_FAILURE;
     }
 }

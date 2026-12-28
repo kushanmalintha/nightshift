@@ -63,21 +63,60 @@ std::optional<std::filesystem::path> userDataDirectory() {
     return std::filesystem::path(buffer.data(), buffer.data() + length) / "nightshift";
 }
 
+std::optional<std::filesystem::path>
+writableDirectory(const std::filesystem::path& preferred,
+                  const std::optional<std::filesystem::path>& fallback) {
+    // Trying is the only sure way: permissions, read-only disks and virus guards all count.
+    const auto writable = [](const std::filesystem::path& folder) {
+        const std::filesystem::path trial = folder / "write_test.tmp";
+        const bool written = writeBinaryFile(trial, {});
+        std::error_code ec;
+        std::filesystem::remove(trial, ec);
+        return written;
+    };
+    if (writable(preferred)) {
+        return preferred;
+    }
+    if (fallback && writable(*fallback)) {
+        return fallback;
+    }
+    return std::nullopt;
+}
+
+namespace {
+
+bool holdsGame(const std::filesystem::path& folder) {
+    std::error_code ec;
+    return std::filesystem::is_directory(folder / "data", ec) &&
+           std::filesystem::is_directory(folder / "shaders", ec);
+}
+
+} // namespace
+
 std::optional<std::filesystem::path> findProjectRoot(const std::filesystem::path& start) {
     std::error_code ec;
     std::filesystem::path current = std::filesystem::absolute(start, ec);
     while (!ec && !current.empty()) {
-        if (std::filesystem::is_directory(current / "data", ec) &&
-            std::filesystem::is_directory(current / "shaders", ec)) {
+        if (holdsGame(current)) {
             return current;
         }
         if (current == current.parent_path()) {
             break;
         }
         current = current.parent_path();
-        ec.clear();
     }
     return std::nullopt;
+}
+
+std::optional<std::filesystem::path> findGameRoot(const std::filesystem::path& programFolder,
+                                                  const std::filesystem::path& currentFolder) {
+    if (holdsGame(programFolder)) {
+        return programFolder;
+    }
+    if (auto root = findProjectRoot(currentFolder)) {
+        return root;
+    }
+    return findProjectRoot(programFolder);
 }
 
 } // namespace ns::platform

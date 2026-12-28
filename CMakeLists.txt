@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(nightshift VERSION 0.1.0 LANGUAGES CXX)
+project(nightshift VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,6 +10,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # operation is a call, and the later missions fall below 60 fps. The checks and stepping of a
 # debug build stay.
 string(REPLACE "/Ob0" "/Ob1" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+
+# A release has a .pdb as well. It is not given to players, but turns the addresses of their crash
+# reports into lines (packaging/find_line.ps1).
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Release>:ProgramDatabase>")
+string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE " /DEBUG /OPT:REF /OPT:ICF")
 
 find_package(glad CONFIG REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
@@ -52,10 +57,12 @@ nightshift_add_module(core
 )
 nightshift_add_module(platform
     SOURCES
+        src/platform/crash.cpp
         src/platform/files.cpp
         src/platform/keys.cpp
+        src/platform/system.cpp
         src/platform/window.cpp
-    PRIVATE_DEPENDS glfw
+    PRIVATE_DEPENDS glfw dbghelp
 )
 nightshift_add_module(world
     SOURCES
@@ -158,13 +165,29 @@ nightshift_add_module(ui
     PRIVATE_DEPENDS imgui::imgui
 )
 
-add_executable(nightshift src/main.cpp src/app.cpp)
+configure_file(packaging/nightshift.rc.in nightshift.rc @ONLY)
+add_executable(nightshift
+    src/main.cpp
+    src/app.cpp
+    packaging/nightshift.manifest
+    ${CMAKE_CURRENT_BINARY_DIR}/nightshift.rc
+)
+target_compile_definitions(nightshift PRIVATE NIGHTSHIFT_VERSION="${PROJECT_VERSION}")
+# A player's copy opens no console window. The debug build keeps it.
+target_link_options(nightshift PRIVATE
+    $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS>
+    $<$<CONFIG:Release>:/ENTRY:mainCRTStartup>
+    # Otherwise the program holds the full path of its .pdb, and with it the builder's user name.
+    $<$<CONFIG:Release>:/PDBALTPATH:nightshift.pdb>
+)
 target_link_libraries(nightshift PRIVATE
     nightshift_options
     nightshift_game
     nightshift_ui
     nightshift_audio
 )
+
+include(packaging/package.cmake)
 
 include(CTest)
 if(BUILD_TESTING)
