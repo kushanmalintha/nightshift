@@ -4,11 +4,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M11: Missions 2 and 3**
-- State: both levels built. Harbor Vault was played by the user; Glass Museum is waiting for their playtest
+- Current milestone: **M12: Missions 4 to 6**, in three parts (D-063)
+- State: part 1 (supervisors, radio check-ins, Black Site) built, waiting for the user's playtest
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 311 of 311 pass in debug and release
+- Tests: 326 of 326 pass in debug and release
 
 ## Milestone checklist
 
@@ -23,18 +23,18 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M8 Alert state machine
 - [x] M9 Interactions, gadgets and audio
 - [x] M10 Mission 1 playable
-- [ ] M11 Missions 2 and 3
+- [x] M11 Missions 2 and 3
 - [ ] M12 Missions 4 to 6
 - [ ] M13 Progression and polish
 - [ ] M14 Release preparation
 
 ## In progress
 
-M11. Built: smoke bomb, camera jammer, grappling hook, laser gates, alarm sensors, mission select, Harbor Vault, breaker switches and Glass Museum.
+M12. Built (part 1): supervisors with radio check-ins, and Black Site. Still to build: dogs, outdoor areas, the sleep grenade and Skyline Estate (part 2); heavy guards and Helix Core (part 3).
 
 ## Next step
 
-The user plays Glass Museum: CONTINUE, then job 3, which opens once Harbor Vault is completed in the save. Then fix what they report, and M11 can be accepted.
+The user plays Black Site: `build\windows-release\Release\nightshift.exe --screen briefing --mission 4` opens it without finishing the missions before. Then fix what they report, and build part 2.
 
 ## Known issues
 
@@ -65,8 +65,10 @@ The user plays Glass Museum: CONTINUE, then job 3, which opens once Harbor Vault
 | K-025 | The stairwell leads to floor 14 without crossing the other floors, so Mission 1 is shorter than designed. | Take the stairs from any entry | low | Accepted (D-055) |
 
 | K-026 | Harbor Vault has not been played by a person: length, difficulty and fairness are unknown, as is how the new gadgets feel and sound. | Play Mission 2 | medium | Fixed: the user played it and reported it fine |
-| K-027 | Glass Museum has not been played by a person: length (target 20 min), difficulty, fairness with 10 guards and the breaker puzzle are unknown. | Play Mission 3 | medium | Open |
-| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47 and 37 fps for Missions 1 to 3 from the start). Release is well above. | Run the debug build | low | Open |
+| K-027 | Glass Museum has not been played by a person: length (target 20 min), difficulty, fairness with 10 guards and the breaker puzzle are unknown. | Play Mission 3 | medium | Fixed: the user played it and reported it fine |
+| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37 and 46 fps for Missions 1 to 4 from the start). Release is well above. | Run the debug build | low | Open |
+| K-029 | Black Site has not been played by a person: length (target 22 min), difficulty, fairness with 12 guards and whether the radio check-ins can be worked with are unknown. | Play Mission 4 | medium | Open |
+| K-030 | A full debug test run takes about 6 minutes, nearly all of it the noisy runs of Missions 3 and 4. | `ctest --preset windows-debug` | low | Open |
 
 ## Open questions
 
@@ -75,6 +77,17 @@ The user plays Glass Museum: CONTINUE, then job 3, which opens once Harbor Vault
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M12 part 1, supervisors and Black Site
+- The user reported Glass Museum fine, so M11 is accepted. They chose to build M12 in three parts (D-063).
+- `supervisor` guard type, which inherits `patrol`. It radios in every 30 s; a guard who is down is then missed, and the three nearest free guards search that guard's patrol (D-064, chosen by the user). New sounds, a "GUARD MISSED CHECK-IN" message, a red uniform and a ringed map arrow.
+- Black Site (`data/missions/mission_04.json`): three floors under ground, two supervisors and ten guards with two reinforcements, four cameras, two laser gates and two grids, four sensors, four ways in (D-065). Fourth job of `campaign.json`.
+- `guards.json` version 7. Changed on purpose: the unknown-version test uses 8, and the test bot waits up to 20 s for a gate, so that it can sit out a jam.
+- Checked by tests: it loads cleanly, starts are safe for 90 s, rounds can be walked, taking down any one of the twelve guards is noticed and searched for, a scripted player completes it from all four entries by the card and jammer or by the consoles (guards removed), and five long noisy runs with guards do not crash.
+- Checked by screenshots: briefing, the starts, each floor, containment, the security room, the office, the supervisor, and (forced on for the picture) the missed check-in message and map ring. The starts were turned to face their doors.
+- Release, no vsync, RTX 2050, 1920x1080: 107 to 331 fps across six views. Debug 46 fps from the start, 0 OpenGL errors.
+- Not checked by anyone: a playthrough, getting missed and searched for in the running game, and how the radio sounds.
+- Next: playtest of Black Site.
 
 ### 2026-12-28: M11 part 2, Glass Museum
 - The user played Harbor Vault and reported it fine.

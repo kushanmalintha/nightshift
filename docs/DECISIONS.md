@@ -496,3 +496,28 @@ Context: Glass Museum has glass cases, and the renderer has no transparency.
 Decision: `glass` stays a surface texture only. A glass box is as solid to sight, light and the player as any other, so the cases are cover.
 Alternatives: See-through glass that guards can see through and lamps shine through.
 Consequences: Nothing can be seen through a case. See-through glass would need work in the renderer, the visibility value and the guards' sight together (D-009).
+
+## D-063: M12 is built in three parts
+Date: 2026-12-28
+Status: Accepted
+Context: M12 is three levels and four new things (supervisors, dogs with outdoor areas, the sleep grenade, heavy guards). The user played Harbor Vault and Glass Museum and reported them fine, so M11 is accepted.
+Decision: The user chose three parts, with a playtest possible after each: supervisors and Black Site; dogs, outdoor areas, the sleep grenade and Skyline Estate; heavy guards and Helix Core.
+Alternatives: All the new things first and then the three levels; everything at once.
+Consequences: M12 is not accepted until all three parts exist and pass.
+
+## D-064: A guard who is down is missed at the next radio check-in
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD says a supervisor radios in every 30 s and a missing guard triggers a search, without saying who searches or where.
+Decision: The user chose that nearby guards search. At each check-in every guard who is down and not yet reported is reported once, wherever the body is, even in a locker. The nearest `radio.responders` free guards go to the points of that guard's patrol, since nobody knows where the body is. The alarm does not ring. A supervisor who is down checks in no more, so taking down every supervisor ends the check-ins.
+Alternatives: Raising the building alarm; the supervisor walking there alone; only guards whose bodies are not hidden being missed.
+Consequences: Hiding a body only keeps it from being seen. In Black Site there are two supervisors, so both must go down to stop the radio, and one reports the other. `radioIntervalSeconds` in a guard type and `radio` in `guards.json` (version 7).
+
+## D-065: Black Site is three floors under ground with the stairs at opposite ends
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD asks for an underground lab with 12 guards and about 22 minutes. Meridian Tower's one stairwell let the player pass most floors by (D-055).
+Decision: B1, B2 and B3, 48 by 32 m each. The only stairs are one from B1 to B2 at the east end and one from B2 to B3 at the west end, so the labs must be crossed, past a blinking laser gate. There are no lifts and no hook anchors. Containment opens with the director's card from the B2 office or from the consoles of the B1 security room, which also switch off the two laser grids and the camera inside. No outdoor light reaches it.
+Alternatives: A lift or a second way down.
+Consequences: Every route from B1 to B3 goes through B2. The waste outflow starts on B3, next to containment, but the card is two floors of walking away.
+

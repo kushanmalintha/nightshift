@@ -21,6 +21,7 @@ data/
     mission_01.json
     mission_02.json
     mission_03.json
+    mission_04.json
 ```
 
 ## 0. app.json
@@ -71,7 +72,8 @@ The missions in order (D-059).
   "missions": [
     { "level": "missions/mission_01.json", "gadgets": ["stunBaton", "dartPistol", "coin", "lockpick", "grapple"] },
     { "level": "missions/mission_02.json", "gadgets": ["smokeBomb", "jammer"] },
-    { "level": "missions/mission_03.json", "gadgets": [] }
+    { "level": "missions/mission_03.json", "gadgets": [] },
+    { "level": "missions/mission_04.json", "gadgets": [] }
   ]
 }
 ```
@@ -160,7 +162,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 ```json
 {
-  "version": 6,
+  "version": 7,
   "navigation": { "cellSize": 0.5, "avoidAheadMetres": 1.2, "sidestepSpeed": 1.5, "clearance": 0.02 },
   "types": {
     "patrol": {
@@ -200,12 +202,15 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
     },
     "dog": { "health": 60, "walkSpeed": 5.0, "vision": { "range": 12, "fovDegrees": 120 }, "ignoresShadow": true }
   },
+  "radio": { "responders": 3 },
   "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2, "failWhenSeenBy": 3 },
   "sensors": { "holdSeconds": 12, "callRadius": 18, "callRepeatSeconds": 1.0, "tripSpeed": 2.2 }
 }
 ```
 
-`inherits` copies a base type, then overrides the listed fields.
+`inherits` copies a base type, then overrides the listed fields, down to single values inside objects. The base must be a guard type (not `camera`) and types must not inherit in a circle.
+
+A type with `radioIntervalSeconds` (1 to 3600) is a supervisor (D-064): that often it checks in, and every guard who has been taken down since is missed. `radio.responders` (0 to 16) is how many of the nearest free guards go to search where each missing guard patrolled. `supervisor` is used from M12; `heavy`, its `dartsToSleep`, and `dog` are planned and not read yet.
 
 `cellSize` is the width of a navigation cell. `walkWithinDegrees`: a guard turns on the spot until it faces this close to the way it is going. `doorReach` is how far ahead a closed door is opened. `retrySeconds` is how long a blocked guard waits before trying again. `strideMetres` is the ground covered by one walk cycle (two steps), and `blendSeconds` the time from standing to a full swing. A blow swings the arm up by `strikeArmDegrees` over `strikeSeconds`. The flashlight `offset` is from the feet; `forward` and `right` together must stay within `body.radius`, so that the light cannot end up inside a wall.
 
@@ -267,7 +272,7 @@ What the player hears. What guards hear is `noise.json` (D-044).
 }
 ```
 
-`sounds` must name every sound (the example is cut short): `footstepConcrete`, `footstepCarpet`, `footstepMetal`, `footstepGlass`, `land`, `doorOpen`, `doorClose`, `unlock`, `lockpick`, `switchClick`, `coin`, `throwCoin`, `dartShot`, `dartHit`, `lampBreak`, `batonSwing`, `takedown`, `bodyDrop`, `locker`, `terminalBeep`, `terminalDone`, `guardNotice`, `guardAlert`, `blow`, `alarm`, `hum`, `heartbeat`, `smokeBurst`, `jammerPulse`, `grappleFire`, `sensorTrip`. `volume` is 0 to 1. A sound is at full volume within `fullVolumeMetres` and silent beyond its `rangeMetres`; 0 means it has no place in the world. `occlusion.strength` is how much walls take away, and `muffledHertz` the low-pass cutoff of a fully muffled sound. `footsteps` sets how far one step covers and how loud running and crouching are. `rhythm` is the time between clicks of a pick and beeps of a hack.
+`sounds` must name every sound (the example is cut short): `footstepConcrete`, `footstepCarpet`, `footstepMetal`, `footstepGlass`, `land`, `doorOpen`, `doorClose`, `unlock`, `lockpick`, `switchClick`, `coin`, `throwCoin`, `dartShot`, `dartHit`, `lampBreak`, `batonSwing`, `takedown`, `bodyDrop`, `locker`, `terminalBeep`, `terminalDone`, `guardNotice`, `guardAlert`, `blow`, `alarm`, `hum`, `heartbeat`, `smokeBurst`, `jammerPulse`, `grappleFire`, `sensorTrip`, `radioCheck`, `radioMissing`. `volume` is 0 to 1. A sound is at full volume within `fullVolumeMetres` and silent beyond its `rangeMetres`; 0 means it has no place in the world. `occlusion.strength` is how much walls take away, and `muffledHertz` the low-pass cutoff of a fully muffled sound. `footsteps` sets how far one step covers and how loud running and crouching are. `rhythm` is the time between clicks of a pick and beeps of a hack.
 
 ## 5. difficulty.json
 

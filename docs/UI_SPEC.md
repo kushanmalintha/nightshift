@@ -46,7 +46,7 @@ Panel 360 px wide, centred, top 28. Large word with an eye icon, and a line belo
 | Any guard Alert | SPOTTED | Red, pulsing, alarm icon |
 | Lockdown | LOCKDOWN | Red, solid, with countdown |
 
-As built in M8 (D-038): the countdown is a third line, "LOCKDOWN IN 42 S", while the alarm rings and before lockdown. "Alerted" counts the guards searching or after the player. The icons are a crossed-out eye, an open eye, a bell (spotted) and a padlock (lockdown). The panel grows if a line needs more than 360 px. A level without guards has no banner. "CHECKPOINT REACHED" shows under the banner for 2 s.
+As built in M8 (D-038): the countdown is a third line, "LOCKDOWN IN 42 S", while the alarm rings and before lockdown. "Alerted" counts the guards searching or after the player. The icons are a crossed-out eye, an open eye, a bell (spotted) and a padlock (lockdown). The panel grows if a line needs more than 360 px. A level without guards has no banner. "CHECKPOINT REACHED" shows under the banner for 2 s. M12 adds "GUARD MISSED CHECK-IN" in amber under the banner when a supervisor misses somebody, for the same length of time.
 
 ### 3.3 Minimap and clock (top right)
 Minimap 220 x 220 at the top right, showing the current floor label, walls, the player (accent arrow), guards (triangles with view cones, colour by state: grey calm, amber suspicious or searching, red alert), cameras (red dot with cone), the objective (white square). Below it a panel with the in-game clock (left, small) and elapsed mission time (right, large). Only guards the player has seen or heard are shown. Cones are shown only for guards currently seen.
@@ -54,6 +54,8 @@ Minimap 220 x 220 at the top right, showing the current floor label, walls, the 
 As built in M10: the map shows the whole footprint of the building, north (+Z) up. Walls, lockers and doors of the current floor are drawn. A guard is shown once seen or heard and fades from the map a few seconds later (`hud.json`, `minimap`). Cameras on the floor are always shown, and go grey when switched off. The goal is marked only when it is on the player's floor.
 
 Added in M11: laser gates that are on show as red lines and working sensor areas as amber outlines. A jammed camera is marked without its view cone.
+
+Added in M12: a supervisor's arrow has a ring round it. In the world a supervisor wears a dark red uniform and a metal-coloured cap.
 
 ### 3.4 Visibility meter (bottom left)
 Panel 420 px wide at (32, bottom 32). Label "VISIBILITY" with the band name on the right (HIDDEN, IN SHADOW, DIM, LIT). Large number (0 to 100, percent). A segmented bar of 20 segments. Scale under the bar: HIDDEN, DIM, LIT at thirds.
