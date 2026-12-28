@@ -60,6 +60,9 @@ try {
     $program = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $first 'nightshift.exe')))
     Test-That 'the program does not hold the name of who built it' ($program.IndexOf("\Users\$env:USERNAME", [StringComparison]::OrdinalIgnoreCase) -lt 0)
 
+    Add-Type -Namespace Check -Name Icons -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, IntPtr large, IntPtr small, uint count);'
+    Test-That 'the program has its icon' ([Check.Icons]::ExtractIconEx((Join-Path $first 'nightshift.exe'), -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -eq 1)
+
     # Every mission and the main menu, three at a time.
     $runs = @(@{ Name = 'main'; Folder = $first; Arguments = '--screen main' })
     foreach ($mission in 1..6) {

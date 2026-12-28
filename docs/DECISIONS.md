@@ -737,3 +737,11 @@ Context: The project had no licence, so others had no permission to use the code
 Decision: MIT, chosen by the user. It is in `LICENSE` and goes into the zip as `LICENSE.txt`.
 Alternatives: None were asked for.
 Consequences: Anyone may use, change and sell the code if they keep the notice. The licences of the libraries used allow this.
+
+## D-093: The icon is drawn by the build
+Date: 2026-12-29
+Status: Accepted
+Context: The program had the plain Windows icon (K-042), and all art has to come from code.
+Decision: A small program, `nightshift_icon`, draws the icon and writes the `.ico` as part of the build. Each size is drawn for itself, and those up to 32 pixels leave out the fine parts. The resource is called `GLFW_ICON`, which GLFW looks for, so the window gets it with no code in the game.
+Alternatives: Setting the window's icon in the game as well (more code for the same picture); keeping a finished `.ico` in the repository.
+Consequences: The picture is changed in `packaging/make_icon.cpp`.

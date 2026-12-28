@@ -127,7 +127,7 @@ cpack --preset windows-release
 powershell -ExecutionPolicy Bypass -File packaging\check_package.ps1
 ```
 
-The script unpacks the zip into a folder with a space and Sinhala letters in its name, takes the developer tools off the path and gives the game an empty user folder. It checks the checksum and contents, that the Visual C++ runtime in use is the one in the zip, that the exe does not hold the builder's user name, that the main menu and all six missions (on hard) run without a warning in the log, that the log goes to the user folder when it must, that a crash leaves a report, that the game uses its own files wherever it is started from and that a missing one is named. It takes about 15 seconds. `-Keep` leaves the folder with a picture of each run.
+The script unpacks the zip into a folder with a space and Sinhala letters in its name, takes the developer tools off the path and gives the game an empty user folder. It checks the checksum and contents, that the Visual C++ runtime in use is the one in the zip, that the exe does not hold the builder's user name and has its icon, that the main menu and all six missions (on hard) run without a warning in the log, that the log goes to the user folder when it must, that a crash leaves a report, that the game uses its own files wherever it is started from and that a missing one is named. It takes about 15 seconds. `-Keep` leaves the folder with a picture of each run.
 
 It cannot check: a computer without the developer tools or with another graphics card, and what Windows SmartScreen says about an unsigned program.
 

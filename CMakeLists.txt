@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(nightshift VERSION 1.0.0 LANGUAGES CXX)
+project(nightshift VERSION 1.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -165,12 +165,26 @@ nightshift_add_module(ui
     PRIVATE_DEPENDS imgui::imgui
 )
 
+# The icon is drawn by code, like all the art.
+add_executable(nightshift_icon packaging/make_icon.cpp)
+target_link_libraries(nightshift_icon PRIVATE nightshift_options)
+set(icon ${CMAKE_CURRENT_BINARY_DIR}/nightshift.ico)
+add_custom_command(OUTPUT ${icon}
+    COMMAND nightshift_icon ${icon}
+    DEPENDS nightshift_icon
+    COMMENT "Drawing the icon"
+)
+
 configure_file(packaging/nightshift.rc.in nightshift.rc @ONLY)
+set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/nightshift.rc
+    PROPERTIES OBJECT_DEPENDS ${icon}
+)
 add_executable(nightshift
     src/main.cpp
     src/app.cpp
     packaging/nightshift.manifest
     ${CMAKE_CURRENT_BINARY_DIR}/nightshift.rc
+    ${icon}
 )
 target_compile_definitions(nightshift PRIVATE NIGHTSHIFT_VERSION="${PROJECT_VERSION}")
 # A player's copy opens no console window. The debug build keeps it.

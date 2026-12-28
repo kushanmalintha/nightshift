@@ -7,7 +7,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - Current milestone: **M14: Release preparation**
 - State: built and checked; the user has not yet tried the zip
 - Last updated: 2026-12-29
-- Version: 1.0.0. Nothing has been published or tagged
+- Version: 1.0.1, not tagged. `v1.0.0` is tagged and pushed; no release has been published. The program, `.pdb` and zip of 1.0.0 are kept in `build/releases/1.0.0/`, which git ignores
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
 - Tests: 463 of 463 pass in debug and release
 
@@ -36,7 +36,7 @@ M14 is built and waits to be tried.
 
 ## Next step
 
-The user tries the zip, best of all on another computer (K-041), plays a mission on Easy or Hard (K-039) and listens to the sound (K-037). Then M14 is accepted and the zip can be given out. Whether to tag and publish 1.0.0 on GitHub is the user's to decide. K-024, leaning, is in no milestone.
+The user tries the zip, best of all on another computer (K-041), plays a mission on Easy or Hard (K-039) and listens to the sound (K-037). Then M14 is accepted and the zip can be given out. Publishing a release on GitHub is the user's to do. K-024, leaning, is in no milestone.
 
 ## Known issues
 
@@ -82,7 +82,7 @@ The user tries the zip, best of all on another computer (K-041), plays a mission
 | K-034 | Gloss shows only where a lamp or torch reflects: there are no reflections of the room (D-075). The gloss on heavy guards' armour is faint in the one view checked. | Look at a polished floor or a heavy guard | low | Open |
 | K-040 | In the noisy test runs of Missions 4 to 6, four of the five runs never get caught by a guard, so they test less than those of Missions 1 to 3. The same was true before the runs were split. | Count what `noisyRun` returns | low | Open |
 | K-041 | The zip has only run on the computer it was built on, though without the developer tools on the path and with the runtime from the zip. Another graphics card, Windows 10 and the SmartScreen warning are untried. | Run it on another computer | medium | Open |
-| K-042 | The program has the plain Windows icon. | Look at `nightshift.exe` in Explorer | low | Open |
+| K-042 | The program has the plain Windows icon. | Look at `nightshift.exe` in Explorer | low | Fixed in 1.0.1 (D-093) |
 
 ## Open questions
 
@@ -91,6 +91,11 @@ The user tries the zip, best of all on another computer (K-041), plays a mission
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-29: an icon, for 1.0.1
+- `packaging/make_icon.cpp` draws the icon during the build, in nine sizes: a lamp's cone of light and a figure just outside it, a design the user approved (D-093, K-042). Explorer and the game's window both show it.
+- The version is 1.0.1, because `v1.0.0` was tagged without it.
+- Checked: looked at five sizes taken from the program, on light and on dark, and at the icon of the running window. The package check now looks for it.
 
 ### 2026-12-29: M14 release preparation
 - The user asked to start M14, which is taken as accepting M13 (D-088).

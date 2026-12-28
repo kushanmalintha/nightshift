@@ -1,5 +1,11 @@
-// What Windows shows under Properties, Details. Filled in by CMake.
+// Filled in by CMake.
 #include <winver.h>
+
+// GLFW gives the window the icon with this name, and Explorer shows it for the program. The build
+// draws it (packaging/make_icon.cpp).
+GLFW_ICON ICON "nightshift.ico"
+
+// What Windows shows under Properties, Details.
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
