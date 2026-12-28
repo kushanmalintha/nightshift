@@ -208,13 +208,16 @@ inline void crossWhenOff(Bot& bot, const world::Level& level, const std::string&
         still.crouch = true;
         bot.session.tick({still, false, false, false, std::nullopt}, tick);
     };
-    for (int i = 0; i < 600 && !on(); ++i) {
+    // Long enough to sit out a jam as well.
+    for (int i = 0; i < 1200 && !on(); ++i) {
         wait();
     }
     for (int i = 0; i < 600 && on(); ++i) {
         wait();
     }
     go(bot, to);
+    CAPTURE(id);
+    CAPTURE(bot.where());
     REQUIRE_FALSE(bot.session.security().ringing());
 }
 

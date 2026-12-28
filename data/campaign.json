@@ -12,6 +12,10 @@
     {
       "level": "missions/mission_03.json",
       "gadgets": []
+    },
+    {
+      "level": "missions/mission_04.json",
+      "gadgets": []
     }
   ]
 }
