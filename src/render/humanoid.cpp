@@ -7,6 +7,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -162,7 +163,7 @@ world::Box partBounds(const FigurePart& part) {
     return {"", glm::vec3(part.transform[3]), extent * 2.0f, world::Material::Concrete};
 }
 
-Image makeFigurePalette() {
+Image makeFigurePalette(const std::optional<SignalColors>& signals) {
     constexpr auto count = static_cast<int>(FigureColor::Count);
     constexpr std::array<std::array<std::uint8_t, 4>, count> colors{{
         {58, 74, 112, 255},   // uniform
@@ -184,6 +185,19 @@ Image makeFigurePalette() {
     Image image{count, 1, {}};
     for (const auto& color : colors) {
         image.rgba.insert(image.rgba.end(), color.begin(), color.end());
+    }
+    if (signals) {
+        const auto paint = [&image](FigureColor color, const glm::vec3& with) {
+            for (int channel = 0; channel < 3; ++channel) {
+                image.rgba[static_cast<std::size_t>(color) * 4 +
+                           static_cast<std::size_t>(channel)] =
+                    static_cast<std::uint8_t>(std::clamp(with[channel], 0.0f, 1.0f) * 255.0f +
+                                              0.5f);
+            }
+        };
+        paint(FigureColor::Red, signals->red);
+        paint(FigureColor::Green, signals->green);
+        paint(FigureColor::Amber, signals->amber);
     }
     return image;
 }

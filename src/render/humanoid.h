@@ -7,6 +7,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include <optional>
 #include <vector>
 
 // The blocky guard, built from boxes and animated by code. Needs no GPU.
@@ -60,8 +61,17 @@ std::vector<FigurePart> figureParts(const Figure& figure);
 // The axis-aligned box around a part.
 world::Box partBounds(const FigurePart& part);
 
-// One texel per FigureColor, side by side. An alpha below 255 makes a colour glow.
-Image makeFigurePalette();
+// The colours that tell a state apart in the world: laser beams and the lamps of cameras,
+// sensors and lifts. As shown on screen, 0 to 1.
+struct SignalColors {
+    glm::vec3 red{1.0f};
+    glm::vec3 green{1.0f};
+    glm::vec3 amber{1.0f};
+};
+
+// One texel per FigureColor, side by side. An alpha below 255 makes a colour glow. signals
+// takes the place of the red, green and amber.
+Image makeFigurePalette(const std::optional<SignalColors>& signals = std::nullopt);
 
 // How each colour of the palette answers to light, laid out like it: armour and metal as
 // armor, everything else as cloth.

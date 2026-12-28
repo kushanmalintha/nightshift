@@ -86,6 +86,10 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
                 uploadPalette(makeFigureSurfaces(settings_.cloth, settings_.armor), GL_RGBA8)};
 }
 
+void Renderer::setSignalColors(const std::optional<SignalColors>& signals) {
+    palette_.albedo = uploadPalette(makeFigurePalette(signals), GL_SRGB8_ALPHA8);
+}
+
 void Renderer::Paint::bind() const {
     glBindTextureUnit(0, albedo.get());
     glBindTextureUnit(3, normal.get());

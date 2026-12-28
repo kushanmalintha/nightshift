@@ -117,3 +117,24 @@ TEST_CASE("the palette has one texel per colour and only lights and pickups glow
         CHECK((palette.rgba[static_cast<std::size_t>(i) * 4 + 3] == 0) == glows);
     }
 }
+
+TEST_CASE("signal colours replace the red, green and amber, which still glow, and no other") {
+    const Image own = makeFigurePalette();
+    const Image other = makeFigurePalette(
+        SignalColors{{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}});
+    REQUIRE(other.rgba.size() == own.rgba.size());
+    const auto texel = [](const Image& image, FigureColor color) {
+        const auto at = static_cast<std::ptrdiff_t>(color) * 4;
+        return std::vector<std::uint8_t>(image.rgba.begin() + at, image.rgba.begin() + at + 4);
+    };
+    CHECK(texel(other, FigureColor::Red) == std::vector<std::uint8_t>{255, 0, 0, 0});
+    CHECK(texel(other, FigureColor::Green) == std::vector<std::uint8_t>{0, 255, 0, 0});
+    CHECK(texel(other, FigureColor::Amber) == std::vector<std::uint8_t>{0, 0, 255, 0});
+    for (int i = 0; i < own.width; ++i) {
+        const auto color = static_cast<FigureColor>(i);
+        if (color != FigureColor::Red && color != FigureColor::Green &&
+            color != FigureColor::Amber) {
+            CHECK(texel(other, color) == texel(own, color));
+        }
+    }
+}

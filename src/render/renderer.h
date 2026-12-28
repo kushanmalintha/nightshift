@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -105,6 +106,9 @@ public:
 
     // Turns the glow around bright things off, or back to the strength of the settings.
     void setBloom(bool on) { settings_.bloom.strength = on ? bloomStrength_ : 0.0f; }
+
+    // Gives laser beams and signal lamps other colours, or their own again with none.
+    void setSignalColors(const std::optional<SignalColors>& signals);
 
     int lightCount() const { return static_cast<int>(lampCount_ + torchCount_); }
     // Of those, how many lit the last frame, and how many of these cast shadows.

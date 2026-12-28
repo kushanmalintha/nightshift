@@ -124,6 +124,12 @@ void App::applySettings() {
                        static_cast<float>(user_.effects) / 100.0f,
                        static_cast<float>(user_.music) / 100.0f);
     renderer_->setBloom(user_.bloom);
+    // In the world as on the display, so that a lamp means what the same colour means there.
+    renderer_->setSignalColors(
+        user_.colourBlind ? std::optional(render::SignalColors{glm::vec3(hudConfig_.danger),
+                                                               glm::vec3(hudConfig_.success),
+                                                               glm::vec3(hudConfig_.warning)})
+                          : std::nullopt);
     window_.setDisplay(user_.fullscreen, user_.width, user_.height);
     window_.setVsync(user_.vsync && allowVsync_);
 }
