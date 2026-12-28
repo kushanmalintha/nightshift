@@ -107,7 +107,7 @@ As built in M10: cameras that are raising the alarm are marked too, as "CAMERA".
 ### 3.9 Interaction prompt (centre, below the crosshair)
 Key cap on the left (white square, black letter) and a label ("Hack terminal"). For held actions, a thin progress bar fills under the label. The prompt appears within 2.5 m of an interactable object in view.
 
-As built in M9: the prompt sits 110 px below the centre at reference scale. A locked door the player cannot act on shows "Locked" with no key cap. "Take down" appears when behind a guard, "Drop body" whenever a body is carried and nothing else is in view. M10 adds prompts to take an item (with its name), use a keycard, ride a lift (with the floor), hide in a locker and leave it. While the player hides, the screen is dimmed around a slit to look through.
+As built in M9: the prompt sits 110 px below the centre at reference scale. A locked door the player cannot act on shows "Locked" with no key cap. "Take down" appears when behind a guard, "Drop body" whenever a body is carried and nothing else is in view. M10 adds prompts to take an item (with its name), use a keycard, ride a lift (with the floor), hide in a locker and leave it. While the player hides, the screen is dimmed around a slit to look through. M11 adds "Throw breaker" for a breaker switch, which is drawn as a taller box than a light switch.
 
 ### 3.10 Crosshair
 A 8 px dot at the screen centre. It becomes a small ring when over an interactable object.

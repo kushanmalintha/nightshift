@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M11: Missions 2 and 3**
-- State: part 1 of 2 built (gadgets, traps and Harbor Vault), waiting for the user's playtest (D-060)
+- State: both levels built. Harbor Vault was played by the user; Glass Museum is waiting for their playtest
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 301 of 301 pass in debug and release
+- Tests: 311 of 311 pass in debug and release
 
 ## Milestone checklist
 
@@ -30,11 +30,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-M11. Built: smoke bomb, camera jammer, grappling hook, laser gates, alarm sensors, mission select and Harbor Vault. Not started: Glass Museum.
+M11. Built: smoke bomb, camera jammer, grappling hook, laser gates, alarm sensors, mission select, Harbor Vault, breaker switches and Glass Museum.
 
 ## Next step
 
-The user plays Harbor Vault: CONTINUE, then job 2 (NEW GAME would lock it again). Then fix what they report and build Glass Museum (laser grids, lighting puzzles, alarm sensors, 10 guards).
+The user plays Glass Museum: CONTINUE, then job 3, which opens once Harbor Vault is completed in the save. Then fix what they report, and M11 can be accepted.
 
 ## Known issues
 
@@ -64,7 +64,9 @@ The user plays Harbor Vault: CONTINUE, then job 2 (NEW GAME would lock it again)
 | K-024 | Leaning round corners (GDD section 4) is not built and is in no milestone. | n/a | low | Open |
 | K-025 | The stairwell leads to floor 14 without crossing the other floors, so Mission 1 is shorter than designed. | Take the stairs from any entry | low | Accepted (D-055) |
 
-| K-026 | Harbor Vault has not been played by a person: length, difficulty and fairness are unknown, as is how the new gadgets feel and sound. | Play Mission 2 | medium | Open |
+| K-026 | Harbor Vault has not been played by a person: length, difficulty and fairness are unknown, as is how the new gadgets feel and sound. | Play Mission 2 | medium | Fixed: the user played it and reported it fine |
+| K-027 | Glass Museum has not been played by a person: length (target 20 min), difficulty, fairness with 10 guards and the breaker puzzle are unknown. | Play Mission 3 | medium | Open |
+| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47 and 37 fps for Missions 1 to 3 from the start). Release is well above. | Run the debug build | low | Open |
 
 ## Open questions
 
@@ -73,6 +75,16 @@ The user plays Harbor Vault: CONTINUE, then job 2 (NEW GAME would lock it again)
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M11 part 2, Glass Museum
+- The user played Harbor Vault and reported it fine.
+- Glass Museum (`data/missions/mission_03.json`): three storeys, ten guards and two reinforcements, four cameras, three light grids in the treasure room and two beams upstairs, four sensors, three anchors, four ways in. Third job of `campaign.json`.
+- New breaker switch for the lighting puzzle, chosen by the user (D-061). Glass is opaque (D-062).
+- Checked by tests: it loads cleanly, starts are safe for 90 s, rounds can be walked, anchors can be reached, exactly one set of breakers darkens the hall (and the visibility value there falls from dim or lit to hidden), all breakers can be thrown, the low beam can be jumped, a scripted player completes it from all four entries by the card and jammer or by the consoles (guards removed), and five long noisy runs with guards do not crash.
+- Checked by screenshots: mission select, briefing and several views. This found two starts facing a blank wall, a hedge blocking half of another, and a console that hid the hall from the breakers; all changed.
+- Release, no vsync, RTX 2050, 1920x1080: 124 to 180 fps across six views. 0 OpenGL errors in debug.
+- Not checked by anyone: a playthrough, solving the breaker puzzle by hand, and jumping or crouching through the beams by hand.
+- Next: playtest of Mission 3.
 
 ### 2026-12-28: M11 part 1, gadgets and Harbor Vault
 - Smoke bomb, camera jammer, grappling hook on marked anchors, laser gates and alarm sensors.

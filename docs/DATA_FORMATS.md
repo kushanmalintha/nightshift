@@ -20,6 +20,7 @@ data/
     greybox.json
     mission_01.json
     mission_02.json
+    mission_03.json
 ```
 
 ## 0. app.json
@@ -69,7 +70,8 @@ The missions in order (D-059).
   "version": 1,
   "missions": [
     { "level": "missions/mission_01.json", "gadgets": ["stunBaton", "dartPistol", "coin", "lockpick", "grapple"] },
-    { "level": "missions/mission_02.json", "gadgets": ["smokeBomb", "jammer"] }
+    { "level": "missions/mission_02.json", "gadgets": ["smokeBomb", "jammer"] },
+    { "level": "missions/mission_03.json", "gadgets": [] }
   ]
 }
 ```
@@ -339,7 +341,8 @@ One file per mission. Geometry is made of primitives so levels can be written by
     { "id": "l_hall_14_a", "type": "spot", "pos": [0, 19.8, 0], "dir": [0, -1, 0], "color": [1.0, 0.9, 0.7], "intensity": 1.0, "range": 12, "coneDegrees": 70, "castsShadow": true, "flicker": 0.0, "fixture": true }
   ],
   "switches": [
-    { "id": "sw_14", "pos": [5.83, 17.25, 3.2], "controls": ["l_hall_14_a"] }
+    { "id": "sw_14", "pos": [5.83, 17.25, 3.2], "controls": ["l_hall_14_a"] },
+    { "id": "br_a", "pos": [0.75, 4.55, 10.52], "controls": ["h_nw", "h_ne"], "breaker": true }
   ],
   "guards": [
     {
@@ -390,7 +393,7 @@ Field notes
 - `floors` (optional) give each storey a name and the height of its floor. The briefing draws the building section from them, and the minimap shows one at a time; a level without them has no minimap.
 - `geometry.type`: `box`, `stairs`, `ramp`. A box's `pos` is its centre. Materials: `concrete`, `carpet`, `metal`, `glass`. `stairs` and `ramp` climb from `from` to `to`, along X or along Z, `width` wide; stairs have `steps` steps of at most 0.3 m each, and a ramp works out its own (D-047).
 - `lights.type`: `point`, `spot`. `range` is where the light fades to zero, `coneDegrees` (spot lights) the full cone angle, and `dir` may have any length. `castsShadow` (optional) is true unless given. `flicker` (optional) is 0 to 1: the share of brightness a flickering lamp can lose. `fixture: false` draws no lamp, for light from outside. A level may have 64 lights (D-053).
-- `switches` (optional): `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023).
+- `switches` (optional): `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023). A switch turns all its lamps off if any is on, otherwise all on. With `breaker: true` it turns each of its lamps over instead, so breakers that share lamps make a puzzle, and it is drawn twice as tall (D-061).
 - `seed` (optional, 1 if absent) seeds the random numbers of the level, such as flicker.
 - `doors` (optional): `pos` and `size` describe the closed door. It slides along its longer horizontal side (D-021). `locked` is required. `lockTier` (1 to 3, 1 if absent) sets how long the lock takes to pick. `keycard` (optional) names the card that opens it.
 - `props` (optional): only `locker` is loaded; other types are skipped with a warning. `pos` is on the floor at the middle of the locker, which is 0.9 x 2.0 x 0.6 m and solid. `rotationDegrees` is rounded to a quarter turn. With `canHideBody` one body fits inside.

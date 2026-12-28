@@ -480,3 +480,19 @@ Context: M11 is two levels, and Mission 1 was only judged once it was played.
 Decision: The user plays Harbor Vault, with all the new gadgets and traps, before Glass Museum is built. The flashlight limit rises from 8 to 16 (48 lights in the shader), for the 10 guards of Glass Museum and reinforcements.
 Alternatives: Building both levels before any playtest.
 Consequences: M11 is not accepted until both levels exist and pass.
+
+## D-061: Lighting puzzles are breaker panels
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD gives Mission 3 "lighting puzzles" without saying what they are. A wall switch turns all its lamps off if any is on, so darkening a room is never a puzzle.
+Decision: The user chose a second kind of switch, a breaker, which turns each of its lamps over. Breakers that share lamps have to be thrown in the right set.
+Alternatives: Only the existing switches, with lamps that have to be shot out or smoked.
+Consequences: `breaker` in the level format. In Glass Museum four breakers on the balcony hold the four lamps of the great hall, and exactly one set of them darkens it. The puzzle is optional: the hall can be crossed lit.
+
+## D-062: Glass stops sight and light
+Date: 2026-12-28
+Status: Accepted
+Context: Glass Museum has glass cases, and the renderer has no transparency.
+Decision: `glass` stays a surface texture only. A glass box is as solid to sight, light and the player as any other, so the cases are cover.
+Alternatives: See-through glass that guards can see through and lamps shine through.
+Consequences: Nothing can be seen through a case. See-through glass would need work in the renderer, the visibility value and the guards' sight together (D-009).
