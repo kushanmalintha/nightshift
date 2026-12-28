@@ -49,7 +49,7 @@ Panel 360 px wide, centred, top 28. Large word with an eye icon, and a line belo
 As built in M8 (D-038): the countdown is a third line, "LOCKDOWN IN 42 S", while the alarm rings and before lockdown. "Alerted" counts the guards searching or after the player. The icons are a crossed-out eye, an open eye, a bell (spotted) and a padlock (lockdown). The panel grows if a line needs more than 360 px. A level without guards has no banner. "CHECKPOINT REACHED" shows under the banner for 2 s. M12 adds "GUARD MISSED CHECK-IN" in amber under the banner when a supervisor misses somebody, for the same length of time.
 
 ### 3.3 Minimap and clock (top right)
-Minimap 220 x 220 at the top right, showing the current floor label, walls, the player (accent arrow), guards (triangles with view cones, colour by state: grey calm, amber suspicious or searching, red alert), cameras (red dot with cone), the objective (white square). Below it a panel with the in-game clock (left, small) and elapsed mission time (right, large). Only guards the player has seen or heard are shown. Cones are shown only for guards currently seen.
+Minimap 220 x 220 at the top right, showing the current floor label, walls, the player (accent arrow), guards (triangles with view cones, colour by state: grey calm, amber suspicious or searching, red alert), cameras (red dot with cone), dogs (diamonds, same colours as guards), the objective (white square). Below it a panel with the in-game clock (left, small) and elapsed mission time (right, large). Only guards the player has seen or heard are shown. Cones are shown only for guards currently seen.
 
 As built in M10: the map shows the whole footprint of the building, north (+Z) up. Walls, lockers and doors of the current floor are drawn. A guard is shown once seen or heard and fades from the map a few seconds later (`hud.json`, `minimap`). Cameras on the floor are always shown, and go grey when switched off. The goal is marked only when it is on the player's floor.
 
@@ -88,6 +88,8 @@ As built in M10: keys 1 to 4 select the four gadgets taken in the loadout, in th
 
 Added in M11: smoke bomb and jammer icons. While the jammer runs, "JAMMING n S" shows the time left. With the hook selected and ready, every usable anchor in range gets a ring, larger and in the accent colour when aimed at, and the prompt reads "LMB GRAPPLE". Inside smoke the view is greyed.
 
+Added in M12: the sleep grenade icon and its hint, "SLEEP GRENADE: ALL NEAR IT SLEEP". Its cloud is greenish. A dog is a low four-legged figure with a collar lamp that is lit while it is awake. It has the same awareness ring as a guard, is not counted in the status banner's "N OF M GUARDS", and is a diamond on the map.
+
 ### 3.7 Guard awareness indicator (in the world)
 A ring above a guard's head that fills as detection builds, with an icon:
 
@@ -124,7 +126,7 @@ The view freezes and dims. A centred panel 600 x 260 shows "MISSION FAILED" in r
 
 Left column: mission number and title, short description, an objectives panel (primary, optional with bonus amounts), and four entry point cards. Each card has a number, name, a one-line note, and a risk tag (LOW RISK green, MEDIUM amber, HIGH RISK red). The selected card has a 2 px accent border and a tinted fill. A card whose requirements are missing is dimmed and shows what is needed.
 
-Right: building section drawn from the level's `floors`. Each floor is a labelled slab with a guard count at its top left. Guard positions are shown as red dots at their route start points. Entry points are numbered circles on the building edge. The target is an amber diamond. The route from the selected entry to the target is a dashed accent line. Legend in the top right: TARGET, GUARDS, ENTRY.
+Right: building section drawn from the level's `floors`. Each floor is a labelled slab with a guard count at its top left. Guard positions are shown as red dots at their route start points, dogs as smaller dots, and the header reads "N GUARDS, M DOGS ON SITE". Entry points are numbered circles on the building edge. The target is an amber diamond. The route from the selected entry to the target is a dashed accent line. Legend in the top right: TARGET, GUARDS, ENTRY.
 
 Buttons bottom right: BACK (outline) and CONTINUE TO LOADOUT (filled accent). Keyboard and gamepad navigation, with a visible focus outline.
 
@@ -139,7 +141,7 @@ All are keyboard (arrows or W A S D, Enter, Space or E, Esc) and mouse driven, w
 | Main menu | Title, then CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), QUIT | `ui/menu.png` |
 | Jobs | Shown after NEW GAME or CONTINUE: each mission with its number, name, description and DONE (with best time), READY or LOCKED | `ui/missions.png` |
 | Briefing | Section 4. Esc or BACK returns to the job list | `ui/briefing_built.png` |
-| Loadout | A card for each of the seven gadgets, those not yet handed out marked NOT YOURS YET; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
+| Loadout | A card for each of the eight gadgets, those not yet handed out marked NOT YOURS YET; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
 | Pause | RESUME, RESTART FROM CHECKPOINT, ABANDON MISSION, QUIT GAME over the frozen view | `ui/pause.png` |
 | Mission failed | Section 3.12 | `ui/failed.png` |
 | Debrief | Pay: payout, each optional goal, loot, total and funds now. Time against the target time, three medals, CONTINUE | `ui/debrief.png` |

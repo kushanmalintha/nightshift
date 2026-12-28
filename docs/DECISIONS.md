@@ -521,3 +521,27 @@ Decision: B1, B2 and B3, 48 by 32 m each. The only stairs are one from B1 to B2 
 Alternatives: A lift or a second way down.
 Consequences: Every route from B1 to B3 goes through B2. The waste outflow starts on B3, next to containment, but the card is two floors of walking away.
 
+## D-066: The sleep grenade leaves a short cloud that walls stop
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD gives the sleep grenade "sedates a group, 5 m radius, 3 s" and unlocks it in Mission 5.
+Decision: It is thrown like a smoke bomb and leaves a cloud of 5 m for 3 s. Anyone awake in it, guard or dog, with nothing solid between their chest and its middle drops 1 s later, as from a dart. The player is not affected. Where it bursts is heard at 5 m. Two are carried. Putting someone to sleep with it counts against "no one hurt".
+Alternatives: Sedating everyone in the radius at the moment it lands; affecting the player too.
+Consequences: A wall or a closed door protects, and a guard who walks into the cloud while it lasts goes down as well. `sleepGrenade` in `gadgets.json` (version 3).
+
+## D-067: Guard dogs bark, chase and bite, and only gas or a dart stops one
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD says a dog hears well, moves at 5 m/s and ignores shadow, but not what it does on finding the player or how it is dealt with.
+Decision: The user chose that a dog barks and chases: the barking calls nearby guards to the spot, the dog stays on the player and bites for less than a guard's blow. They also chose that only a dart or the sleep grenade stops one: no takedown and no carrying. Defaults taken with these: 5 m/s is the chase speed and the patrol walks at 2 m/s; a dog never opens a door; it takes no notice of bodies; it does no radio check-ins and is not missed; it is not counted among the guards in the status banner or towards the "seen by 3" failure.
+Alternatives: A dog that only raises the alarm; one that pins the player; takedowns on dogs.
+Consequences: A shut door stops a dog. A sleeping dog stays where it fell and guards can find it. `"dog": true` and `vision.ignoresShadow` in `guards.json` (version 8).
+
+## D-068: Skyline Estate is a house in walled grounds, entered from walled corners
+Date: 2026-12-28
+Status: Accepted
+Context: The GDD asks for a mansion with dogs, moving threats and outdoor areas, with 14 guards and about 25 minutes.
+Decision: A two-storey house (32 by 20 m) in grounds of 64 by 56 m with hedges, gravel paths, lamp posts and moonlight. 13 guards and a supervisor, four dogs outside and two reinforcements. The target is in the study upstairs, behind a locked door or the security consoles. Each of the four ways in is a walled corner with a locked gate, so that no dog can find the player at the start. The hook reaches a balcony and the porch roof. Gravel is loud and grass quiet (`noise.json` version 5).
+Alternatives: Open starting points on the lawn; dogs indoors.
+Consequences: The navigation grid is fine at this size, so D-007 stands. Dogs carry no torch, so the 14 guards and two reinforcements just fill the 16 flashlights of D-060.
+

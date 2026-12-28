@@ -5,10 +5,10 @@ Claude Code: read this file at the start of every session and update it at the e
 ## Status
 
 - Current milestone: **M12: Missions 4 to 6**, in three parts (D-063)
-- State: part 1 (supervisors, radio check-ins, Black Site) built, waiting for the user's playtest
+- State: parts 1 (Black Site) and 2 (Skyline Estate) built, waiting for the user's playtest of both
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
-- Tests: 326 of 326 pass in debug and release
+- Tests: 343 of 343 pass in debug and release
 
 ## Milestone checklist
 
@@ -30,11 +30,11 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## In progress
 
-M12. Built (part 1): supervisors with radio check-ins, and Black Site. Still to build: dogs, outdoor areas, the sleep grenade and Skyline Estate (part 2); heavy guards and Helix Core (part 3).
+M12. Built: supervisors with radio check-ins and Black Site (part 1); guard dogs, outdoor areas, the sleep grenade and Skyline Estate (part 2). Still to build: heavy guards and Helix Core (part 3).
 
 ## Next step
 
-The user plays Black Site: `build\windows-release\Release\nightshift.exe --screen briefing --mission 4` opens it without finishing the missions before. Then fix what they report, and build part 2.
+The user plays Black Site and Skyline Estate: `build\windows-release\Release\nightshift.exe --screen briefing --mission 4` (or `5`) opens one without finishing the missions before. Then fix what they report, and build part 3.
 
 ## Known issues
 
@@ -66,9 +66,11 @@ The user plays Black Site: `build\windows-release\Release\nightshift.exe --scree
 
 | K-026 | Harbor Vault has not been played by a person: length, difficulty and fairness are unknown, as is how the new gadgets feel and sound. | Play Mission 2 | medium | Fixed: the user played it and reported it fine |
 | K-027 | Glass Museum has not been played by a person: length (target 20 min), difficulty, fairness with 10 guards and the breaker puzzle are unknown. | Play Mission 3 | medium | Fixed: the user played it and reported it fine |
-| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37 and 46 fps for Missions 1 to 4 from the start). Release is well above. | Run the debug build | low | Open |
+| K-028 | The debug build is below 60 fps at 1920x1080 on the later missions (59, 47, 37, 46 and 28 fps for Missions 1 to 5 from the start). Release is well above. | Run the debug build | low | Open |
 | K-029 | Black Site has not been played by a person: length (target 22 min), difficulty, fairness with 12 guards and whether the radio check-ins can be worked with are unknown. | Play Mission 4 | medium | Open |
-| K-030 | A full debug test run takes about 6 minutes, nearly all of it the noisy runs of Missions 3 and 4. | `ctest --preset windows-debug` | low | Open |
+| K-030 | A full debug test run takes about 10 minutes with eight at once, nearly all of it the noisy runs of Missions 3 to 5. | `ctest --preset windows-debug -j 8` | low | Open |
+| K-031 | Skyline Estate has not been played by a person: length (target 25 min), difficulty, whether the dogs are fair and can be darted or gassed in time, and how loud gravel is are unknown. | Play Mission 5 | medium | Open |
+| K-032 | The puffs of the gas and smoke clouds are drawn on the far side of a wall that stops their effect. | Throw a sleep grenade beside a wall | low | Open |
 
 ## Open questions
 
@@ -77,6 +79,18 @@ The user plays Black Site: `build\windows-release\Release\nightshift.exe --scree
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M12 part 2, dogs, the sleep grenade and Skyline Estate
+- The user started part 2 without reporting on Black Site, so K-029 stays open.
+- Guard dogs, type `dog` (D-067). The user chose that they bark, chase and bite lightly, and that only a dart or the sleep grenade stops one. New figure, sounds and diamond map marker.
+- Sleep grenade, the eighth gadget, unlocked with Mission 5 (D-066). Grass and gravel surfaces.
+- Skyline Estate (`data/missions/mission_05.json`): a two-storey house in 64 by 56 m of grounds, 13 guards and a supervisor, four dogs, two reinforcements, four cameras, a gallery gate, two grids and a beam, three sensors, four ways in (D-068).
+- File versions: `guards.json` 8, `gadgets.json` 3, `player.json` 5, `noise.json` 5, `app.json` 7. Changed on purpose: the unknown-version tests of guards, gadgets and app config use the next numbers.
+- Checked by tests: it loads cleanly, starts are safe for 90 s, guards, dogs and reinforcements can walk their rounds, a scripted player completes it from all four entries by the key card or by the consoles (guards and dogs removed), and five long noisy runs with them do not crash. Dog and grenade behaviour has its own tests.
+- Checked by screenshots: briefing, loadout with eight cards, the grounds, a dog, the hall, gallery and study, and a gas cloud (placed by a temporary line).
+- Release, no vsync, RTX 2050, 1920x1080: 160 to 272 fps across seven views. Debug 28 fps from the start, 0 OpenGL errors.
+- Not checked by anyone: a playthrough, being found by a dog or throwing the grenade in the running game, and how the new sounds are to hear.
+- Next: playtest of Black Site and Skyline Estate.
 
 ### 2026-12-28: M12 part 1, supervisors and Black Site
 - The user reported Glass Museum fine, so M11 is accepted. They chose to build M12 in three parts (D-063).

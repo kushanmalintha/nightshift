@@ -22,6 +22,7 @@ data/
     mission_02.json
     mission_03.json
     mission_04.json
+    mission_05.json
 ```
 
 ## 0. app.json
@@ -30,7 +31,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
 
 ```json
 {
-  "version": 6,
+  "version": 7,
   "window": { "width": 1280, "height": 720, "title": "NIGHTSHIFT", "vsync": true },
   "campaign": "campaign.json",
   "camera": {
@@ -46,7 +47,7 @@ Window, free camera, drawing, flicker and lighting settings (see D-016). Colours
     "specular": 0.12,
     "shininess": 32,
     "textureSeed": 1001,
-    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5 },
+    "metresPerTile": { "concrete": 2.0, "carpet": 1.0, "metal": 1.0, "glass": 1.5, "grass": 1.5, "gravel": 1.0 },
     "shadows": {
       "spotMapSize": 1024,
       "pointMapSize": 512,
@@ -73,7 +74,8 @@ The missions in order (D-059).
     { "level": "missions/mission_01.json", "gadgets": ["stunBaton", "dartPistol", "coin", "lockpick", "grapple"] },
     { "level": "missions/mission_02.json", "gadgets": ["smokeBomb", "jammer"] },
     { "level": "missions/mission_03.json", "gadgets": [] },
-    { "level": "missions/mission_04.json", "gadgets": [] }
+    { "level": "missions/mission_04.json", "gadgets": [] },
+    { "level": "missions/mission_05.json", "gadgets": ["sleepGrenade"] }
   ]
 }
 ```
@@ -106,7 +108,7 @@ The missions in order (D-059).
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "health": 100,
   "healthStep": 25,
   "healthRegenPerSecond": 2.0,
@@ -128,7 +130,7 @@ The missions in order (D-059).
   "doorOpenSeconds": 0.5,
   "fallDamageStartsAt": 4.0,
   "fallLethalAt": 12.0,
-  "carryLimits": { "coins": 10, "lockpicks": 3, "smokeBombs": 2, "jammers": 1, "darts": 6 },
+  "carryLimits": { "coins": 10, "lockpicks": 3, "smokeBombs": 2, "jammers": 1, "darts": 6, "sleepGrenades": 2 },
   "profileCrouched": 0.6,
   "profileStill": 0.8,
   "visibility": { "fullLightLevel": 0.8, "sampleHeights": [0.1, 0.55, 0.9] }
@@ -143,18 +145,18 @@ Noise radius (metres) per action, and surface and wall modifiers.
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "radius": {
     "crouchWalk": 3, "walk": 8, "run": 18, "land": 14,
-    "coin": 12, "dart": 5, "lockpick": 2, "lift": 9, "smokeBomb": 7, "grapple": 6
+    "coin": 12, "dart": 5, "lockpick": 2, "lift": 9, "smokeBomb": 7, "grapple": 6, "sleepGrenade": 5
   },
-  "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5, "glass": 1.0 },
+  "surfaceMultiplier": { "metal": 1.5, "concrete": 1.0, "carpet": 0.5, "glass": 1.0, "grass": 0.5, "gravel": 1.6 },
   "closedDoorMultiplier": 0.4,
   "wallMultiplierPerMetre": 0.05
 }
 ```
 
-Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all four materials are required), `closedDoorMultiplier` `wallMultiplierPerMetre`, `dart`, `lockpick`, `lift` (heard where the lift arrives), `smokeBomb` (where it bursts) and `grapple`. A thrown coin's radius is also scaled by the surface it lands on (D-042).
+Loaded so far: `crouchWalk`, `walk`, `run`, `land`, `coin`, `surfaceMultiplier` (all six materials are required), `closedDoorMultiplier` `wallMultiplierPerMetre`, `dart`, `lockpick`, `lift` (heard where the lift arrives), `smokeBomb` and `sleepGrenade` (where they burst) and `grapple`. A thrown coin's radius is also scaled by the surface it lands on (D-042).
 
 A noise reaches `radius x sensitivity` metres in the open. Each closed door in the way multiplies that by `closedDoorMultiplier`, and solid wall by `wallMultiplierPerMetre` to the power of its thickness in metres (D-033).
 
@@ -162,7 +164,7 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 ```json
 {
-  "version": 7,
+  "version": 8,
   "navigation": { "cellSize": 0.5, "avoidAheadMetres": 1.2, "sidestepSpeed": 1.5, "clearance": 0.02 },
   "types": {
     "patrol": {
@@ -200,7 +202,19 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
       "sweepDegrees": 90, "sweepSeconds": 6, "turnDegreesPerSecond": 90,
       "holdSeconds": 6, "callRadius": 25, "callRepeatSeconds": 1.0
     },
-    "dog": { "health": 60, "walkSpeed": 5.0, "vision": { "range": 12, "fovDegrees": 120 }, "ignoresShadow": true }
+    "dog": {
+      "inherits": "patrol", "dog": true,
+      "walkSpeed": 2.0, "searchSpeed": 3.5, "chaseSpeed": 5.0,
+      "vision": { "range": 12, "fovDegrees": 120, "eyeHeight": 0.6, "detectSecondsAtFullLight5m": 1.0, "ignoresShadow": true },
+      "hearing": { "sensitivity": 1.8 },
+      "alert": { "callRadius": 25, "callRepeatSeconds": 1.5 },
+      "search": { "lookSeconds": 1.5 },
+      "meleeDamage": 10,
+      "melee": { "reach": 1.2, "standDistance": 0.9, "windupSeconds": 0.6, "repeatSeconds": 1.5 },
+      "body": { "radius": 0.3, "height": 0.8, "shadowWidth": 0.5 },
+      "turnDegreesPerSecond": 360,
+      "walkAnimation": { "strideMetres": 0.9, "legSwingDegrees": 35, "armSwingDegrees": 0, "strikeArmDegrees": 40 }
+    }
   },
   "radio": { "responders": 3 },
   "alarm": { "lockdownAfterSeconds": 60, "extraGuardsOnLockdown": 2, "failWhenSeenBy": 3 },
@@ -210,7 +224,9 @@ A noise reaches `radius x sensitivity` metres in the open. Each closed door in t
 
 `inherits` copies a base type, then overrides the listed fields, down to single values inside objects. The base must be a guard type (not `camera`) and types must not inherit in a circle.
 
-A type with `radioIntervalSeconds` (1 to 3600) is a supervisor (D-064): that often it checks in, and every guard who has been taken down since is missed. `radio.responders` (0 to 16) is how many of the nearest free guards go to search where each missing guard patrolled. `supervisor` is used from M12; `heavy`, its `dartsToSleep`, and `dog` are planned and not read yet.
+A type with `radioIntervalSeconds` (1 to 3600) is a supervisor (D-064): that often it checks in, and every guard who has been taken down since is missed. `radio.responders` (0 to 16) is how many of the nearest free guards go to search where each missing guard patrolled. `supervisor` and `dog` are used from M12; `heavy` and its `dartsToSleep` are planned and not read yet.
+
+A type with `"dog": true` is a guard dog (D-067). It carries no torch and does no radio check-ins, so it has neither `flashlight` nor `radioIntervalSeconds` (both are left out of what it inherits). It goes to a noise at once, takes no notice of bodies, never opens a door, and cannot be taken down or carried. When it has found the player it barks, which calls guards within `alert.callRadius`, and bites for `meleeDamage`. `vision.ignoresShadow` (optional, false if absent) makes the light on the player not matter.
 
 `cellSize` is the width of a navigation cell. `walkWithinDegrees`: a guard turns on the spot until it faces this close to the way it is going. `doorReach` is how far ahead a closed door is opened. `retrySeconds` is how long a blocked guard waits before trying again. `strideMetres` is the ground covered by one walk cycle (two steps), and `blendSeconds` the time from standing to a full swing. A blow swings the arm up by `strikeArmDegrees` over `strikeSeconds`. The flashlight `offset` is from the feet; `forward` and `right` together must stay within `body.radius`, so that the light cannot end up inside a wall.
 
@@ -224,13 +240,13 @@ A type with `radioIntervalSeconds` (1 to 3600) is a supervisor (D-064): that oft
 
 `sensors` is for laser gates and alarm sensors (D-057): a trip rings for `holdSeconds`, calling guards within `callRadius` every `callRepeatSeconds`, and a sensor trips on movement faster than `tripSpeed` m/s or a landing.
 
-Loaded so far (M11): `sensors`, `navigation`, `alarm`, `types.camera` (needed by a level with cameras), and per guard type everything shown for `patrol` except `health` (nothing wears a guard down: one dart or one takedown is enough), all required. `inherits` and the other types are added with their enemies (M11 and M12); the shipped file has only `patrol` and `camera`.
+Loaded so far (M12): `sensors`, `navigation`, `alarm`, `types.camera` (needed by a level with cameras), and per guard type everything shown for `patrol` except `health` (nothing wears a guard down: one dart or one takedown is enough), all required. The shipped file has `patrol`, `supervisor`, `dog` and `camera`.
 
 ## 4. gadgets.json
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "gadgets": {
     "stunBaton":  { "takedownSeconds": 1.5, "reach": 1.4, "behindDegrees": 120, "aimDegrees": 60, "swingSeconds": 0.6 },
     "dartPistol": { "sleepSeconds": 1.0, "range": 20, "cooldownSeconds": 1.0, "lampHitRadius": 0.25 },
@@ -238,7 +254,8 @@ Loaded so far (M11): `sensors`, `navigation`, `alarm`, `types.camera` (needed by
     "coin":       { "throwSpeed": 11, "cooldownSeconds": 0.6, "lifetimeSeconds": 10 },
     "smokeBomb":  { "throwSpeed": 10, "cooldownSeconds": 1.0, "lifetimeSeconds": 10, "radius": 4, "seconds": 8, "riseMetres": 1.0, "blockMetres": 0.8 },
     "jammer":     { "radius": 10, "seconds": 15, "cooldownSeconds": 1.0 },
-    "grapple":    { "range": 15, "aimDegrees": 12, "pullSpeed": 8, "cooldownSeconds": 6, "clearance": 0.5 }
+    "grapple":    { "range": 15, "aimDegrees": 12, "pullSpeed": 8, "cooldownSeconds": 6, "clearance": 0.5 },
+    "sleepGrenade": { "throwSpeed": 10, "cooldownSeconds": 1.0, "lifetimeSeconds": 10, "radius": 5, "seconds": 3, "sleepSeconds": 1.0, "riseMetres": 0.6 }
   }
 }
 ```
@@ -247,7 +264,9 @@ Loaded so far (M11): `sensors`, `navigation`, `alarm`, `types.camera` (needed by
 
 `smokeBomb`: thrown at `throwSpeed`, gone after `lifetimeSeconds` if it never lands; its cloud of `radius` metres sits `riseMetres` above the landing spot for `seconds` and blocks a line passing through more than `blockMetres` of it. `jammer`: stops cameras, sensors and lasers within `radius` for `seconds` (D-058). `grapple`: an anchor must be within `range` and `aimDegrees` of the view; the player is pulled at `pullSpeed` m/s, passing `clearance` metres above the higher end (D-056).
 
-Carry limits are in `player.json` and noise radii in `noise.json`. Which mission hands out each gadget is `campaign.json`. The sleep grenade comes in M12 and costs in M13.
+`sleepGrenade`: thrown and lost like a smoke bomb. Where it lands it leaves a cloud of `radius` metres for `seconds`, its middle `riseMetres` above the spot. A guard or dog in the cloud with nothing solid between it and the middle drops `sleepSeconds` later, as with a dart. The player is not affected (D-066).
+
+Carry limits are in `player.json` and noise radii in `noise.json`. Which mission hands out each gadget is `campaign.json`. Costs come in M13.
 
 ## 4a. audio.json
 
@@ -272,7 +291,7 @@ What the player hears. What guards hear is `noise.json` (D-044).
 }
 ```
 
-`sounds` must name every sound (the example is cut short): `footstepConcrete`, `footstepCarpet`, `footstepMetal`, `footstepGlass`, `land`, `doorOpen`, `doorClose`, `unlock`, `lockpick`, `switchClick`, `coin`, `throwCoin`, `dartShot`, `dartHit`, `lampBreak`, `batonSwing`, `takedown`, `bodyDrop`, `locker`, `terminalBeep`, `terminalDone`, `guardNotice`, `guardAlert`, `blow`, `alarm`, `hum`, `heartbeat`, `smokeBurst`, `jammerPulse`, `grappleFire`, `sensorTrip`, `radioCheck`, `radioMissing`. `volume` is 0 to 1. A sound is at full volume within `fullVolumeMetres` and silent beyond its `rangeMetres`; 0 means it has no place in the world. `occlusion.strength` is how much walls take away, and `muffledHertz` the low-pass cutoff of a fully muffled sound. `footsteps` sets how far one step covers and how loud running and crouching are. `rhythm` is the time between clicks of a pick and beeps of a hack.
+`sounds` must name every sound (the example is cut short): `footstepConcrete`, `footstepCarpet`, `footstepMetal`, `footstepGlass`, `land`, `doorOpen`, `doorClose`, `unlock`, `lockpick`, `switchClick`, `coin`, `throwCoin`, `dartShot`, `dartHit`, `lampBreak`, `batonSwing`, `takedown`, `bodyDrop`, `locker`, `terminalBeep`, `terminalDone`, `guardNotice`, `guardAlert`, `blow`, `alarm`, `hum`, `heartbeat`, `smokeBurst`, `jammerPulse`, `grappleFire`, `sensorTrip`, `radioCheck`, `radioMissing`, `footstepGrass`, `footstepGravel`, `dogBark`, `dogGrowl`, `sleepGas`. `volume` is 0 to 1. A sound is at full volume within `fullVolumeMetres` and silent beyond its `rangeMetres`; 0 means it has no place in the world. `occlusion.strength` is how much walls take away, and `muffledHertz` the low-pass cutoff of a fully muffled sound. `footsteps` sets how far one step covers and how loud running and crouching are. `rhythm` is the time between clicks of a pick and beeps of a hack.
 
 ## 5. difficulty.json
 
@@ -396,7 +415,7 @@ One file per mission. Geometry is made of primitives so levels can be written by
 
 Field notes
 - `floors` (optional) give each storey a name and the height of its floor. The briefing draws the building section from them, and the minimap shows one at a time; a level without them has no minimap.
-- `geometry.type`: `box`, `stairs`, `ramp`. A box's `pos` is its centre. Materials: `concrete`, `carpet`, `metal`, `glass`. `stairs` and `ramp` climb from `from` to `to`, along X or along Z, `width` wide; stairs have `steps` steps of at most 0.3 m each, and a ramp works out its own (D-047).
+- `geometry.type`: `box`, `stairs`, `ramp`. A box's `pos` is its centre. Materials: `concrete`, `carpet`, `metal`, `glass`, `grass`, `gravel`. `stairs` and `ramp` climb from `from` to `to`, along X or along Z, `width` wide; stairs have `steps` steps of at most 0.3 m each, and a ramp works out its own (D-047).
 - `lights.type`: `point`, `spot`. `range` is where the light fades to zero, `coneDegrees` (spot lights) the full cone angle, and `dir` may have any length. `castsShadow` (optional) is true unless given. `flicker` (optional) is 0 to 1: the share of brightness a flickering lamp can lose. `fixture: false` draws no lamp, for light from outside. A level may have 64 lights (D-053).
 - `switches` (optional): `pos` is the centre of a small cube on the wall face. `controls` lists the lamp ids the switch turns off and on. A light's optional `switch` must name a switch that exists, but `controls` is what takes effect (D-023). A switch turns all its lamps off if any is on, otherwise all on. With `breaker: true` it turns each of its lamps over instead, so breakers that share lamps make a puzzle, and it is drawn twice as tall (D-061).
 - `seed` (optional, 1 if absent) seeds the random numbers of the level, such as flicker.
@@ -407,7 +426,7 @@ Field notes
 - `lasers` (optional): beams run from `from` to `to`, one at each of `heights` above them. With `onSeconds` and `offSeconds` the gate blinks, offset by `phaseSeconds`.
 - `sensors` (optional): `pos` is the device on the wall, `min` and `max` the watched box. Start `min` a little below the floor so that feet are inside. The outline is drawn on the floor of its storey.
 - `anchors` (optional): `pos` is the ring the hook catches and `land` where the player's feet end up (D-056).
-- `guards` (optional): `type` names a type in `guards.json`. `spawn` is where the guard starts. `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional. `loop` is `loop` (back to the first point, and the default), `pingpong` (reverse at the end) or `once`. At most 16 flashlights give light (D-060).
+- `guards` (optional): `type` names a type in `guards.json`. `spawn` is where the guard starts. `route` needs at least one point; `waitSeconds` (0 if absent) and `lookDegrees` are optional. `loop` is `loop` (back to the first point, and the default), `pingpong` (reverse at the end) or `once`. At most 16 flashlights give light (D-060); dogs carry none.
 - `reinforcements` (optional) are written like `guards` and arrive during a lockdown, in the order listed.
 - `checkpoints` (optional): `pos` is on the floor (D-036).
 - `lookDegrees` and every `facingDegrees`: 0 is +Z, increasing clockwise seen from above.
