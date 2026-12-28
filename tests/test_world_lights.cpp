@@ -52,6 +52,26 @@ TEST_CASE("a switch turns its own lamps off and on") {
     CHECK(world.lightLevels()[0] == 1.0f);
 }
 
+TEST_CASE("a breaker turns each of its lamps over") {
+    Level level = lampLevel();
+    level.switches = {{"one", {0, 1.25f, 0}, {0, 1}, true},
+                      {"two", {0.5f, 1.25f, 0}, {1, 2}, true}};
+    World world(level, 0.5f);
+
+    world.useSwitch(0);
+    CHECK_FALSE(world.lightOn(0));
+    CHECK_FALSE(world.lightOn(1));
+    CHECK(world.lightOn(2));
+
+    world.useSwitch(1); // the middle lamp comes back as the last one goes
+    CHECK_FALSE(world.lightOn(0));
+    CHECK(world.lightOn(1));
+    CHECK_FALSE(world.lightOn(2));
+    CHECK(world.lightLevels()[1] == 1.0f);
+    CHECK(world.switchIsBreaker(0));
+    CHECK(world.switchBox(0).size.y > world.switchBox(0).size.x);
+}
+
 TEST_CASE("a flickering lamp varies within its limit and repeats for the same seed") {
     World world(lampLevel(0.6f), 0.5f);
     World same(lampLevel(0.6f), 0.5f);

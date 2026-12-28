@@ -227,10 +227,10 @@ bool World::useSwitch(std::size_t index) {
     const Switch& wallSwitch = switches_[index];
     const bool anyOn = switchOn(index);
     for (const std::size_t light : wallSwitch.lights) {
-        lights_[light].on = !anyOn;
+        lights_[light].on = wallSwitch.breaker ? !lights_[light].on : !anyOn;
         levels_[light] = lightOn(light) ? lights_[light].brightness : 0.0f;
     }
-    return !anyOn;
+    return switchOn(index);
 }
 
 LampLight World::lampLight(std::size_t index, const glm::vec3& point) const {
@@ -282,7 +282,9 @@ std::optional<Material> World::surfaceUnder(const glm::vec3& feet) const {
 }
 
 Box World::switchBox(std::size_t index) const {
-    return {switches_[index].id, switches_[index].position, glm::vec3(switchSize),
+    // A breaker is a tall lever box, so that it can be told from a light switch.
+    const float height = switches_[index].breaker ? switchSize * 2.0f : switchSize;
+    return {switches_[index].id, switches_[index].position, {switchSize, height, switchSize},
             Material::Glass};
 }
 

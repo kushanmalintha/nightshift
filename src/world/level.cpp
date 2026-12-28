@@ -224,6 +224,9 @@ public:
             }
             wallSwitch.lights.push_back(index);
         }
+        if (item.has("breaker")) {
+            wallSwitch.breaker = item.boolean("breaker");
+        }
         item.finish();
         level.switches.push_back(std::move(wallSwitch));
     }

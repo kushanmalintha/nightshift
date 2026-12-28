@@ -155,6 +155,7 @@ struct Switch {
     std::string id;
     glm::vec3 position{};
     std::vector<std::size_t> lights; // indices into Level::lights
+    bool breaker = false; // turns each of its lamps over, instead of all off or all on
 };
 
 enum class LightType { Point, Spot };

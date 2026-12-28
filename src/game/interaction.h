@@ -20,6 +20,7 @@ enum class Action {
     None,
     SwitchOn,
     SwitchOff,
+    ThrowBreaker,
     OpenDoor,
     CloseDoor,
     LockedDoor, // nothing to be done about it

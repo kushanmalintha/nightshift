@@ -62,6 +62,7 @@ void Session::perform(const Interaction& what) {
     case Action::None: break;
     case Action::SwitchOn:
     case Action::SwitchOff:
+    case Action::ThrowBreaker:
         world_.useSwitch(i);
         cue(audio::Sound::SwitchClick, world_.switchBox(i).center);
         break;

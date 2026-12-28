@@ -158,6 +158,7 @@ std::string_view actionName(game::Action action) {
     switch (action) {
     case game::Action::SwitchOn: return "LIGHTS ON";
     case game::Action::SwitchOff: return "LIGHTS OFF";
+    case game::Action::ThrowBreaker: return "THROW BREAKER";
     case game::Action::OpenDoor: return "OPEN DOOR";
     case game::Action::CloseDoor: return "CLOSE DOOR";
     case game::Action::LockedDoor: return "LOCKED";

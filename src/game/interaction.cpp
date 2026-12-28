@@ -102,6 +102,9 @@ Interaction findInteraction(const InteractionScene& scene) {
         }
     }
     if (const auto wall = world.switchInView(scene.eye, scene.direction, scene.reach)) {
+        if (world.switchIsBreaker(*wall)) {
+            return {Action::ThrowBreaker, *wall};
+        }
         return {world.switchOn(*wall) ? Action::SwitchOff : Action::SwitchOn, *wall};
     }
     for (std::size_t i = 0; i < scene.terminals.size(); ++i) {

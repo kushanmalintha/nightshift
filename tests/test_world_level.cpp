@@ -209,6 +209,11 @@ TEST_CASE("switches and light settings load, and references must resolve") {
     CHECK(warnings.empty());
     REQUIRE(level.switches.size() == 1);
     CHECK(level.switches[0].lights == std::vector<std::size_t>{0});
+    CHECK_FALSE(level.switches[0].breaker);
+    auto breaker = json;
+    breaker["switches"][0]["breaker"] = true;
+    std::vector<std::string> quiet;
+    CHECK(parseLevel(breaker, "test.json", quiet).switches[0].breaker);
     CHECK_FALSE(level.lights[0].castsShadow);
     CHECK(level.lights[0].flicker == doctest::Approx(0.5f));
     CHECK_FALSE(level.lights[0].fixture);

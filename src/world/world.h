@@ -116,6 +116,7 @@ public:
     std::size_t switchCount() const { return switches_.size(); }
     Box switchBox(std::size_t index) const;
     bool switchOn(std::size_t index) const; // any of its lamps is on
+    bool switchIsBreaker(std::size_t index) const { return switches_[index].breaker; }
 
     bool lightOn(std::size_t index) const { return lights_[index].on && !lights_[index].broken; }
     // A shot-out lamp stays dark whatever its switch says.
