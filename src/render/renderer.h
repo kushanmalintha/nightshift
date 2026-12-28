@@ -5,6 +5,7 @@
 #include "render/humanoid.h"
 #include "render/mesh.h"
 #include "render/post.h"
+#include "render/procedural_texture.h"
 #include "render/shader.h"
 #include "render/shadow.h"
 #include "render/shadow_maps.h"
@@ -33,14 +34,15 @@ inline constexpr std::size_t maxDrawnLights = maxDrawnLamps + world::maxFlashlig
 struct RenderSettings {
     ShadowSettings shadows;
     glm::vec3 background{};
-    float specular = 0.0f;
     float toneKnee = 0.8f;     // linear light above this is eased towards white
     world::ColorGrade grade;   // for a level without its own
     float emissiveStrength = 1.0f; // how brightly glowing things glow, in linear light
     BloomSettings bloom;
-    float shininess = 1.0f;
     std::uint64_t textureSeed = 0;
     std::array<float, world::materialCount> metresPerTile{}; // indexed by world::Material
+    std::array<SurfaceSettings, world::materialCount> surfaces{}; // likewise
+    SurfaceSettings cloth; // of the guards
+    SurfaceSettings armor; // and of their hard parts
 };
 
 struct CameraView {
@@ -108,6 +110,14 @@ public:
     static std::vector<std::uint8_t> readPixelsRgb(int width, int height);
 
 private:
+    // What one set of triangles is painted with.
+    struct Paint {
+        Texture albedo;
+        Texture normal;
+        Texture surface;
+        void bind() const;
+    };
+
     struct Batch {
         VertexArray vertexArray;
         Buffer vertices;
@@ -131,10 +141,10 @@ private:
     ShaderProgram depthShader_;
     ShadowMaps shadowMaps_;
     ShadowCache shadowCache_;
-    std::array<Texture, world::materialCount> textures_;
+    std::array<Paint, world::materialCount> paints_;
     std::array<Batch, world::materialCount> staticBatches_;
     std::array<Batch, world::materialCount> movingBatches_; // rebuilt every frame
-    Texture palette_;                   // the colours of the guards
+    Paint palette_;                     // the colours of the guards
     std::vector<Batch> figureBatches_;  // one per figure, rebuilt every frame
     // The glowing boxes, one batch for each colour they are drawn in. Rebuilt every frame.
     std::vector<Batch> glowBatches_;

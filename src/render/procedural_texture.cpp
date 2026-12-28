@@ -4,6 +4,7 @@
 #include "core/rng.h"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
 
 #include <algorithm>
@@ -77,9 +78,20 @@ Style styleFor(world::Material material) {
     return {};
 }
 
+// The relief of a surface is measured in pixels, for a texture of this size.
+constexpr float reliefSize = 256.0f;
+constexpr float reliefDepth = 16.0f; // of the blotches and detail
+constexpr float grainDepth = 0.25f;  // of that, for the per-pixel speckle
+constexpr float seamDepth = 2.0f;
+
+std::uint8_t unit(float value) {
+    return static_cast<std::uint8_t>(glm::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
+}
+
 } // namespace
 
-Image makeMaterialTexture(world::Material material, int size, std::uint64_t seed) {
+MaterialMaps makeMaterialMaps(world::Material material, int size, std::uint64_t seed,
+                              const SurfaceSettings& surface) {
     NS_ASSERT(size >= 16, "material textures need at least 16 pixels per side");
 
     const Style style = styleFor(material);
@@ -87,28 +99,61 @@ Image makeMaterialTexture(world::Material material, int size, std::uint64_t seed
     const TileNoise coarse(rng, style.coarseX, style.coarseY);
     const TileNoise fine(rng, style.fineX, style.fineY);
 
-    Image image{size, size, {}};
-    image.rgba.reserve(static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4);
+    const auto pixels = static_cast<std::size_t>(size) * static_cast<std::size_t>(size);
+    MaterialMaps maps{{size, size, {}}, {size, size, {}}, {size, size, {}}};
+    maps.albedo.rgba.reserve(pixels * 4);
+    maps.normal.rgba.reserve(pixels * 4);
+    maps.surface.rgba.reserve(pixels * 4);
+    std::vector<float> height;
+    height.reserve(pixels);
     const int seam = std::max(1, size / 128);
+    const float relief = static_cast<float>(size) / reliefSize;
 
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
             const float u = static_cast<float>(x) / static_cast<float>(size);
             const float v = static_cast<float>(y) / static_cast<float>(size);
-            float shade = 1.0f + coarse.sample(u, v) * style.coarse * 2.0f +
-                          fine.sample(u, v) * style.fine * 2.0f +
-                          (rng.nextFloat() - 0.5f) * style.grain;
+            const float blotch = coarse.sample(u, v) * style.coarse * 2.0f;
+            const float detail = fine.sample(u, v) * style.fine * 2.0f;
+            const float speckle = (rng.nextFloat() - 0.5f) * style.grain;
+            float shade = 1.0f + blotch + detail + speckle;
+            float raised = (blotch + detail + speckle * grainDepth) * reliefDepth;
             if (style.seam && (x < seam || y < seam)) {
                 shade *= 0.55f;
+                raised -= seamDepth;
             }
+            height.push_back(raised * relief * surface.bump);
+
             const glm::vec3 color = glm::clamp(style.tint * shade, 0.0f, 1.0f) * 255.0f;
-            image.rgba.insert(image.rgba.end(),
-                              {static_cast<std::uint8_t>(color.r),
-                               static_cast<std::uint8_t>(color.g),
-                               static_cast<std::uint8_t>(color.b), 255});
+            maps.albedo.rgba.insert(maps.albedo.rgba.end(),
+                                    {static_cast<std::uint8_t>(color.r),
+                                     static_cast<std::uint8_t>(color.g),
+                                     static_cast<std::uint8_t>(color.b), 255});
+            // Darker spots are a little rougher than the pale ones.
+            maps.surface.rgba.insert(maps.surface.rgba.end(),
+                                     {unit(surface.roughness + (1.0f - shade) * 0.3f),
+                                      unit(surface.metallic), 0, 255});
         }
     }
-    return image;
+
+    // Each pixel faces away from the rise of its neighbours, which wrap round at the edges.
+    const auto at = [&height, size](int x, int y) {
+        return height[static_cast<std::size_t>(((y + size) % size) * size + (x + size) % size)];
+    };
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const glm::vec3 normal = glm::normalize(glm::vec3(
+                (at(x - 1, y) - at(x + 1, y)) * 0.5f, (at(x, y - 1) - at(x, y + 1)) * 0.5f, 1.0f));
+            maps.normal.rgba.insert(maps.normal.rgba.end(),
+                                    {unit(normal.x * 0.5f + 0.5f), unit(normal.y * 0.5f + 0.5f),
+                                     unit(normal.z * 0.5f + 0.5f), 255});
+        }
+    }
+    return maps;
+}
+
+Image makeMaterialTexture(world::Material material, int size, std::uint64_t seed) {
+    return makeMaterialMaps(material, size, seed, SurfaceSettings{}).albedo;
 }
 
 } // namespace ns::render

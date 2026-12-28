@@ -63,6 +63,10 @@ world::Box partBounds(const FigurePart& part);
 // One texel per FigureColor, side by side. An alpha below 255 makes a colour glow.
 Image makeFigurePalette();
 
+// How each colour of the palette answers to light, laid out like it: armour and metal as
+// armor, everything else as cloth.
+Image makeFigureSurfaces(const SurfaceSettings& cloth, const SurfaceSettings& armor);
+
 // The texture coordinate of a colour in that palette.
 glm::vec2 paletteUv(FigureColor color);
 

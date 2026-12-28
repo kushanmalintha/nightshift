@@ -11,6 +11,19 @@ float readFloat(core::JsonObject& object, const char* key, double min, double ma
     return static_cast<float>(object.number(key, min, max));
 }
 
+// bumped is false for the guards, whose surfaces are flat.
+render::SurfaceSettings readSurface(core::JsonObject& surfaces, const char* name, bool bumped) {
+    auto object = surfaces.object(name);
+    render::SurfaceSettings surface;
+    surface.roughness = readFloat(object, "roughness", 0.05, 1.0);
+    surface.metallic = readFloat(object, "metallic", 0.0, 1.0);
+    if (bumped) {
+        surface.bump = readFloat(object, "bump", 0.0, 4.0);
+    }
+    object.finish();
+    return surface;
+}
+
 } // namespace
 
 AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName,
@@ -43,8 +56,6 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
     auto renderer = root.object("render");
     const auto background = renderer.vec3("background", 0.0, 1.0);
     config.render.background = {background[0], background[1], background[2]};
-    config.render.specular = readFloat(renderer, "specular", 0.0, 1.0);
-    config.render.shininess = readFloat(renderer, "shininess", 1.0, 1000.0);
     config.render.toneKnee = readFloat(renderer, "toneKnee", 0.5, 0.95);
     config.render.emissiveStrength = readFloat(renderer, "emissiveStrength", 0.0, 20.0);
     auto bloom = renderer.object("bloom");
@@ -65,6 +76,14 @@ AppConfig parseAppConfig(const nlohmann::json& json, const std::string& fileName
         config.render.metresPerTile[i] = readFloat(tiles, names[i], 0.1, 100.0);
     }
     tiles.finish();
+
+    auto surfaces = renderer.object("surfaces");
+    for (std::size_t i = 0; i < world::materialCount; ++i) {
+        config.render.surfaces[i] = readSurface(surfaces, names[i], true);
+    }
+    config.render.cloth = readSurface(surfaces, "cloth", false);
+    config.render.armor = readSurface(surfaces, "armor", false);
+    surfaces.finish();
 
     auto shadows = renderer.object("shadows");
     config.render.shadows.spotMapSize = shadows.integer("spotMapSize", 64, 4096);

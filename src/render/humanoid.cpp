@@ -188,6 +188,20 @@ Image makeFigurePalette() {
     return image;
 }
 
+Image makeFigureSurfaces(const SurfaceSettings& cloth, const SurfaceSettings& armor) {
+    constexpr auto count = static_cast<int>(FigureColor::Count);
+    Image image{count, 1, {}};
+    for (int i = 0; i < count; ++i) {
+        const auto color = static_cast<FigureColor>(i);
+        const bool hard = color == FigureColor::Armor || color == FigureColor::Metal;
+        const SurfaceSettings& surface = hard ? armor : cloth;
+        image.rgba.insert(image.rgba.end(),
+                          {static_cast<std::uint8_t>(surface.roughness * 255.0f + 0.5f),
+                           static_cast<std::uint8_t>(surface.metallic * 255.0f + 0.5f), 0, 255});
+    }
+    return image;
+}
+
 glm::vec2 paletteUv(FigureColor color) {
     const auto count = static_cast<float>(FigureColor::Count);
     return {(static_cast<float>(color) + 0.5f) / count, 0.5f};

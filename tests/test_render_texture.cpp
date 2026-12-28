@@ -6,7 +6,9 @@
 #include <initializer_list>
 
 using ns::render::Image;
+using ns::render::makeMaterialMaps;
 using ns::render::makeMaterialTexture;
+using ns::render::SurfaceSettings;
 using ns::world::Material;
 
 namespace {
@@ -57,6 +59,57 @@ TEST_CASE("textures without seams tile: the wrap edge is no rougher than the ins
         for (const bool columns : {true, false}) {
             const float inside = edgeDifference(image, 100, 101, columns);
             CHECK(edgeDifference(image, 255, 0, columns) < inside * 1.6f + 1.0f);
+        }
+    }
+}
+
+TEST_CASE("normal maps are unit vectors that face out of the surface") {
+    for (const auto material : {Material::Concrete, Material::Carpet, Material::Metal}) {
+        const Image normal =
+            makeMaterialMaps(material, 64, 5, SurfaceSettings{0.8f, 0.0f, 1.0f}).normal;
+        REQUIRE(normal.rgba.size() == 64 * 64 * 4);
+        for (std::size_t i = 0; i < normal.rgba.size(); i += 4) {
+            const float x = static_cast<float>(normal.rgba[i]) / 127.5f - 1.0f;
+            const float y = static_cast<float>(normal.rgba[i + 1]) / 127.5f - 1.0f;
+            const float z = static_cast<float>(normal.rgba[i + 2]) / 127.5f - 1.0f;
+            REQUIRE(z > 0.0f);
+            REQUIRE(std::sqrt(x * x + y * y + z * z) == doctest::Approx(1.0f).epsilon(0.02));
+        }
+    }
+}
+
+TEST_CASE("a material without relief is flat, and relief leaves its colour alone") {
+    const auto flat =
+        makeMaterialMaps(Material::Gravel, 64, 5, SurfaceSettings{0.9f, 0.0f, 0.0f});
+    const auto rough =
+        makeMaterialMaps(Material::Gravel, 64, 5, SurfaceSettings{0.9f, 0.0f, 2.0f});
+    for (std::size_t i = 0; i < flat.normal.rgba.size(); i += 4) {
+        REQUIRE(flat.normal.rgba[i] == 128);
+        REQUIRE(flat.normal.rgba[i + 1] == 128);
+        REQUIRE(flat.normal.rgba[i + 2] == 255);
+    }
+    CHECK(flat.normal.rgba != rough.normal.rgba);
+    CHECK(flat.albedo.rgba == rough.albedo.rgba);
+}
+
+TEST_CASE("the surface map holds the roughness and metalness asked for") {
+    const Image surface =
+        makeMaterialMaps(Material::Concrete, 64, 5, SurfaceSettings{0.6f, 0.2f, 1.0f}).surface;
+    float roughness = 0.0f;
+    for (std::size_t i = 0; i < surface.rgba.size(); i += 4) {
+        roughness += static_cast<float>(surface.rgba[i]) / 255.0f;
+        REQUIRE(surface.rgba[i + 1] == 51);
+    }
+    CHECK(roughness / (64.0f * 64.0f) == doctest::Approx(0.6f).epsilon(0.05));
+}
+
+TEST_CASE("normal maps tile: the wrap edge is no rougher than the inside") {
+    for (const auto material : {Material::Concrete, Material::Carpet}) {
+        const Image normal =
+            makeMaterialMaps(material, 256, 5, SurfaceSettings{0.8f, 0.0f, 1.0f}).normal;
+        for (const bool columns : {true, false}) {
+            const float inside = edgeDifference(normal, 100, 101, columns);
+            CHECK(edgeDifference(normal, 255, 0, columns) < inside * 1.6f + 1.0f);
         }
     }
 }

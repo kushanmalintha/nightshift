@@ -22,11 +22,11 @@ constexpr int textureSize = 256;
 constexpr std::size_t noFigure = std::numeric_limits<std::size_t>::max();
 
 // One texel per FigureColor, sampled without blending between them.
-Texture uploadPalette(const Image& image) {
+Texture uploadPalette(const Image& image, GLenum format) {
     GLuint id = 0;
     glCreateTextures(GL_TEXTURE_2D, 1, &id);
     Texture texture(id);
-    glTextureStorage2D(id, 1, GL_SRGB8_ALPHA8, image.width, image.height);
+    glTextureStorage2D(id, 1, format, image.width, image.height);
     glTextureSubImage2D(id, 0, 0, 0, image.width, image.height, GL_RGBA, GL_UNSIGNED_BYTE,
                         image.rgba.data());
     glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -34,13 +34,13 @@ Texture uploadPalette(const Image& image) {
     return texture;
 }
 
-Texture uploadTexture(const Image& image) {
+Texture uploadTexture(const Image& image, GLenum format) {
     GLuint id = 0;
     glCreateTextures(GL_TEXTURE_2D, 1, &id);
     Texture texture(id);
 
     const auto levels = static_cast<GLsizei>(std::bit_width(static_cast<unsigned>(image.width)));
-    glTextureStorage2D(id, levels, GL_SRGB8_ALPHA8, image.width, image.height);
+    glTextureStorage2D(id, levels, format, image.width, image.height);
     glTextureSubImage2D(id, 0, 0, 0, image.width, image.height, GL_RGBA, GL_UNSIGNED_BYTE,
                         image.rgba.data());
     glGenerateTextureMipmap(id);
@@ -72,11 +72,24 @@ Renderer::Renderer(const std::filesystem::path& shaderDirectory, const RenderSet
     if (!litShader_.reload(error) || !depthShader_.reload(error)) {
         throw std::runtime_error(std::format("Shader error: {}", error));
     }
-    for (std::size_t i = 0; i < textures_.size(); ++i) {
-        textures_[i] = uploadTexture(makeMaterialTexture(static_cast<world::Material>(i),
-                                                         textureSize, settings_.textureSeed));
+    for (std::size_t i = 0; i < paints_.size(); ++i) {
+        const MaterialMaps maps =
+            makeMaterialMaps(static_cast<world::Material>(i), textureSize, settings_.textureSeed,
+                             settings_.surfaces[i]);
+        paints_[i] = {uploadTexture(maps.albedo, GL_SRGB8_ALPHA8),
+                      uploadTexture(maps.normal, GL_RGBA8),
+                      uploadTexture(maps.surface, GL_RGBA8)};
     }
-    palette_ = uploadPalette(makeFigurePalette());
+    // The guards' surfaces are flat.
+    palette_ = {uploadPalette(makeFigurePalette(), GL_SRGB8_ALPHA8),
+                uploadPalette(Image{1, 1, {128, 128, 255, 255}}, GL_RGBA8),
+                uploadPalette(makeFigureSurfaces(settings_.cloth, settings_.armor), GL_RGBA8)};
+}
+
+void Renderer::Paint::bind() const {
+    glBindTextureUnit(0, albedo.get());
+    glBindTextureUnit(3, normal.get());
+    glBindTextureUnit(4, surface.get());
 }
 
 void Renderer::upload(Batch& batch, const MeshData& mesh) {
@@ -234,8 +247,6 @@ Renderer::FrameCounts Renderer::draw(const CameraView& camera, const FrameScene&
     glProgramUniform1f(program, location("uAmbient"), ambient_);
     glProgramUniform1f(program, location("uEmissive"), settings_.emissiveStrength);
     glProgramUniform3f(program, location("uTint"), 1.0f, 1.0f, 1.0f);
-    glProgramUniform1f(program, location("uSpecular"), settings_.specular);
-    glProgramUniform1f(program, location("uShininess"), settings_.shininess);
     glProgramUniform1f(program, location("uFalloff"), lighting_.falloffPerSquareMetre);
     glProgramUniform1f(program, location("uDepthBias"), settings_.shadows.depthBias);
     glProgramUniform1f(program, location("uNormalOffsetTexels"),
@@ -275,12 +286,12 @@ int Renderer::drawScene() const {
             ++drawCalls;
         }
     };
-    for (std::size_t i = 0; i < textures_.size(); ++i) {
-        glBindTextureUnit(0, textures_[i].get());
+    for (std::size_t i = 0; i < paints_.size(); ++i) {
+        paints_[i].bind();
         drawBatch(staticBatches_[i]);
         drawBatch(movingBatches_[i]);
     }
-    glBindTextureUnit(0, palette_.get());
+    palette_.bind();
     for (const Batch& batch : figureBatches_) {
         drawBatch(batch);
     }
