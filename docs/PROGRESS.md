@@ -7,7 +7,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - Current milestone: **M14: Release preparation**
 - State: built and checked; the user has not yet tried the zip
 - Last updated: 2026-12-29
-- Version: 1.0.1, not tagged. `v1.0.0` is tagged and pushed; no release has been published. The program, `.pdb` and zip of 1.0.0 are kept in `build/releases/1.0.0/`, which git ignores
+- Version: 1.0.1. `v1.0.0` and `v1.0.1` are tagged and pushed; no release has been published. The program, `.pdb` and zip of each are kept in `build/releases/`, which git ignores
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
 - Tests: 463 of 463 pass in debug and release
 
