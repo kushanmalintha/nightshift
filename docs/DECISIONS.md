@@ -608,3 +608,11 @@ Context: Clear coat on floors needs a floor that is not every concrete wall.
 Decision: A new material, `polished`, on the indoor floors of the lobby and server floor of Meridian Tower, the ground floor of Glass Museum, the house of Skyline Estate and the wings and upper floors of Helix Core. Its footsteps sound and carry as on concrete. Only the top face is polished, as a slab is also the ceiling below. Slabs that ran outdoors were split at the walls.
 Alternatives: Polishing all concrete (walls, roofs and yards too).
 Consequences: `noise.json` is version 6 and `app.json` version 8.
+
+## D-077: M12.5 is accepted
+Date: 2026-12-28
+Status: Accepted
+Context: M12.5 was built and passed its tests, but the look was for the user to judge (D-073).
+Decision: The user ran the release build and asked for M12.5 to be marked done. It is accepted and M13 is next.
+Alternatives: None.
+Consequences: The strengths in `data/app.json` and the mission grades stand as they are. They can still be tuned in data.

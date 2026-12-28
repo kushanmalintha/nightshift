@@ -4,8 +4,8 @@ Claude Code: read this file at the start of every session and update it at the e
 
 ## Status
 
-- Current milestone: **M12.5: Visual upgrade** (D-073)
-- State: built and checked by tests and screenshots. Waiting for the user to judge the look
+- Current milestone: **M13: Progression and polish**
+- State: not started. M12.5 is accepted (D-077)
 - Last updated: 2026-12-28
 - Build: debug and release build with no warnings (VS 2026 Build Tools, MSVC 19.52, CMake 4.5.2)
 - Tests: 369 of 369 pass in debug and release
@@ -25,7 +25,7 @@ Claude Code: read this file at the start of every session and update it at the e
 - [x] M10 Mission 1 playable
 - [x] M11 Missions 2 and 3
 - [x] M12 Missions 4 to 6
-- [ ] M12.5 Visual upgrade
+- [x] M12.5 Visual upgrade
 - [ ] M13 Progression and polish
 - [ ] M14 Release preparation
 
@@ -35,7 +35,7 @@ Nothing.
 
 ## Next step
 
-The user plays the release build and judges the look. Strengths are tuned in `data/app.json` (`render`) and the `grade` of each mission file. Once accepted, start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, difficulty modes, settings, accessibility, a performance pass and bug fixing. It has no acceptance criteria and no design for the upgrade shop or settings screens (`docs/UI_SPEC.md` 5.2), so agree the scope and those screens with the user first.
+Start M13 (`docs/ROADMAP.md`) when the user asks: money, upgrades, medals, difficulty modes, settings, accessibility, a performance pass and bug fixing. It has no acceptance criteria and no design for the upgrade shop or settings screens (`docs/UI_SPEC.md` 5.2), so agree the scope and those screens with the user first.
 
 ## Known issues
 
@@ -82,6 +82,11 @@ The user plays the release build and judges the look. Strengths are tuned in `da
 ## Session log
 
 Add the newest entry at the top.
+
+### 2026-12-28: M12.5 accepted
+- The user ran the release build and asked for M12.5 to be marked done (D-077). No changes to the look were asked for.
+- K-034 (no room reflections, faint gloss on heavy armour) stays open.
+- Next: M13.
 
 ### 2026-12-28: M12.5 visual upgrade
 - The user asked for PBR textures, clear coat, emissive bloom and colour grading before M13, and chose a restrained look (D-073).

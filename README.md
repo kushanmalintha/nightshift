@@ -98,7 +98,7 @@ The first configure downloads and builds the libraries, so it takes a few minute
 | Mission 1 playable (M10) | Done |
 | Missions 2 and 3 (M11) | Done |
 | Missions 4 to 6 (M12) | Done |
-| Visual upgrade: PBR, clear coat, bloom, colour grading (M12.5) | In review |
+| Visual upgrade: PBR, clear coat, bloom, colour grading (M12.5) | Done |
 | Progression and release (M13, M14) | Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for every milestone and [docs/PROGRESS.md](docs/PROGRESS.md) for the current state.
