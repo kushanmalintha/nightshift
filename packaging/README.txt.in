@@ -66,4 +66,5 @@ The report can hold folder names, and so your Windows user name. The .dmp file
 holds a part of the program's memory: share it only with someone you trust.
 
 
-The libraries used and their licences are in THIRD_PARTY_LICENCES.txt.
+NIGHTSHIFT is under the MIT licence: see LICENSE.txt. The libraries used and
+their licences are in THIRD_PARTY_LICENCES.txt.

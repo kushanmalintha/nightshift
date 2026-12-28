@@ -36,7 +36,7 @@ M14 is built and waits to be tried.
 
 ## Next step
 
-The user tries the zip, best of all on another computer (K-041), plays a mission on Easy or Hard (K-039) and listens to the sound (K-037). Then M14 is accepted and the zip can be given out. Two things are the user's to decide first: a licence for the project, which has none, and whether to tag and publish 1.0.0 on GitHub. K-024, leaning, is in no milestone.
+The user tries the zip, best of all on another computer (K-041), plays a mission on Easy or Hard (K-039) and listens to the sound (K-037). Then M14 is accepted and the zip can be given out. Whether to tag and publish 1.0.0 on GitHub is the user's to decide. K-024, leaning, is in no milestone.
 
 ## Known issues
 
@@ -99,6 +99,7 @@ Add the newest entry at the top.
 - Logs and screenshots go to the user's folder if the game may not write beside itself.
 - Found and fixed: the exe held the full path of its `.pdb`, and so the builder's Windows user name. The game also preferred `data/` of the folder it was started from to its own.
 - Balance: target times of Missions 1 and 2 cut to 9 and 13 minutes (D-091).
+- The project is under the MIT licence, chosen by the user (D-092).
 - README brought up to date, with pictures of the game in place of the mockup.
 - Tests: every run of the noisy tests, and every mission of two difficulty tests, is now a test case of its own, so that they go side by side (K-030). Each noisy run has its own random numbers in place of one stream for all five; how often guards catch the runner was compared and is about the same. Test folders carry the process number, so debug and release can be tested at once.
 - Changed on purpose: the target time tests of Missions 1 and 2.

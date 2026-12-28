@@ -147,3 +147,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for every milestone and [docs/PROGRESS.md
 | `docs/` | Design, architecture, roadmap and decisions |
 
 Libraries: GLFW, GLAD, GLM, Dear ImGui, nlohmann/json, miniaudio and doctest.
+
+## Licence
+
+[MIT](LICENSE). The libraries have their own licences, which the zip for players includes.

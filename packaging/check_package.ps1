@@ -51,7 +51,7 @@ try {
     $env:LOCALAPPDATA = Join-Path $work 'local'
 
     $first = New-Copy 'main'
-    foreach ($file in 'README.txt', 'THIRD_PARTY_LICENCES.txt', 'glfw3.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+    foreach ($file in 'README.txt', 'LICENSE.txt', 'THIRD_PARTY_LICENCES.txt', 'glfw3.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
         Test-That "holds $file" (Test-Path -LiteralPath (Join-Path $first $file))
     }
     $extra = @(Get-ChildItem -LiteralPath $first -Recurse -File |

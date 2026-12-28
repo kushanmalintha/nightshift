@@ -729,3 +729,11 @@ Decision: The target time of Mission 1 goes from 15 to 9 minutes and of Mission 
 Nothing else changes. The jobs before the last pay $51,500 without bonuses or loot, against $50,000 for the whole shop, so about everything can be bought by the last job but not much sooner. Detection, guards and prices have no evidence against them.
 Alternatives: Also tuning Hard and the prices by feel, without anyone having played them.
 Consequences: Medals already earned stay. "Take only the target" pays $500 to $2,000 where the loot is worth $3,000 to $8,700, so it is a goal for its own sake and not for the money. Hard may still need tuning once it has been played (K-039).
+
+## D-092: The MIT licence
+Date: 2026-12-29
+Status: Accepted
+Context: The project had no licence, so others had no permission to use the code.
+Decision: MIT, chosen by the user. It is in `LICENSE` and goes into the zip as `LICENSE.txt`.
+Alternatives: None were asked for.
+Consequences: Anyone may use, change and sell the code if they keep the notice. The licences of the libraries used allow this.

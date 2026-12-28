@@ -16,6 +16,8 @@ install(DIRECTORY data shaders DESTINATION . COMPONENT game PATTERN "greybox.jso
 
 configure_file(packaging/README.txt.in README.txt @ONLY NEWLINE_STYLE WIN32)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/README.txt DESTINATION . COMPONENT game)
+configure_file(LICENSE LICENSE.txt COPYONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/LICENSE.txt DESTINATION . COMPONENT game)
 
 # The licences of the libraries, which ask to be passed on with the program.
 set(licences ${CMAKE_CURRENT_BINARY_DIR}/THIRD_PARTY_LICENCES.txt)
