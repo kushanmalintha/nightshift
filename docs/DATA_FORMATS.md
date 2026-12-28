@@ -512,6 +512,25 @@ Field notes
 
 A version 1 file is still read: it has no upgrades, its finished missions count as finished on normal, and their `bestPay` is taken to be the payout and the bonuses of the goals listed (D-084). It is written back as version 2.
 
+### Suspended mission
+
+`mission.json` beside the save holds a mission left part way (D-087). The game writes it at each checkpoint and on quitting, and removes it when that run is finished or abandoned.
+
+```json
+{
+  "version": 1,
+  "level": "mission_02",
+  "checksum": 2868164403,
+  "difficulty": "hard",
+  "entry": 0,
+  "loadout": ["stunBaton", "dartPistol", "coin", "lockpick"],
+  "seconds": 312.5,
+  "state": [1.0, true, 3]
+}
+```
+
+`state` is a list of unnamed values, read in the order the `serialize` members list them; it is not meant to be edited. `version` is the number of that layout. `checksum` is of the level file: a mission file that has changed since cannot be gone on with. A file that cannot be used is renamed to `mission.broken.json`.
+
 ## 9. Settings file
 
 What the player has chosen (D-079). `data/settings.json` holds the values the game comes with and must name every field. `%LOCALAPPDATA%\nightshift\settings.json` is the player's own; it is written on leaving the settings screen, and fields it does not name keep the shipped values. A file that cannot be used is renamed to `settings.broken.json`.

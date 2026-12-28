@@ -61,8 +61,13 @@ std::vector<Rect> mainMenu(Page& page, const Flow& flow, const MenuContext& cont
     const auto items = flow.items();
     float y = 360;
     for (std::size_t i = 0; i < items.size(); ++i, y += 76) {
+        // The first button is the way onward.
         rects.push_back(page.button(100, y, 420, 56, items[i], flow.focus() == i,
-                                    items[i].command == Command::Continue));
+                                    i == 0 && items[i].command != Command::NewGame));
+        if (items[i].command == Command::ResumeMission) {
+            page.fitted(548, y + 8, context.resumeName, 2, 320, textPrimary);
+            page.text(548, y + 34, context.resumeDetail, 1.6f, textMuted, spaced);
+        }
     }
     if (flow.confirmingNewGame()) {
         page.text(100, y, "This erases your funds and records.", 2, page.config.warning);

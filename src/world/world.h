@@ -34,6 +34,11 @@ struct SmokeCloud {
     float secondsLeft = 0.0f;
     float age = 0.0f;
     float blockMetres = 0.0f; // a line this far inside the cloud is blocked
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(center, radius, secondsLeft, age, blockMetres);
+    }
 };
 
 // A cloud of sleeping gas. It puts people to sleep; it does not hide anything.
@@ -43,6 +48,11 @@ struct GasCloud {
     float secondsLeft = 0.0f;
     float age = 0.0f;
     unsigned id = 0; // tells one gas cloud from another
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(center, radius, secondsLeft, age, id);
+    }
 };
 
 // The changing state of a loaded level: what is solid, the doors, the lamps, and the smoke
@@ -152,6 +162,19 @@ public:
     // flickering). Both the renderer and the visibility value use this.
     std::span<const float> lightLevels() const { return levels_; }
 
+    // Doors, lamps, clouds and the rest that changes, for a saved game. The torches and the
+    // bodies that cast shadows are not kept: they come from the guards.
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        for (std::size_t i = staticCount_; i < solids_.size(); ++i) {
+            archive(solids_[i].min, solids_[i].max);
+        }
+        archive.each(doors_);
+        archive.each(lights_);
+        archive.each(levels_);
+        archive(lockedDown_, smoke_, gas_, gasClouds_, jamCenter_, jamRadius_, jamLeft_);
+    }
+
 private:
     struct DoorRuntime {
         Door definition;
@@ -161,6 +184,11 @@ private:
         bool mustClose = false; // by the lockdown
         bool locked = false;
         bool unlockedSince = false; // picked or hacked, since any lockdown began
+
+        template <typename Archive>
+        void serialize(Archive& archive) {
+            archive(state, open, previousOpen, mustClose, locked, unlockedSince);
+        }
     };
     struct LampRuntime {
         float flicker = 0.0f; // 0 steady, 1 can go dark
@@ -169,6 +197,11 @@ private:
         float holdSeconds = 0.0f; // until the next flicker change
         core::Rng rng;
         bool broken = false;
+
+        template <typename Archive>
+        void serialize(Archive& archive) {
+            archive(on, brightness, holdSeconds, rng, broken);
+        }
     };
 
     static glm::vec3 doorCentre(const Door& door, float open);

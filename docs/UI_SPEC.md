@@ -103,7 +103,7 @@ A ring above a guard's head that fills as detection builds, with an icon:
 
 Label under it (SUSPICIOUS, SEARCHING, ALERT) in the small monospace style. Visible within 30 m and in line of sight, or for any guard that is aware of the player.
 
-As built in M7: the ring is 20 px in radius at reference scale (`data/hud.json`). A guard with nothing on its mind has no ring. One that has only heard something shows an empty ring with the question mark and SUSPICIOUS. A searching guard has a full amber ring, the question mark and SEARCHING; an alerted one a full red ring, the exclamation mark and ALERT. Both show through walls. A returning guard has no label.
+As built in M7: the ring is 20 px in radius at reference scale (`data/hud.json`). A guard with nothing on its mind has no ring. One that has only heard something shows an empty ring with the question mark and SUSPICIOUS. A searching guard has a full amber ring, the question mark and SEARCHING; an alerted one a full red ring, the exclamation mark and ALERT. Both show through walls. A returning guard has no label. A ring that would sit behind the status banner hangs just below it (M13).
 
 ### 3.8 Off-screen guard marker (left and right edge)
 A small panel with an arrow and the distance (for example "GUARD 14 M"), shown for guards that are close (within 20 m), aware of the player, and off screen. The arrow points to their direction.
@@ -113,7 +113,7 @@ As built in M10: cameras that are raising the alarm are marked too, as "CAMERA".
 ### 3.9 Interaction prompt (centre, below the crosshair)
 Key cap on the left (white square, black letter) and a label ("Hack terminal"). For held actions, a thin progress bar fills under the label. The prompt appears within 2.5 m of an interactable object in view.
 
-As built in M9: the prompt sits 110 px below the centre at reference scale. A locked door the player cannot act on shows "Locked" with no key cap. "Take down" appears when behind a guard, "Drop body" whenever a body is carried and nothing else is in view. M10 adds prompts to take an item (with its name), use a keycard, ride a lift (with the floor), hide in a locker and leave it. While the player hides, the screen is dimmed around a slit to look through. M11 adds "Throw breaker" for a breaker switch, which is drawn as a taller box than a light switch.
+As built in M9: the prompt sits 110 px below the centre at reference scale. A locked door the player cannot act on shows "Locked" with no key cap. "Take down" appears when behind a guard, "Drop body" whenever a body is carried and nothing else is in view. M10 adds prompts to take an item (with its name), use a keycard, ride a lift (with the floor), hide in a locker and leave it. While the player hides, the screen is dimmed around a slit to look through. M11 adds "Throw breaker" for a breaker switch, which is drawn as a taller box than a light switch. M13 shows "Can't hide while seen", with no key cap, on a locker a guard is watching.
 
 ### 3.10 Crosshair
 A 8 px dot at the screen centre. It becomes a small ring when over an interactable object.
@@ -145,7 +145,7 @@ All are keyboard (arrows or W A S D, Enter, Space or E, Esc) and mouse driven, w
 
 | Screen | Contents | Picture |
 |---|---|---|
-| Main menu | Title, then CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), SETTINGS (M13), QUIT | `ui/menu.png` |
+| Main menu | Title, then RESUME MISSION with its name, difficulty and time (if one was left part way), CONTINUE (if there is a save), NEW GAME (asks a second time if it would erase a save), SETTINGS (M13), QUIT | `ui/menu.png` |
 | Jobs | Shown after NEW GAME or CONTINUE: each mission with its number, name, description and DONE (with best time), READY or LOCKED. A finished one shows its three medals and the hardest difficulty it was finished on (M13). Funds and UPGRADES bottom right | `ui/missions.png` |
 | Briefing | Section 4. Esc or BACK returns to the job list. EASY, NORMAL and HARD beside BACK, with a line saying what the choice does; the section shows the guards of that choice (M13) | `ui/briefing_built.png` |
 | Loadout | A card for each of the eight gadgets, those not yet handed out marked NOT YOURS YET; four are taken. START MISSION is dimmed until four are chosen, including any the entry needs, and says what is missing | `ui/loadout.png` |
@@ -178,7 +178,7 @@ Up and down move between the tabs, the rows and the two buttons. Left and right 
 
 ## 6. Accessibility
 
-- Colour-blind mode swaps accent, amber and red for a safe palette and keeps all icons and labels.
+- Colour-blind mode swaps accent, amber, red and green for a safe palette and keeps all icons and labels. In the world it recolours laser beams and the signal lamps of cameras, sensors and lifts to match (M13).
 - UI scale setting from 80% to 150%.
 - Subtitles for important sounds (alarm, radio) in a small text line.
 - Remappable controls. Hold-to-toggle options for crouch and run.

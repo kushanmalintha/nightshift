@@ -15,6 +15,11 @@ struct ObjectiveState {
     bool failed = false;     // an optional one that can no longer be had
     float sinceDone = 0.0f;  // seconds
     float sinceTurn = 0.0f;  // seconds since it became the one to do now
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(done, failed, sinceDone, sinceTurn);
+    }
 };
 
 // How the objectives of a mission stand (GDD section 10). Part of what a checkpoint keeps.
@@ -45,6 +50,14 @@ public:
     bool everDetected() const { return detected_; }
     int guardsDown() const { return guardsDown_; }
     int lootValue() const { return loot_; }
+
+    // How the objectives stand, for a saved game.
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive.each(primaryStates_);
+        archive.each(optionalStates_);
+        archive(detected_, guardsDown_, loot_);
+    }
 
 private:
     bool inside(const world::Objective& objective, const glm::vec3& feet) const;

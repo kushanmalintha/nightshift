@@ -2,6 +2,7 @@
 
 #include "ai/guard_system.h"
 #include "audio/sound.h"
+#include "core/archive.h"
 #include "core/log.h"
 #include "game/alarm.h"
 #include "game/coins.h"
@@ -61,18 +62,33 @@ struct Busy {
     Interaction what;
     float seconds = 0.0f; // done so far
     float duration = 0.0f;
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(what, seconds, duration);
+    }
 };
 
 // Where the player came from when getting into a locker.
 struct Hiding {
     glm::vec3 from{};
     float yawDegrees = 0.0f;
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(from, yawDegrees);
+    }
 };
 
 // Being pulled along the hook's rope.
 struct Pull {
     GrappleShot shot;
     float metres = 0.0f; // along its path
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(shot, metres);
+    }
 };
 
 // The player's tools and what has been done with them.
@@ -92,6 +108,12 @@ struct Kit {
     std::vector<bool> takenItems;
     std::vector<std::string> keycards;
     std::optional<Hiding> hiding;
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(inventory, selected, cooldown, cooldownFull, coins, bombs, grenades, pull,
+                usedTerminals, fullLockers, carried, busy, takenItems, keycards, hiding);
+    }
 };
 
 // What the banner says for guards in these states.
@@ -110,6 +132,13 @@ public:
 
     // Goes back to the last checkpoint, with the world as it was there.
     void restart();
+
+    // The last checkpoint, as a saved game keeps it; nothing before the first.
+    std::optional<nlohmann::json> writeCheckpoint() const;
+    // Goes on from one, on a session just made for the same level, difficulty, loadout and
+    // entry point. missionSeconds is the time played so far. Throws core::ConfigError, and is
+    // left as it was, if it does not fit.
+    void resume(const nlohmann::json& state, float missionSeconds);
 
     // Applied at once, every frame.
     void turn(const CameraSettings& camera, float dx, float dy) { player_.turn(camera, dx, dy); }
@@ -162,6 +191,9 @@ private:
         Mission mission;
         Security security;
     };
+
+    // Lists what a checkpoint keeps, to write it or to read it back.
+    static void serialize(core::Archive& archive, Snapshot& snapshot, std::size_t& checkpoint);
 
     // session_tools.cpp: interactions and gadgets.
     void act(const TickInput& input);

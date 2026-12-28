@@ -133,6 +133,7 @@ nightshift_add_module(game
         src/game/progress.cpp
         src/game/session.cpp
         src/game/settings_page.cpp
+        src/game/suspended.cpp
         src/game/subtitles.cpp
         src/game/user_settings.cpp
         src/game/session_tools.cpp

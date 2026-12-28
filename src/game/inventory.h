@@ -53,6 +53,11 @@ public:
     // Uses one up. False if there is none.
     bool take(Gadget gadget);
 
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(limits_, counts_);
+    }
+
 private:
     std::array<int, gadgetCount> limits_{};
     std::array<int, gadgetCount> counts_{};

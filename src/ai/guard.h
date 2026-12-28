@@ -10,6 +10,7 @@
 
 #include <glm/vec3.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -27,6 +28,11 @@ struct GuardPose {
     float walkPhase = 0.0f;  // radians round the walk cycle
     float walkAmount = 0.0f; // 0 standing, 1 walking
     float strike = 0.0f;     // through a blow, 0 to 1 (0 when not striking)
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(feet, yawDegrees, walkPhase, walkAmount, strike);
+    }
 };
 
 // What has been done to a guard.
@@ -145,6 +151,21 @@ public:
     // The narrower box that blocks light.
     world::Aabb shadowBox() const;
     world::Light flashlight(float alpha = 1.0f) const;
+
+    // Everything that changes as it plays: all but who it is and what kind.
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(body_, previous_, condition_, drowsyLeft_, doses_, inhaled_, strikeShown_,
+                stepped_, moved_, bodies_, yaw_, walkPhase_, walkAmount_, activity_, target_,
+                direction_, path_, next_, waitLeft_, stuckSeconds_, speed_, warned_,
+                openedDoors_, random_, brain_, awareness_, noticed_, seesPlayer_, point_,
+                goThere_, leftRoute_, backOnRoute_, noWayBack_, goal_, plannedFor_, atGoal_,
+                searched_, lookLeft_, lookYaw_, repathLeft_, noPath_, call_, callOut_, callLeft_,
+                attackSeconds_, attacking_, strikeDamage_);
+        archive.require(target_ < std::max<std::size_t>(spawn_.route.size(), 1) &&
+                            next_ <= path_.size(),
+                        "a guard off its route");
+    }
 
 private:
     // How a walk towards a goal is getting on.

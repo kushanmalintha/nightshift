@@ -1,6 +1,7 @@
 #include "world/level.h"
 
 #include "core/json_reader.h"
+#include "core/png.h"
 
 #include <glm/geometric.hpp>
 
@@ -526,6 +527,9 @@ Level parseLevel(const nlohmann::json& json, const std::string& fileName,
     }
 
     Level level;
+    const std::string text = json.dump();
+    level.checksum = core::crc32(
+        {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
     level.id = root.string("id");
     level.name = root.string("name");
     level.ambientLight = readFloat(root, "ambientLight", 0.0, 1.0);

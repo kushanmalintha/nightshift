@@ -672,3 +672,27 @@ Context: The shop sells upgrades only and a replay pays only what beats the best
 Decision: Seven upgrades in `data/economy.json`: more darts, coins, smoke bombs, jammers and sleep grenades, faster lockpicking and quieter footsteps, at $2,000 to $8,000 a level and $50,000 in all. An upgrade for a gadget cannot be bought before the gadget is the player's. A purchase is chosen twice and cannot be undone. A mission's `bestPay` is the most one run came to, loot and bonuses included. A save from before this is read, and its `bestPay` worked out from the payout and the goals it lists.
 Alternatives: A shop that also sells tools (D-078); paying each new bonus separately, so that two runs could add up.
 Consequences: Goals done on different runs do not add up: only a single better run pays more. A save made before the shop keeps all the money it has.
+
+## D-085: Frame rate of the debug build
+Date: 2026-12-29
+Status: Accepted
+Context: The debug build fell to 32 fps on Helix Core (K-028). Release was never below 60. Timing the stages showed that building the moving meshes took about 14 ms of each frame there.
+Decision: A box is written straight from its corners into a grown array. All guards share one vertex buffer, and a torch's shadow map leaves out its holder by drawing the two ranges round them. The debug build uses `/Ob1`, which inlines what is declared inline and keeps the checks and stepping.
+Alternatives: Instanced drawing of boxes (more shader work); optimising the debug build (`/O2`, which gives up the runtime checks).
+Consequences: Tiny inline functions cannot be stepped into in the debugger. The debug tests also run in about half the time (K-030). Release is bound by the graphics card and did not change.
+
+## D-086: Small fixes to what the player sees
+Date: 2026-12-29
+Status: Accepted
+Context: Known issues K-018, K-021, K-032 and K-036.
+Decision: A ring that would sit behind the status banner hangs below it. A locker that a guard is watching reads "Can't hide while seen" in place of the prompt. Smoke and gas do not pass walls, either as drawn or, for smoke, in what it hides. The colour-blind palette now also recolours laser beams and the signal lamps of cameras, sensors and lifts, with the same colours as the display (this changes D-081).
+Alternatives: Drawing the ring over the banner; a message after pressing E.
+Consequences: Smoke used to hide what was behind a thin wall or a crate inside its ball, and no longer does.
+
+## D-087: A mission left part way is kept
+Date: 2026-12-29
+Status: Accepted
+Context: A mission in progress was lost on quitting (K-022, D-052).
+Decision: The last checkpoint is written to `mission.json` beside the save when it is reached, and again, with the time played, on quitting the game. The main menu then offers RESUME MISSION. Finishing or abandoning that run removes it; a checkpoint reached in another run replaces it; NEW GAME removes it. Each class lists its changing fields once, in a `serialize` member that writes and reads; level layout and tuning come from the data files. A file made with another layout or before the mission file changed is set aside.
+Alternatives: Replaying the recorded input (slow, and broken by any change of rules); writing only position and inventory (guards would forget everything).
+Consequences: A field added to a class that changes during play must be added to its list and the layout number in `game/suspended.cpp` raised. A test runs every mission on from a resumed checkpoint and compares it with the original.

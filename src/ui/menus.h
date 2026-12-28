@@ -39,6 +39,9 @@ struct MenuContext {
     std::span<const std::string> dogTypes;  // the guard types that are dogs, not people
     std::span<const game::Upgrade> upgrades; // that the shop sells
     const game::DifficultySettings* difficulties = nullptr;
+    // The mission left part way, if the main menu offers one: its name, and how it stands.
+    std::string resumeName;
+    std::string resumeDetail;
 };
 
 // Draws the screen the flow is on (docs/UI_SPEC.md sections 4 and 5) and returns where each

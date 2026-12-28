@@ -15,6 +15,7 @@
 #include "game/player.h"
 #include "game/progress.h"
 #include "game/session.h"
+#include "game/suspended.h"
 #include "game/settings_page.h"
 #include "game/soundscape.h"
 #include "game/user_settings.h"
@@ -95,6 +96,13 @@ public:
 private:
     void openSave(const RunOptions& options);
     void writeSave();
+    void openSuspended(const RunOptions& options); // finds a mission left part way
+    // Which mission of the campaign it is. Throws core::ConfigError if it cannot be gone on with.
+    std::size_t missionOf(const game::SuspendedMission& left) const;
+    void keepMission(); // writes the last checkpoint, to go on from after quitting
+    void dropMission(); // this run was finished or given up
+    void discardSuspended(const std::string& why); // it cannot be used: set it aside
+    void resumeMission();
     void openScreen(const RunOptions& options); // what --screen and --level ask for
     void handleInput();
     void handleMenuInput();
@@ -170,6 +178,9 @@ private:
     game::SaveData save_;
     std::filesystem::path savePath_; // empty: nothing is written
     bool hasSave_ = false;
+    std::filesystem::path suspendedPath_;               // empty: nothing is written
+    std::optional<game::SuspendedMission> suspended_;   // what that file holds
+    bool ownsSuspended_ = false;                        // the mission being played is that one
     std::optional<game::Flow> flow_;       // set before the first frame
     std::optional<game::Session> session_; // the mission being played, if one is
     std::optional<game::Debrief> debrief_; // of the mission just completed

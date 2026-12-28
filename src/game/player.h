@@ -86,6 +86,12 @@ public:
     // alpha is how far the frame is between the previous tick (0) and the current one (1).
     glm::vec3 eyePosition(float alpha) const;
 
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(body_, look_, crouched_, moving_, running_, landed_, fallHeight_, peakY_,
+                eyeHeight_, previousEye_);
+    }
+
 private:
     float height() const;
 

@@ -57,6 +57,11 @@ struct Body {
     glm::vec3 feet{};
     float velocityY = 0.0f;
     bool onGround = false;
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(feet, velocityY, onGround);
+    }
 };
 
 struct BodyShape {

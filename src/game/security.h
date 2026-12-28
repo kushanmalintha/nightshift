@@ -50,6 +50,14 @@ public:
     // Switched off for good, by a terminal.
     void disableLaser(std::size_t laser) { disabled_[laser] = true; }
 
+    // What is switched off and still ringing, for a saved game.
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        const std::size_t lasers = disabled_.size();
+        archive(disabled_, seconds_, holdLeft_, callLeft_);
+        archive.require(disabled_.size() == lasers, "a laser too many or too few");
+    }
+
 private:
     bool jammed(const world::Laser& laser, const world::World& world) const;
 

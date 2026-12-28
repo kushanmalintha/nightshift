@@ -334,6 +334,52 @@ void Session::restart() {
     hud_.update(0.0f, {visibility_, noiseMetres_});
 }
 
+void Session::serialize(core::Archive& archive, Snapshot& snapshot, std::size_t& checkpoint) {
+    snapshot.world.serialize(archive);
+    ai::GuardSystem::serialize(archive, snapshot.guards);
+    archive(snapshot.player, snapshot.health, snapshot.alarm, snapshot.kit, snapshot.mission,
+            snapshot.security, checkpoint);
+    archive.finished();
+}
+
+std::optional<nlohmann::json> Session::writeCheckpoint() const {
+    if (!checkpoint_) {
+        return std::nullopt;
+    }
+    Snapshot copy = *saved_;
+    std::size_t checkpoint = *checkpoint_;
+    core::Archive archive;
+    serialize(archive, copy, checkpoint);
+    return std::optional<nlohmann::json>(std::in_place, archive.values());
+}
+
+void Session::resume(const nlohmann::json& state, float missionSeconds) {
+    // Read into a copy, so that a file that turns out not to fit changes nothing.
+    Snapshot read = *saved_;
+    std::size_t checkpoint = 0;
+    core::Archive archive(state);
+    serialize(archive, read, checkpoint);
+    // What a damaged file could point out of the lists with.
+    const std::size_t guards = read.guards.guards.size();
+    core::Archive::require(checkpoint < checkpoints_.size(), "no such checkpoint");
+    core::Archive::require(!read.kit.carried || *read.kit.carried < guards, "no such guard");
+    core::Archive::require(!read.kit.pull || read.kit.pull->shot.anchor < anchors_.size(),
+                           "no such anchor");
+    core::Archive::require(read.kit.usedTerminals.size() == terminals_.size() &&
+                               read.kit.fullLockers.size() == lockers_.size() &&
+                               read.kit.takenItems.size() == items_.size(),
+                           "not the things of this level");
+
+    saved_.emplace(std::move(read));
+    checkpoint_ = checkpoint;
+    seconds_ = missionSeconds;
+    restart();
+    // The torches and the shadows of bodies are not in the file: they come from the guards.
+    lightGuards();
+    saved_->world = world_;
+    restart();
+}
+
 HudState Session::hud() const {
     HudState state = hud_.state();
     const auto guards = guards_.guards();

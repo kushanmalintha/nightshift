@@ -307,3 +307,25 @@ TEST_CASE("the campaign opens a mission when the one before it is done") {
     CHECK(has(owned, Gadget::Grapple));
     CHECK(std::count(owned.begin(), owned.end(), Gadget::Baton) == 1);
 }
+
+TEST_CASE("a mission left part way is offered first, and gone on with as it was chosen") {
+    Flow flow(twoEntries(), everything, true);
+    CHECK(flow.items().front().command == Command::Continue);
+
+    flow.setResumable(true);
+    CHECK(flow.items().front().command == Command::ResumeMission);
+    CHECK(flow.items()[flow.focus()].command == Command::ResumeMission);
+    CHECK(pick(flow, Command::ResumeMission) == FlowEvent::ResumeMission);
+    CHECK(flow.screen() == Screen::MainMenu); // until the mission is there to be shown
+
+    const game::Loadout taken{Gadget::Baton, Gadget::Coin, Gadget::Lockpick, Gadget::Grapple};
+    flow.select(0, 1, taken);
+    flow.startPlaying();
+    CHECK(flow.screen() == Screen::Playing);
+    CHECK(flow.entry() == 1);
+    CHECK(flow.loadout() == taken);
+
+    flow.setResumable(false); // it was finished
+    flow.missionComplete();
+    CHECK(flow.screen() == Screen::Debrief);
+}

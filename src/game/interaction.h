@@ -49,6 +49,11 @@ struct Interaction {
     std::size_t target = 0; // the switch, door, terminal, guard, locker, item or lift
 
     bool operator==(const Interaction&) const = default;
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(action, target);
+    }
 };
 
 // A takedown needs a guard who is awake, within reach, looked at, turned away and with

@@ -30,6 +30,11 @@ public:
     float yawDegrees() const { return yaw_; }
     float pitchDegrees() const { return pitch_; }
 
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(yaw_, pitch_);
+    }
+
 private:
     float yaw_;
     float pitch_;

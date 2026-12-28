@@ -228,6 +228,7 @@ struct ColorGrade {
 };
 
 struct Level {
+    std::uint32_t checksum = 0; // of the file, to tell whether it has changed
     std::string id;
     std::string name;
     std::string description;

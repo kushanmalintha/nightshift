@@ -43,6 +43,24 @@ void Flow::setProgress(const std::vector<bool>& open, std::vector<Gadget> unlock
     }
 }
 
+void Flow::setResumable(bool resumable) {
+    if (resumable_ != resumable) {
+        resumable_ = resumable;
+        if (screen_ == Screen::MainMenu) {
+            show(Screen::MainMenu); // the buttons have moved
+        }
+    }
+}
+
+void Flow::select(std::size_t mission, std::size_t entry, const Loadout& loadout) {
+    mission_ = std::min(mission, missions_.size() - 1);
+    entry_ = entry;
+    chosen_.assign(gadgetCount, false);
+    for (const Gadget gadget : loadout) {
+        chosen_[static_cast<std::size_t>(gadget)] = true;
+    }
+}
+
 bool Flow::unlocked(Gadget gadget) const {
     return std::find(unlocked_.begin(), unlocked_.end(), gadget) != unlocked_.end();
 }
@@ -83,6 +101,9 @@ std::vector<MenuItem> Flow::items() const {
     std::vector<MenuItem> items;
     switch (screen_) {
     case Screen::MainMenu:
+        if (resumable_) {
+            items.push_back({Command::ResumeMission, 0, "RESUME MISSION"});
+        }
         if (hasSave_) {
             items.push_back({Command::Continue, 0, "CONTINUE"});
         }
@@ -213,6 +234,7 @@ FlowEvent Flow::choose(std::size_t item) {
         show(Screen::Briefing);
         return FlowEvent::NewGame;
     case Command::Quit: return FlowEvent::Quit;
+    case Command::ResumeMission: return FlowEvent::ResumeMission;
     case Command::SelectMission:
         if (mission_ != chosen.index) {
             mission_ = chosen.index;

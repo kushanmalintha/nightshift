@@ -208,6 +208,136 @@ void App::writeSave() {
     }
 }
 
+void App::openSuspended(const RunOptions& options) {
+    if (!options.saveDirectory) {
+        return;
+    }
+    suspendedPath_ = *options.saveDirectory / "mission.json";
+    std::error_code ec;
+    if (!std::filesystem::exists(suspendedPath_, ec)) {
+        return;
+    }
+    try {
+        std::vector<std::string> warnings;
+        game::SuspendedMission left = game::parseSuspendedMission(
+            core::loadJsonFile(suspendedPath_), suspendedPath_.generic_string(), warnings);
+        for (const std::string& warning : warnings) {
+            log_.warn("{}", warning);
+        }
+        missionOf(left);
+        suspended_ = std::move(left);
+    } catch (const core::ConfigError& e) {
+        discardSuspended(e.what());
+    }
+    flow_->setResumable(suspended_.has_value());
+}
+
+std::size_t App::missionOf(const game::SuspendedMission& left) const {
+    const auto refuse = [this](std::string_view why) {
+        return core::ConfigError(std::format("{}: {}", suspendedPath_.generic_string(), why));
+    };
+    const std::optional<game::Difficulty> difficulty = game::difficultyFromId(left.difficulty);
+    if (!difficulty) {
+        throw refuse("no such difficulty");
+    }
+    const std::vector<world::Level>& all = leveled_[static_cast<std::size_t>(*difficulty)];
+    const auto found = std::find_if(all.begin(), all.end(), [&left](const world::Level& level) {
+        return level.id == left.level;
+    });
+    if (found == all.end()) {
+        throw refuse("no such mission");
+    }
+    if (found->checksum != left.checksum) {
+        throw refuse("the mission has changed since it was left");
+    }
+    if (left.entry >= found->entryPoints.size()) {
+        throw refuse("no such way in");
+    }
+    if (left.loadout.size() != game::slotCount ||
+        !std::all_of(left.loadout.begin(), left.loadout.end(), [](const std::string& id) {
+            return game::gadgetFromId(id).has_value();
+        })) {
+        throw refuse("no such gadgets");
+    }
+    return static_cast<std::size_t>(found - all.begin());
+}
+
+void App::discardSuspended(const std::string& why) {
+    std::filesystem::path aside = suspendedPath_;
+    aside.replace_extension(".broken.json");
+    std::error_code ec;
+    std::filesystem::rename(suspendedPath_, aside, ec);
+    log_.error("{}. The mission left part way was moved to {}", why, aside.generic_string());
+    suspended_.reset();
+    ownsSuspended_ = false;
+}
+
+void App::keepMission() {
+    if (suspendedPath_.empty() || !session_ || session_->complete()) {
+        return;
+    }
+    std::optional<nlohmann::json> state = session_->writeCheckpoint();
+    if (!state) {
+        return; // no checkpoint yet: what an earlier run left stays
+    }
+    game::SuspendedMission left;
+    left.level = level().id;
+    left.checksum = level().checksum;
+    left.difficulty = game::difficultyId(flow_->difficulty());
+    left.entry = flow_->entry();
+    for (const game::Gadget gadget : flow_->loadout()) {
+        left.loadout.emplace_back(game::gadgetId(gadget));
+    }
+    left.seconds = session_->missionSeconds();
+    left.state = std::move(*state);
+    if (!platform::replaceTextFile(suspendedPath_, game::toJson(left).dump() + "\n")) {
+        log_.error("Could not keep the mission in {}", suspendedPath_.generic_string());
+        return;
+    }
+    suspended_ = std::move(left);
+    ownsSuspended_ = true;
+    flow_->setResumable(true);
+}
+
+void App::dropMission() {
+    if (!ownsSuspended_) {
+        return;
+    }
+    std::error_code ec;
+    std::filesystem::remove(suspendedPath_, ec);
+    if (ec) {
+        log_.error("Could not remove {}", suspendedPath_.generic_string());
+    }
+    suspended_.reset();
+    ownsSuspended_ = false;
+    flow_->setResumable(false);
+}
+
+void App::resumeMission() {
+    if (!suspended_) {
+        return;
+    }
+    try {
+        const std::size_t mission = missionOf(*suspended_);
+        flow_->setDifficulty(*game::difficultyFromId(suspended_->difficulty));
+        showProgress();
+        game::Loadout loadout{};
+        for (std::size_t i = 0; i < game::slotCount; ++i) {
+            loadout[i] = *game::gadgetFromId(suspended_->loadout[i]);
+        }
+        flow_->select(mission, suspended_->entry, loadout);
+        startMission();
+        session_->resume(suspended_->state, suspended_->seconds);
+        soundscape_->reset(*session_);
+        ownsSuspended_ = true;
+        flow_->startPlaying();
+    } catch (const core::ConfigError& e) {
+        endMission();
+        discardSuspended(e.what());
+        flow_->setResumable(false);
+    }
+}
+
 void App::openScreen(const RunOptions& options) {
     const std::string screen =
         options.screen.value_or(options.level ? "play" : "main");
@@ -330,6 +460,7 @@ void App::showProgress() {
 }
 
 void App::startMission() {
+    ownsSuspended_ = false; // until this run reaches a checkpoint of its own
     game::SessionSettings settings = sessionSettings(settings_);
     settings.loadout = flow_->loadout();
     settings.entry = flow_->entry();
@@ -364,6 +495,7 @@ void App::endMission() {
 }
 
 void App::finishMission() {
+    dropMission();
     debrief_ = game::debrief(level(), session_->mission(), session_->missionSeconds(),
                              settings_.economy);
     debrief_->difficulty = game::difficultyId(flow_->difficulty());
@@ -381,12 +513,22 @@ void App::act(game::FlowEvent event) {
         save_ = {};
         hasSave_ = true;
         flow_->setDifficulty(game::Difficulty::Normal);
+        // A new game starts from nothing, a mission left part way included.
+        if (suspended_) {
+            ownsSuspended_ = true;
+            dropMission();
+        }
         showProgress();
         writeSave();
         break;
     case game::FlowEvent::StartMission: startMission(); break;
+    case game::FlowEvent::ResumeMission: resumeMission(); break;
     case game::FlowEvent::RestartCheckpoint: restart(); break;
-    case game::FlowEvent::LeaveMission: endMission(); break;
+    case game::FlowEvent::LeaveMission:
+        // After completion there is nothing left to drop; before it, the run is given up.
+        dropMission();
+        endMission();
+        break;
     case game::FlowEvent::Buy: {
         const game::Upgrade& upgrade = settings_.economy.upgrades[flow_->purchase()];
         if (game::buy(upgrade, save_.upgrades, save_.money, save_.unlocked)) {
@@ -665,8 +807,12 @@ void App::tick(float stepSeconds) {
         fireRequested_ = false;
         selectRequested_.reset();
     }
+    const std::optional<std::size_t> reached = session_->checkpoint();
     session_->tick(input, stepSeconds);
     soundscape_->tick(*session_, stepSeconds);
+    if (session_->checkpoint() != reached) {
+        keepMission();
+    }
 
     std::erase_if(noiseRings_, [stepSeconds](NoiseRing& ring) {
         ring.secondsLeft -= stepSeconds;
@@ -707,6 +853,7 @@ int App::run(const RunOptions& options) {
     flow_->setDifficulty(options.difficulty.value_or(
         game::difficultyFromId(save_.difficulty).value_or(game::Difficulty::Normal)));
     showProgress();
+    openSuspended(options);
     openScreen(options);
     window_.setCursorCaptured(captureWanted_ && flow_->screen() == game::Screen::Playing);
     if (options.audio) {
@@ -792,6 +939,7 @@ int App::run(const RunOptions& options) {
     if (settingsPage_) { // the window was closed with the screen still up
         game::saveUserSettings(settings_.userFile, user_, log_);
     }
+    keepMission(); // with the time played up to now
 
     const double seconds = window_.time() - start;
     if (totalFrames > 0 && seconds > 0.0) {
@@ -1180,14 +1328,30 @@ void App::drawInterface(platform::Size size, const render::CameraView* view, flo
         }
     }
     const game::CarryLimits limits = carried();
-    const ui::MenuContext context{level(),
-                                  save_,
-                                  limits,
-                                  debrief_ ? &*debrief_ : nullptr,
-                                  levels(),
-                                  dogTypes,
-                                  settings_.economy.upgrades,
-                                  &settings_.difficulty};
+    ui::MenuContext context{level(),
+                            save_,
+                            limits,
+                            debrief_ ? &*debrief_ : nullptr,
+                            levels(),
+                            dogTypes,
+                            settings_.economy.upgrades,
+                            &settings_.difficulty};
+    if (suspended_ && flow_->screen() == game::Screen::MainMenu) {
+        const auto left = std::find_if(levels().begin(), levels().end(),
+                                       [this](const world::Level& each) {
+                                           return each.id == suspended_->level;
+                                       });
+        if (left != levels().end()) {
+            const int seconds = static_cast<int>(suspended_->seconds);
+            std::string difficulty = suspended_->difficulty;
+            std::transform(difficulty.begin(), difficulty.end(), difficulty.begin(), [](char c) {
+                return static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            });
+            context.resumeName = left->name;
+            context.resumeDetail =
+                std::format("{}, {}:{:02} PLAYED", difficulty, seconds / 60, seconds % 60);
+        }
+    }
     if (settingsPage_) {
         settingsAreas_ =
             ui::drawSettings(canvas_, *settingsPage_, hudConfig_, size.width, size.height);

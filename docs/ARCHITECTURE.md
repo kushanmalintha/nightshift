@@ -136,6 +136,8 @@ States: Calm, Suspicious, Searching, Alert, Returning. Transitions and timers co
 ### Save data
 Mission state, unlocked tools, money, settings. Plain JSON in the user's save folder.
 
+A mission left part way is its last checkpoint (`game/suspended`, D-087). Every class that changes during play lists its changing fields in a `serialize` member, and `core::Archive` writes or reads them in that order. **A new field of such a class goes into its list, and the layout number in `game/suspended.cpp` goes up.**
+
 ## 6. Data flow
 
 ```

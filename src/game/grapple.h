@@ -24,6 +24,11 @@ struct GrappleBody {
 struct GrappleShot {
     std::size_t anchor = 0;
     std::vector<glm::vec3> path; // of the feet: up, over and down onto the landing
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(anchor, path);
+    }
 };
 
 // The anchor aimed at that the hook can use: in range, in sight and with a clear way up.

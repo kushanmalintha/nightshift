@@ -25,6 +25,12 @@ public:
     // Uniform in [0, 1).
     float nextFloat() { return static_cast<float>(next() >> 8u) * (1.0f / 16777216.0f); }
 
+    // Where it has got to, so that a saved game goes on with the same numbers.
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(state_, increment_);
+    }
+
 private:
     std::uint64_t state_ = 0;
     std::uint64_t increment_;

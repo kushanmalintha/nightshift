@@ -33,6 +33,7 @@ enum class Command {
     SelectDifficulty, // index: the difficulty
     OpenShop,         // from the jobs
     Buy,              // index: the upgrade
+    ResumeMission,    // the one left part way
 };
 
 // Something on a screen that can be chosen.
@@ -52,6 +53,7 @@ enum class FlowEvent {
     RestartCheckpoint,
     LeaveMission, // the mission being played is over
     Buy,          // purchase()
+    ResumeMission, // then select() and startPlaying()
 };
 
 // A mission as the menus need to know it.
@@ -78,6 +80,10 @@ public:
 
     // What the save has got to: which missions can be played and the gadgets owned.
     void setProgress(const std::vector<bool>& open, std::vector<Gadget> unlocked);
+    // Whether there is a mission left part way, to offer on the main menu.
+    void setResumable(bool resumable);
+    // Makes these the chosen mission, way in and gadgets, as for one that is gone on with.
+    void select(std::size_t mission, std::size_t entry, const Loadout& loadout);
     // What the shop sells, and which of it can be bought now.
     void setShop(std::vector<FlowOffer> offers) { offers_ = std::move(offers); }
     // The upgrade to be bought, after FlowEvent::Buy.
@@ -132,6 +138,7 @@ private:
     std::size_t focus_ = 0;
     std::size_t entry_ = 0;
     bool hasSave_ = false;
+    bool resumable_ = false;
     bool confirming_ = false; // New Game was chosen once, over a save
     std::vector<FlowOffer> offers_;
     std::optional<std::size_t> confirmingPurchase_;

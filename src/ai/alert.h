@@ -42,6 +42,11 @@ public:
     // One fixed tick. True if the state changed.
     bool update(const AlertSignals& signals, float stepSeconds);
 
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(state_, secondsLeft_, heardSeconds_, peak_, unseenSeconds_, stuckSeconds_);
+    }
+
 private:
     bool enter(AlertState state);
 

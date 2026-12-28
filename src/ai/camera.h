@@ -40,6 +40,12 @@ public:
     // Where this camera is telling the guards the player is, this tick.
     std::optional<glm::vec3> callOut() const { return callOut_; }
 
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(yaw_, previousYaw_, sweep_, awareness_, holdLeft_, callLeft_, disabled_, jammed_,
+                callOut_);
+    }
+
 private:
     float sweepYaw() const;
 

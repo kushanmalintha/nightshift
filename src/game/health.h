@@ -20,6 +20,11 @@ public:
     // Heals towards the next step up. The dead stay dead.
     void update(float stepSeconds);
 
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(value_);
+    }
+
 private:
     HealthSettings settings_;
     float value_;

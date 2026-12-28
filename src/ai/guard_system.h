@@ -49,6 +49,15 @@ public:
         reported_ = std::move(saved.reported);
     }
 
+    // Writes or reads saved guards, for a saved game. saved holds those of a new mission to
+    // begin with. No reinforcements have come to a checkpoint: there is none during a lockdown.
+    template <typename Archive>
+    static void serialize(Archive& archive, Saved& saved) {
+        archive.each(saved.guards);
+        archive.each(saved.cameras);
+        archive(saved.radioLeft, saved.reported);
+    }
+
     std::span<const SecurityCamera> cameras() const { return cameras_; }
     void disableCamera(std::size_t index) { cameras_[index].disable(); }
     // Sends the guards within radius of point to look there.

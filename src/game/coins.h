@@ -15,6 +15,11 @@ struct Coin {
     glm::vec3 previous{}; // a tick ago, to draw it between the two
     glm::vec3 velocity{};
     float secondsLeft = 0.0f;
+
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(position, previous, velocity, secondsLeft);
+    }
 };
 
 // Flies every coin for one tick. A coin that hits something solid is taken out, and the place

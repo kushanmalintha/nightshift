@@ -28,6 +28,11 @@ public:
         return static_cast<float>(std::max(0.0, lockdownAfter_ - seconds_));
     }
 
+    template <typename Archive>
+    void serialize(Archive& archive) {
+        archive(seconds_, ringing_, lockedDown_);
+    }
+
 private:
     double lockdownAfter_;
     double seconds_ = 0.0;
