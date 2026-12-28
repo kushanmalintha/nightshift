@@ -569,3 +569,10 @@ Decision: A 44 by 26 m building of three floors in a fenced yard of 64 by 56 m. 
 Alternatives: One stair; a single large floor.
 Consequences: The balcony skips both stairs for a player who brings the hook, past a locked door.
 
+## D-072: M12 is accepted
+Date: 2026-12-28
+Status: Accepted
+Context: All three parts of M12 were built (D-063) and passed their tests, but nobody had played Black Site, Skyline Estate or Helix Core.
+Decision: The user played all the missions and found no issues. M12 is accepted and M13 is next.
+Alternatives: None.
+Consequences: The defaults taken in D-064 to D-071 stand as they are.
