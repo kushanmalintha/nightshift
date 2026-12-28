@@ -145,7 +145,11 @@ Interaction findInteraction(const InteractionScene& scene) {
             const glm::vec3 centre = locker.position + glm::vec3(0.0f, locker.size.y * 0.5f, 0.0f);
             if (!scene.fullLockers[i] &&
                 seen(scene, world::Aabb::fromCenter(centre, locker.size))) {
-                return {Action::HideSelf, i};
+                // No getting in while a guard is looking.
+                const bool watched =
+                    std::any_of(scene.guards.begin(), scene.guards.end(),
+                                [](const ai::Guard& guard) { return guard.seesPlayer(); });
+                return {watched ? Action::Watched : Action::HideSelf, i};
             }
         }
     }

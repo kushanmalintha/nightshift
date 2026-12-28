@@ -1,8 +1,11 @@
 #include "render/smoke.h"
 
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/vec2.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -30,6 +33,39 @@ glm::vec3 spread(int i) {
 }
 
 } // namespace
+
+std::vector<glm::vec3> puffCentres(const SmokePuffs& cloud) {
+    // Only what stands inside the cloud can stop it.
+    std::vector<world::Aabb> near;
+    for (const world::Aabb& box : cloud.solids) {
+        if (glm::distance(glm::clamp(cloud.center, box.min, box.max), cloud.center) <
+            cloud.radius) {
+            near.push_back(box);
+        }
+    }
+    const float margin = cloud.radius * puffShare * 0.5f; // a puff has a width of its own
+    const float turn = cloud.age * turnSpeed;
+    const float cosine = std::cos(turn);
+    const float sine = std::sin(turn);
+
+    std::vector<glm::vec3> centres;
+    centres.reserve(puffs);
+    for (int i = 0; i < puffs; ++i) {
+        const glm::vec3 at = spread(i) * cloud.radius * (1.0f - puffShare * 0.5f);
+        glm::vec3 offset(at.x * cosine - at.z * sine, at.y, at.x * sine + at.z * cosine);
+        const float reach = glm::length(offset);
+        // Looked for a margin past the puff, so that it stops short of the wall.
+        if (reach > 0.0f) {
+            const glm::vec3 direction = offset / reach;
+            if (const auto wall = world::cloudStop(near, cloud.center,
+                                                   cloud.center + direction * (reach + margin))) {
+                offset = direction * std::max(0.0f, std::min(reach, *wall - margin));
+            }
+        }
+        centres.push_back(cloud.center + offset);
+    }
+    return centres;
+}
 
 SmokeRenderer::SmokeRenderer(const std::filesystem::path& shaderDirectory)
     : shader_(shaderDirectory / "smoke.vert", shaderDirectory / "smoke.frag") {
@@ -68,13 +104,7 @@ void SmokeRenderer::draw(const glm::mat4& view, const glm::mat4& projection, con
             if (cloud.gas != gas) {
                 continue;
             }
-            const float turn = cloud.age * turnSpeed;
-            const float cosine = std::cos(turn);
-            const float sine = std::sin(turn);
-            for (int i = 0; i < puffs; ++i) {
-                const glm::vec3 at = spread(i) * cloud.radius * (1.0f - puffShare * 0.5f);
-                const glm::vec3 centre = cloud.center + glm::vec3(at.x * cosine - at.z * sine, at.y,
-                                                                  at.x * sine + at.z * cosine);
+            for (const glm::vec3& centre : puffCentres(cloud)) {
                 for (const glm::vec2& corner : corners) {
                     scratch_.push_back(
                         {centre, corner, {cloud.radius * puffShare, puffDensity * cloud.density}});

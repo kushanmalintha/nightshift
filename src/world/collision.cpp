@@ -2,6 +2,7 @@
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/vector_relational.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -269,6 +270,29 @@ bool blockedBetween(std::span<const Aabb> boxes, const glm::vec3& from, const gl
         const auto hit = raycast(box, from, direction);
         return hit && *hit < length - 0.01f;
     });
+}
+
+std::optional<float> cloudStop(std::span<const Aabb> boxes, const glm::vec3& center,
+                               const glm::vec3& point) {
+    const glm::vec3 line = point - center;
+    const float length = glm::length(line);
+    if (length < 1e-4f) {
+        return std::nullopt;
+    }
+    const glm::vec3 direction = line / length;
+    std::optional<float> nearest;
+    for (const Aabb& box : boxes) {
+        const bool holds = glm::all(glm::greaterThanEqual(center, box.min)) &&
+                           glm::all(glm::lessThanEqual(center, box.max));
+        if (holds) {
+            continue;
+        }
+        const auto hit = raycast(box, center, direction);
+        if (hit && *hit < length - 0.01f && (!nearest || *hit < *nearest)) {
+            nearest = hit;
+        }
+    }
+    return nearest;
 }
 
 void moveBody(Body& body, const BodyShape& shape, const glm::vec2& move, float gravity,

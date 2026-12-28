@@ -159,3 +159,33 @@ TEST_CASE("a failed mission covers the whole screen") {
     }
     CHECK(covered);
 }
+
+TEST_CASE("a guard's ring is never behind the status banner") {
+    const HudConfig config = shippedHud();
+    for (const auto& [width, height] : {std::pair{1280, 720}, {1920, 1080}}) {
+        ns::game::HudState state;
+        state.guardCount = 6;
+        ns::render::Canvas without;
+        drawHud(without, state, config, width, height);
+
+        // A guard whose head is at the very top of the picture.
+        state.guards.push_back({{0.5f, 0.05f}, 0.5f});
+        ns::render::Canvas with;
+        drawHud(with, state, config, width, height);
+        REQUIRE(with.vertices().size() > without.vertices().size());
+
+        const float scale = static_cast<float>(height) / 900.0f;
+        float highest = static_cast<float>(height);
+        // The ring is drawn after the same things in both, so what differs is the ring.
+        std::size_t first = 0;
+        while (first < without.vertices().size() &&
+               with.vertices()[first].position == without.vertices()[first].position) {
+            ++first;
+        }
+        const std::size_t added = with.vertices().size() - without.vertices().size();
+        for (std::size_t i = first; i < first + added; ++i) {
+            highest = std::min(highest, with.vertices()[i].position.y);
+        }
+        CHECK(highest >= 108.0f * scale);
+    }
+}

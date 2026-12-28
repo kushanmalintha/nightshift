@@ -177,6 +177,7 @@ std::string_view actionName(game::Action action) {
     case game::Action::CloseDoor: return "CLOSE DOOR";
     case game::Action::LockedDoor: return "LOCKED";
     case game::Action::TooStrong: return "TOO STRONG TO TAKE DOWN";
+    case game::Action::Watched: return "CAN'T HIDE WHILE SEEN";
     case game::Action::PickLock: return "HOLD TO PICK LOCK";
     case game::Action::PickSealedLock: return "HOLD TO PICK SEALED LOCK";
     case game::Action::HackTerminal: return "HOLD TO HACK TERMINAL";

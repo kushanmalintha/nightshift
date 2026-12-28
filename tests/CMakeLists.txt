@@ -48,6 +48,7 @@ add_executable(nightshift_tests
     test_render_humanoid.cpp
     test_render_mesh.cpp
     test_render_shadow.cpp
+    test_render_smoke.cpp
     test_render_texture.cpp
     test_ui_hud.cpp
     test_world_collision.cpp

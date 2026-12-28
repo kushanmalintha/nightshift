@@ -60,7 +60,8 @@ void Session::perform(const Interaction& what) {
     const std::size_t i = what.target;
     switch (what.action) {
     case Action::None:
-    case Action::TooStrong: break;
+    case Action::TooStrong:
+    case Action::Watched: break;
     case Action::SwitchOn:
     case Action::SwitchOff:
     case Action::ThrowBreaker:
@@ -147,11 +148,6 @@ void Session::rideLift(std::size_t lift) {
 }
 
 void Session::hideIn(std::size_t locker) {
-    // No getting in while a guard is looking.
-    if (std::any_of(guards_.guards().begin(), guards_.guards().end(),
-                    [](const ai::Guard& guard) { return guard.seesPlayer(); })) {
-        return;
-    }
     const glm::vec3& at = lockers_[locker].position;
     const Hiding from{player_.feet(), player_.look().yawDegrees()};
     const glm::vec3 out = from.from - at;
@@ -338,7 +334,7 @@ void Session::updateGas() {
         for (const world::GasCloud& cloud : world_.gas()) {
             // Walls and closed doors keep it out.
             if (glm::distance(cloud.center, chest) <= cloud.radius &&
-                !world::blockedBetween(world_.solids(), cloud.center, chest) &&
+                !world::cloudStop(world_.solids(), cloud.center, chest) &&
                 guards_.guard(i).inhale(cloud.id)) {
                 // It burst on the floor, below the middle of the cloud.
                 dose(i, gas.sleepSeconds,

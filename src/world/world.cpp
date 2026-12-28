@@ -86,8 +86,11 @@ bool World::smokeBetween(const glm::vec3& from, const glm::vec3& to) const {
             continue;
         }
         const float half = std::sqrt(cloud.radius * cloud.radius - off * off);
-        const float inside = std::min(length, middle + half) - std::max(0.0f, middle - half);
-        if (inside >= cloud.blockMetres) {
+        const float enter = std::max(0.0f, middle - half);
+        const float leave = std::min(length, middle + half);
+        // The smoke does not get through a wall, so none of it hides anything behind one.
+        if (leave - enter >= cloud.blockMetres &&
+            !cloudStop(solids_, cloud.center, from + direction * ((enter + leave) * 0.5f))) {
             return true;
         }
     }

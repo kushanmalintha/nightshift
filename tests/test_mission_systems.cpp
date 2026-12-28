@@ -366,6 +366,25 @@ TEST_CASE("a player in a locker is neither seen nor heard, and comes out where t
     CHECK(played.session.player().feet().z == doctest::Approx(0.0f));
 }
 
+TEST_CASE("a locker says it cannot be used while a guard is looking") {
+    world::Level level = openMission();
+    level.lockers = {{"locker", {0, 0, 1.3f}, {0.9f, 2.0f, 0.6f}}};
+    level.boxes.push_back({"locker", {0, 1.0f, 1.3f}, {0.9f, 2.0f, 0.6f}, world::Material::Metal});
+    addLamp(level, {0, 0, 0});
+    // In front of the player, looking back at them.
+    level.guards = {standing("g1", {3, 0, -2}, 56.0f)};
+    Played played(level);
+
+    REQUIRE(played.prompt() == game::Action::HideSelf); // not yet seen
+    int ticks = 0;
+    while (played.prompt() != game::Action::Watched) {
+        played.tick();
+        REQUIRE(++ticks < 10 * 60);
+    }
+    played.press();
+    CHECK_FALSE(played.session.hiding());
+}
+
 TEST_CASE("a terminal turns a camera off") {
     world::Level level = openMission();
     level.cameras = {{"cam", {20, 3, 20}, 0.0f}};

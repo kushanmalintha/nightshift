@@ -1351,7 +1351,8 @@ std::vector<render::SmokePuffs> App::smoke() const {
     for (const world::SmokeCloud& cloud : session_->world().smoke()) {
         const float grown = std::min(1.0f, cloud.age / spreadSeconds);
         clouds.push_back({cloud.center, cloud.radius * (0.35f + 0.65f * grown),
-                          std::min(1.0f, cloud.secondsLeft / clearSeconds), cloud.age});
+                          std::min(1.0f, cloud.secondsLeft / clearSeconds), cloud.age, false,
+                          session_->world().solids()});
     }
     // Thinner than smoke: it hides nothing.
     constexpr float gasDensity = 0.6f;
@@ -1359,7 +1360,7 @@ std::vector<render::SmokePuffs> App::smoke() const {
         const float grown = std::min(1.0f, cloud.age / spreadSeconds);
         clouds.push_back({cloud.center, cloud.radius * (0.35f + 0.65f * grown),
                           gasDensity * std::min(1.0f, cloud.secondsLeft / clearSeconds),
-                          cloud.age, true});
+                          cloud.age, true, session_->world().solids()});
     }
     return clouds;
 }

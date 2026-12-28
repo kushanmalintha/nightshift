@@ -136,13 +136,45 @@ private:
     float top_;
 };
 
+// How far the status banner reaches: its half width about the middle of the screen, and its
+// lower edge. Both are nothing where there is no banner.
+struct BannerArea {
+    float half = 0.0f;
+    float bottom = 0.0f;
+};
+
+std::string alertedLine(const game::HudState& state) {
+    return std::format("{} OF {} GUARDS ALERTED", state.guardsAlerted, state.guardCount);
+}
+
+BannerArea bannerArea(const game::HudState& state, const HudConfig& config, int height) {
+    if (state.guardCount <= 0) {
+        return {};
+    }
+    const float scale = scaleFor(height, config);
+    const auto at = [scale](float reference) { return std::round(reference * scale); };
+    // Wide enough for the line under the word, whose pixels do not scale evenly.
+    const int small = std::max(1, static_cast<int>(std::lround(1.6f * scale)));
+    const float line =
+        static_cast<float>(render::textWidth(alertedLine(state), labelSpacing) * small);
+    const bool countdown = state.lockdownSeconds >= 0.0f;
+    return {std::max(at(bannerHalf), line / 2.0f + at(16)),
+            at(28) + at(countdown ? 104.0f : 80.0f)};
+}
+
 // The ring over a guard's head (section 3.7): it fills as detection builds.
 void drawMarker(render::Canvas& canvas, const game::AwarenessMarker& marker,
-                const HudConfig& config, int width, int height) {
+                const HudConfig& config, const BannerArea& banner, int width, int height) {
     const float scale = scaleFor(height, config);
-    const glm::vec2 centre{std::round(marker.position.x * static_cast<float>(width)),
-                           std::round(marker.position.y * static_cast<float>(height))};
+    glm::vec2 centre{std::round(marker.position.x * static_cast<float>(width)),
+                     std::round(marker.position.y * static_cast<float>(height))};
     const float radius = config.ringRadius * scale;
+    // A guard close by would have its ring behind the banner: it hangs under it instead.
+    const float clear = banner.bottom + radius + std::round(8.0f * scale);
+    if (banner.half > 0.0f &&
+        std::abs(centre.x - static_cast<float>(width) / 2.0f) < banner.half + radius) {
+        centre.y = std::max(centre.y, clear);
+    }
     const float inner = radius - config.ringWidth * scale;
     const glm::vec4 colour = marker.detected ? config.danger : config.warning;
 
@@ -214,14 +246,10 @@ void drawStatus(render::Canvas& canvas, const game::HudState& state, const HudCo
     const float middle = std::round(static_cast<float>(width) / 2.0f);
     const bool countdown = state.lockdownSeconds >= 0.0f;
 
-    // Wide enough for the line under the word, whose pixels do not scale evenly.
     const int small = pixelFor(1.6f, scale);
-    const std::string alerted =
-        std::format("{} OF {} GUARDS ALERTED", state.guardsAlerted, state.guardCount);
-    const float half = std::max(
-        at(bannerHalf), static_cast<float>(render::textWidth(alerted, labelSpacing) * small) / 2.0f +
-                     at(16));
-    canvas.panel(middle - half, at(28), half * 2.0f, at(countdown ? 104.0f : 80.0f), at(4),
+    const std::string alerted = alertedLine(state);
+    const BannerArea area = bannerArea(state, config, height);
+    canvas.panel(middle - area.half, at(28), area.half * 2.0f, area.bottom - at(28), at(4),
                  std::max(1.0f, at(1)), panelFill, panelBorder);
 
     glm::vec4 colour = config.accent;
@@ -684,7 +712,7 @@ void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudCo
     const int pixel = pixelFor(2, scale);
     const bool usable =
         state.prompt != Action::LockedDoor && state.prompt != Action::LiftStopped &&
-        state.prompt != Action::TooStrong;
+        state.prompt != Action::TooStrong && state.prompt != Action::Watched;
     const bool working = state.progress >= 0.0f;
     const std::string_view keyName = grapple ? state.useKey : state.interactKey;
     // A letter fills the cap; a longer name is smaller and widens it.
@@ -800,8 +828,9 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
                     anchor.aimed ? config.accent : textMuted);
     }
     drawDamage(canvas, state.damageFlash, config, width, height);
+    const BannerArea banner = bannerArea(state, config, height);
     for (const game::AwarenessMarker& marker : state.guards) {
-        drawMarker(canvas, marker, config, width, height);
+        drawMarker(canvas, marker, config, banner, width, height);
     }
     MeterPanel(canvas, scaleFor(height, config), height).draw(state, config);
     drawGadgets(canvas, state, config, width, height);

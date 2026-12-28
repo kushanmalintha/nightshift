@@ -109,3 +109,13 @@ TEST_CASE("the jammer reaches only so far") {
     age(world, 16.0f);
     CHECK_FALSE(world.jammed({0, 0, 0}));
 }
+
+TEST_CASE("smoke hides nothing on the far side of a wall") {
+    world::Level level = openLevel();
+    level.boxes.push_back({"wall", {1.0f, 1.5f, 0}, {0.2f, 3.0f, 20.0f}, world::Material::Concrete});
+    world::World world(level, 0.5f);
+    world.addSmoke({0, 1, 0}, 4.0f, 8.0f, 0.8f);
+
+    CHECK(world.smokeBetween({0.5f, 1, -5}, {0.5f, 1, 5}));       // on the side it burst
+    CHECK_FALSE(world.smokeBetween({1.5f, 1, -5}, {1.5f, 1, 5})); // beyond the wall
+}

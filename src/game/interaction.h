@@ -29,6 +29,7 @@ enum class Action {
     HackTerminal,
     TakeDown,
     TooStrong, // a heavy guard: no takedown
+    Watched,   // a locker, but a guard is looking
     CarryBody,
     HideBody,
     DropBody,

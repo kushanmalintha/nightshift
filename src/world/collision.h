@@ -35,6 +35,11 @@ bool overlapsAny(const Capsule& capsule, std::span<const Aabb> boxes);
 // Distance along a unit direction to the box, or nothing if the ray misses it.
 std::optional<float> raycast(const Aabb& box, const glm::vec3& origin, const glm::vec3& direction);
 
+// How far a cloud of smoke or gas centred at center gets towards point before something solid
+// stops it, or nothing if it gets there. What the centre itself is inside of does not stop it.
+std::optional<float> cloudStop(std::span<const Aabb> boxes, const glm::vec3& center,
+                               const glm::vec3& point);
+
 // How much of the straight line between two points is inside the box, in metres.
 float lengthInside(const Aabb& box, const glm::vec3& from, const glm::vec3& to);
 

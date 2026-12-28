@@ -2,6 +2,7 @@
 
 #include "render/gl_handle.h"
 #include "render/shader.h"
+#include "world/collision.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -20,7 +21,11 @@ struct SmokePuffs {
     float density = 0.0f; // 0 to 1, lower while it spreads and as it clears
     float age = 0.0f;     // for its slow turning
     bool gas = false;     // sleeping gas, of another colour
+    std::span<const world::Aabb> solids{}; // what it does not get through
 };
+
+// Where the puffs of a cloud are this frame. None is beyond a wall.
+std::vector<glm::vec3> puffCentres(const SmokePuffs& cloud);
 
 // Draws smoke over the finished scene, hidden by what stands in front of it.
 class SmokeRenderer {
