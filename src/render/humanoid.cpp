@@ -94,23 +94,39 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
                            glm::vec3(1.0f, 0.0f, 0.0f));
     };
 
-    const FigureColor uniform = figure.supervisor ? FigureColor::Officer : FigureColor::Uniform;
+    const FigureColor uniform = figure.heavy        ? FigureColor::Armor
+                                : figure.supervisor ? FigureColor::Officer
+                                                    : FigureColor::Uniform;
+    const float bulk = figure.heavy ? 1.35f : 1.0f; // across and through
+    const float armOut = 0.285f + (figure.heavy ? 0.085f : 0.0f);
     const float hip = 0.47f * h;
     const float shoulder = 0.78f * h;
     for (const float side : {1.0f, -1.0f}) { // left, then right
         const glm::mat4 leg = limb({side * 0.11f, hip, 0.0f}, side * figure.legDegrees);
-        add(leg, {0.0f, -hip * 0.47f, 0.0f}, {0.17f, hip * 0.94f, 0.19f}, FigureColor::Trousers);
+        add(leg, {0.0f, -hip * 0.47f, 0.0f}, {0.17f * bulk, hip * 0.94f, 0.19f * bulk},
+            FigureColor::Trousers);
         add(leg, {0.0f, -hip + 0.04f, 0.04f}, {0.18f, 0.08f, 0.28f}, FigureColor::Gear);
     }
 
-    add(body, {0.0f, 0.635f * h, 0.0f}, {0.44f, 0.33f * h, 0.25f}, uniform);
-    add(body, {0.0f, 0.49f * h, 0.0f}, {0.46f, 0.07f, 0.27f}, FigureColor::Gear); // belt
+    add(body, {0.0f, 0.635f * h, 0.0f}, {0.44f * bulk, 0.33f * h, 0.25f * bulk}, uniform);
+    add(body, {0.0f, 0.49f * h, 0.0f}, {0.46f * bulk, 0.07f, 0.27f * bulk},
+        FigureColor::Gear); // belt
+    if (figure.heavy) {
+        for (const float side : {1.0f, -1.0f}) { // shoulder plates
+            add(body, {side * armOut, shoulder + 0.02f, 0.0f}, {0.2f, 0.11f, 0.26f},
+                FigureColor::Gear);
+        }
+    }
     add(body, {0.0f, 0.875f * h, 0.0f}, {0.23f, 0.13f * h, 0.23f}, FigureColor::Skin);
-    add(body, {0.0f, 0.96f * h, 0.02f}, {0.26f, 0.07f * h, 0.29f},
-        figure.supervisor ? FigureColor::Metal : FigureColor::Gear); // cap
+    if (figure.heavy) { // a helmet, down over the ears
+        add(body, {0.0f, 0.94f * h, -0.01f}, {0.32f, 0.11f * h, 0.33f}, FigureColor::Armor);
+    } else {
+        add(body, {0.0f, 0.96f * h, 0.02f}, {0.26f, 0.07f * h, 0.29f},
+            figure.supervisor ? FigureColor::Metal : FigureColor::Gear); // cap
+    }
 
     // The left arm swings freely, against the left leg.
-    const glm::mat4 free = limb({0.285f, shoulder, 0.0f}, -figure.armDegrees);
+    const glm::mat4 free = limb({armOut, shoulder, 0.0f}, -figure.armDegrees);
     add(free, {0.0f, -0.16f * h, 0.0f}, {0.12f, 0.32f * h, 0.14f}, uniform);
     add(free, {0.0f, -0.35f * h, 0.0f}, {0.09f, 0.1f, 0.1f}, FigureColor::Skin);
 
@@ -118,8 +134,8 @@ std::vector<FigurePart> figureParts(const Figure& figure) {
     const float torchHeight = figure.torch.x;
     const float torchForward = figure.torch.y;
     const float torchX = -figure.torch.z;
-    const glm::vec3 shoulderAt{-0.285f, shoulder, 0.0f};
-    const glm::vec3 elbow{-0.285f, torchHeight, -0.04f};
+    const glm::vec3 shoulderAt{-armOut, shoulder, 0.0f};
+    const glm::vec3 elbow{-armOut, torchHeight, -0.04f};
     add(body, (shoulderAt + elbow) * 0.5f, {0.12f, shoulder - torchHeight + 0.08f, 0.14f},
         uniform);
 
@@ -163,6 +179,7 @@ Image makeFigurePalette() {
         {255, 170, 40, 0},    // anchors, sensor spaces and jammed cameras, glowing
         {124, 46, 54, 255},   // a supervisor's uniform
         {104, 74, 46, 255},   // a dog's coat
+        {62, 70, 60, 255},    // a heavy guard's armour
     }};
     Image image{count, 1, {}};
     for (const auto& color : colors) {

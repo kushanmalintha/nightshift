@@ -494,7 +494,9 @@ void drawMap(render::Canvas& canvas, const game::HudState& state, const HudConfi
                          middle + glm::vec2(0.0f, half), middle - glm::vec2(half, 0.0f)},
                         {colour, colour, colour, colour});
         } else {
-            arrow(canvas, put(guard.position), guard.yawDegrees, std::max(3.0f, at(6)), colour);
+            // A heavy guard is a bigger arrow.
+            arrow(canvas, put(guard.position), guard.yawDegrees,
+                  guard.heavy ? std::max(5.0f, at(9)) : std::max(3.0f, at(6)), colour);
         }
         if (guard.supervisor) { // ringed, so that the one with the radio can be picked out
             canvas.ring(put(guard.position), std::max(5.0f, at(9)), std::max(6.0f, at(11)),
@@ -669,7 +671,8 @@ void drawPrompt(render::Canvas& canvas, const game::HudState& state, const HudCo
     }
     const int pixel = pixelFor(2, scale);
     const bool usable =
-        state.prompt != Action::LockedDoor && state.prompt != Action::LiftStopped;
+        state.prompt != Action::LockedDoor && state.prompt != Action::LiftStopped &&
+        state.prompt != Action::TooStrong;
     const bool working = state.progress >= 0.0f;
     const std::string_view keyName = grapple ? "LMB" : "E";
     const int key = pixelFor(grapple ? 2.0f : 2.6f, scale);
@@ -790,6 +793,12 @@ void drawHud(render::Canvas& canvas, const game::HudState& state, const HudConfi
         const float scale = scaleFor(height);
         centredText(canvas, static_cast<float>(width) / 2.0f, std::round(185 * scale),
                     "GUARD MISSED CHECK-IN", pixelFor(2, scale), labelSpacing, config.warning);
+    }
+    if (state.stillStandingMessage) {
+        const float scale = scaleFor(height);
+        centredText(canvas, static_cast<float>(width) / 2.0f, std::round(220 * scale),
+                    "HEAVY GUARD: ONE DOSE IS NOT ENOUGH", pixelFor(2, scale), labelSpacing,
+                    config.warning);
     }
     if (state.failure != game::Failure::None) {
         drawFailure(canvas, state.failure, config, width, height);

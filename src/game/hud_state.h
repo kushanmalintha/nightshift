@@ -69,6 +69,7 @@ struct MapMarker {
     bool cone = false; // seen now, so its view is shown
     bool supervisor = false;
     bool dog = false;
+    bool heavy = false;
 };
 
 // Something on the minimap that must not be walked into: a laser gate or a watched space.
@@ -122,6 +123,7 @@ struct HudState {
     float damageFlash = 0.0f;      // 0 to 1, for the red edges
     bool checkpointMessage = false;
     bool missedCheckInMessage = false; // a supervisor has found a guard missing
+    bool stillStandingMessage = false; // a dose was not enough for a heavy guard
     Failure failure = Failure::None;
     float seconds = 0.0f; // since the start, for pulsing
 
@@ -165,6 +167,7 @@ struct HudInput {
     bool checkpoint = false; // one was just reached
     bool shot = false;       // a gadget made a single sound, to hold on the noise meter
     bool missedCheckIn = false; // a guard was just found missing
+    bool stillStanding = false; // a guard was just dosed and stayed up
 };
 
 // Turns the raw values of each tick into what the HUD shows.
@@ -182,6 +185,7 @@ private:
     float holdLeft_ = 0.0f;
     float messageLeft_ = 0.0f;
     float radioLeft_ = 0.0f;
+    float standingLeft_ = 0.0f;
     bool started_ = false;
 };
 

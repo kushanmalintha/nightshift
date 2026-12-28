@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "navigation": { "cellSize": 0.5, "avoidAheadMetres": 1.2, "sidestepSpeed": 1.5, "clearance": 0.02 },
   "types": {
     "patrol": {
@@ -51,6 +51,15 @@
       "walkSpeed": 3.0,
       "vision": { "range": 20, "fovDegrees": 110 },
       "radioIntervalSeconds": 30
+    },
+    "heavy": {
+      "inherits": "patrol",
+      "walkSpeed": 2.0, "searchSpeed": 2.5, "chaseSpeed": 3.5,
+      "vision": { "range": 15, "fovDegrees": 90 },
+      "hearing": { "sensitivity": 1.3 },
+      "body": { "shadowWidth": 0.55 },
+      "dartsToSleep": 2,
+      "takedown": false
     },
     "dog": {
       "inherits": "patrol",

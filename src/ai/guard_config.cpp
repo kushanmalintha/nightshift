@@ -95,6 +95,12 @@ GuardType readType(core::JsonObject& item) {
     if (item.has("dog")) {
         type.dog = item.boolean("dog");
     }
+    if (item.has("dartsToSleep")) {
+        type.dartsToSleep = item.integer("dartsToSleep", 1, 10);
+    }
+    if (item.has("takedown")) {
+        type.takedown = item.boolean("takedown");
+    }
     if (type.dog) {
         // Inherited from the guard it is built on, and of no use to a dog.
         item.ignore({"flashlight", "radioIntervalSeconds"});
@@ -178,9 +184,9 @@ nlohmann::json inherited(const nlohmann::json& types, const std::string& name,
 GuardSettings parseGuardSettings(const nlohmann::json& json, const std::string& fileName,
                                  std::vector<std::string>& warnings) {
     core::JsonObject root(json, fileName, "", warnings);
-    if (const int version = root.integer("version", 0, 1000000); version != 8) {
+    if (const int version = root.integer("version", 0, 1000000); version != 9) {
         throw core::ConfigError(
-            std::format("{}: version: expected 8, found {}", fileName, version));
+            std::format("{}: version: expected 9, found {}", fileName, version));
     }
 
     GuardSettings settings;

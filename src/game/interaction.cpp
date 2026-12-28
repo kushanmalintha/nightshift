@@ -47,7 +47,10 @@ bool isHeld(Action action) {
            action == Action::HackTerminal;
 }
 
-bool canTakeDown(const world::World& world, const ai::Guard& guard, const glm::vec3& feet,
+namespace {
+
+// Placed for a takedown, whether or not this one can be taken down.
+bool behindGuard(const world::World& world, const ai::Guard& guard, const glm::vec3& feet,
                  float yawDegrees, const BatonSettings& baton) {
     if (guard.condition() != ai::GuardCondition::Awake || guard.dog()) {
         return false;
@@ -68,6 +71,13 @@ bool canTakeDown(const world::World& world, const ai::Guard& guard, const glm::v
     }
     const glm::vec3 up(0.0f, chest, 0.0f);
     return !world::blockedBetween(world.solids(), feet + up, there + up);
+}
+
+} // namespace
+
+bool canTakeDown(const world::World& world, const ai::Guard& guard, const glm::vec3& feet,
+                 float yawDegrees, const BatonSettings& baton) {
+    return guard.type().takedown && behindGuard(world, guard, feet, yawDegrees, baton);
 }
 
 std::optional<std::size_t> takedownTarget(const world::World& world,
@@ -156,6 +166,16 @@ Interaction findInteraction(const InteractionScene& scene) {
         const world::DoorState state = world.doorState(*door);
         const bool open = state == world::DoorState::Open || state == world::DoorState::Opening;
         return {open ? Action::CloseDoor : Action::OpenDoor, *door};
+    }
+    // Said only when there is nothing else to do, so that it never hides a door.
+    if (!scene.carrying && scene.hasBaton) {
+        for (std::size_t i = 0; i < scene.guards.size(); ++i) {
+            const ai::Guard& guard = scene.guards[i];
+            if (!guard.type().takedown &&
+                behindGuard(world, guard, scene.feet, scene.yawDegrees, scene.baton)) {
+                return {Action::TooStrong, i};
+            }
+        }
     }
     return {scene.carrying ? Action::DropBody : Action::None, 0};
 }

@@ -42,6 +42,7 @@ struct GasCloud {
     float radius = 0.0f;
     float secondsLeft = 0.0f;
     float age = 0.0f;
+    unsigned id = 0; // tells one gas cloud from another
 };
 
 // The changing state of a loaded level: what is solid, the doors, the lamps, and the smoke
@@ -75,7 +76,7 @@ public:
     void addSmoke(const glm::vec3& center, float radius, float seconds, float blockMetres);
     std::span<const SmokeCloud> smoke() const { return smoke_; }
     void addGas(const glm::vec3& center, float radius, float seconds) {
-        gas_.push_back({center, radius, seconds, 0.0f});
+        gas_.push_back({center, radius, seconds, 0.0f, ++gasClouds_});
     }
     std::span<const GasCloud> gas() const { return gas_; }
     // Whether smoke hides one point from the other.
@@ -190,6 +191,7 @@ private:
     bool lockedDown_ = false;
     std::vector<SmokeCloud> smoke_;
     std::vector<GasCloud> gas_;
+    unsigned gasClouds_ = 0; // made so far
     glm::vec3 jamCenter_{};
     float jamRadius_ = 0.0f;
     float jamLeft_ = 0.0f;

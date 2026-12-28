@@ -28,6 +28,7 @@ enum class Action {
     PickSealedLock, // shut by a lockdown: slower
     HackTerminal,
     TakeDown,
+    TooStrong, // a heavy guard: no takedown
     CarryBody,
     HideBody,
     DropBody,

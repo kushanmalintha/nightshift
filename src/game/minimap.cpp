@@ -115,7 +115,8 @@ MapState MapTracker::state(const ai::GuardSystem& guards, const glm::vec3& feet,
         const ai::VisionSettings& vision = all[i].type().vision;
         map.guards.push_back({place(known.at), known.yawDegrees, vision.fovDegrees,
                               settings_.coneMetres, mood, known.inSight,
-                              all[i].type().radioIntervalSeconds > 0.0f, all[i].dog()});
+                              all[i].type().radioIntervalSeconds > 0.0f, all[i].dog(),
+                              all[i].type().dartsToSleep > 1});
     }
     for (const ai::SecurityCamera& camera : guards.cameras()) {
         if (camera.disabled() || !here(camera.position() - glm::vec3(0.0f, 2.0f, 0.0f))) {

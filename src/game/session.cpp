@@ -188,7 +188,8 @@ void Session::tick(const TickInput& input, float stepSeconds) {
                                                           : Stance::Standing;
     hud_.update(stepSeconds, {visibility_, noiseMetres_, !frozen_ && player_.landed(), stance,
                               damage, checkpointReached, gadgetNoise_ > 0.0f,
-                              report.missing > 0});
+                              report.missing > 0, stillStanding_});
+    stillStanding_ = false;
 }
 
 std::vector<ai::BodyTarget> Session::bodies() const {

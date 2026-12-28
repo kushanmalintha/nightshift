@@ -19,7 +19,7 @@ inline constexpr std::size_t materialCount = static_cast<std::size_t>(Material::
 inline constexpr std::size_t maxLights = 64;
 
 // How many guard flashlights are used on top of those.
-inline constexpr std::size_t maxFlashlights = 16;
+inline constexpr std::size_t maxFlashlights = 20;
 
 // An axis-aligned box; position is its centre.
 struct Box {

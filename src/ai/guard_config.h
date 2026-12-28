@@ -104,6 +104,9 @@ struct GuardType {
     // A guard dog: it carries no torch, opens no doors, takes no notice of bodies, walks to
     // what it hears, barks, and can only be put to sleep from a distance (D-067).
     bool dog = false;
+    // Darts, or breaths of sleep gas, it takes to put it to sleep. A heavy guard takes two.
+    int dartsToSleep = 1;
+    bool takedown = true; // false: too strong for the baton
     WalkAnimation animation;
     FlashlightSettings flashlight;
 };

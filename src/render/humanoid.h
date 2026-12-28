@@ -27,6 +27,7 @@ enum class FigureColor {
     Amber,
     Officer, // a supervisor's uniform
     Coat,    // a dog's
+    Armor,   // a heavy guard's
     Count
 };
 
@@ -45,6 +46,7 @@ struct Figure {
     // A guard dog, height to the top of its head. armDegrees lowers its head, for a bite,
     // and lying puts it on its side. It holds no torch.
     bool dog = false;
+    bool heavy = false; // broader, armoured and helmeted
 };
 
 struct FigurePart {

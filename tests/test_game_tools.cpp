@@ -437,3 +437,92 @@ TEST_CASE("a sleep grenade puts everyone near it to sleep, but not through a wal
     mission.wait(2.0f); // the gas has gone
     CHECK(mission.session.world().gas().empty());
 }
+
+namespace {
+
+world::GuardSpawn heavy(const char* id, const glm::vec3& at, float lookDegrees) {
+    world::GuardSpawn spawn = standing(id, at, lookDegrees);
+    spawn.type = "heavy";
+    return spawn;
+}
+
+} // namespace
+
+TEST_CASE("a heavy guard is slow, hears well, sees less and takes two doses") {
+    const ai::GuardSettings settings = shippedGuards();
+    const ai::GuardType& big = settings.types.at("heavy");
+    const ai::GuardType& patrol = settings.types.at("patrol");
+
+    CHECK(big.walkSpeed == doctest::Approx(2.0f));
+    CHECK(big.vision.range == doctest::Approx(15.0f));
+    CHECK(big.vision.fovDegrees == doctest::Approx(90.0f));
+    CHECK(big.hearingSensitivity > patrol.hearingSensitivity);
+    CHECK(big.dartsToSleep == 2);
+    CHECK_FALSE(big.takedown);
+    CHECK(patrol.dartsToSleep == 1);
+    CHECK(patrol.takedown);
+}
+
+TEST_CASE("one dart leaves a heavy guard up and searching, and a second puts it to sleep") {
+    world::Level level = openMission();
+    level.guards = {heavy("h1", {0, 0, 9.0f}, 0.0f)}; // its back to the player
+    Mission mission(level);
+    mission.select(Gadget::DartPistol);
+    mission.fire();
+    CHECK(mission.session.hud().stillStandingMessage);
+    mission.wait(0.2f);
+    CHECK(mission.guard().doses() == 1);
+    CHECK_FALSE(mission.guard().drugged());
+    CHECK(mission.guard().state() == ai::AlertState::Searching);
+
+    mission.wait(1.0f); // it comes to where the dart came from
+    CHECK(mission.guard().capsule().feet.z < 8.0f);
+    mission.fire();
+    CHECK(mission.guard().drugged());
+    mission.wait(1.1f);
+    CHECK(mission.guard().condition() == ai::GuardCondition::Down);
+}
+
+TEST_CASE("going back to a checkpoint takes back the dose a heavy guard had") {
+    world::Level level = openMission();
+    level.guards = {heavy("h1", {0, 0, 9.0f}, 0.0f)};
+    Mission mission(level);
+    mission.select(Gadget::DartPistol);
+    mission.fire();
+    REQUIRE(mission.guard().doses() == 1);
+
+    mission.session.restart();
+    CHECK(mission.guard().doses() == 0);
+}
+
+TEST_CASE("the baton does not take down a heavy guard, and says why") {
+    world::Level level = openMission();
+    level.guards = {heavy("h1", {0, 0, 1.0f}, 0.0f)};
+    Mission mission(level);
+    CHECK(mission.prompt() == Action::TooStrong);
+
+    mission.press();
+    mission.fire();
+    mission.wait(1.6f);
+    CHECK(mission.guard().condition() == ai::GuardCondition::Awake);
+}
+
+TEST_CASE("one cloud of sleep gas is one dose for a heavy guard") {
+    world::Level level = openMission();
+    level.guards = {heavy("h1", {0, 0, 5}, 0.0f), standing("g1", {2, 0, 4}, 0.0f)};
+    game::SessionSettings settings = toolSettings();
+    settings.loadout = {Gadget::SleepGrenade, Gadget::DartPistol, Gadget::Coin, Gadget::Lockpick};
+    Mission mission(level, settings);
+
+    mission.select(Gadget::SleepGrenade);
+    mission.look(0.0f, 20.0f); // at the floor, a few metres ahead
+    mission.fire();
+    mission.wait(2.5f);
+    CHECK(mission.guard(1).condition() == ai::GuardCondition::Down);
+    CHECK(mission.guard(0).condition() == ai::GuardCondition::Awake);
+    CHECK(mission.guard(0).doses() == 1); // though it stood in the cloud for a while
+
+    mission.fire(); // the second grenade, at the same spot
+    mission.wait(3.0f);
+    CHECK(mission.guard(0).condition() == ai::GuardCondition::Down);
+}

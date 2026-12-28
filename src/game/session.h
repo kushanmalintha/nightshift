@@ -172,6 +172,8 @@ private:
     void throwSmoke();
     void throwGas();
     void updateGas(); // puts to sleep whoever the gas reaches
+    // A dart or a breath of gas has reached a guard.
+    void dose(std::size_t guard, float sleepSeconds, const glm::vec3& from);
     Coin thrown(float speed, float lifetime) const; // from the hand, where the player looks
     void updatePull(float stepSeconds);
     void updateSecurity(float moved, float stepSeconds);
@@ -218,6 +220,7 @@ private:
     double seconds_ = 0.0;
     bool frozen_ = false;
     float visibility_ = 0.0f;
+    bool stillStanding_ = false; // a dose this tick was not enough
     float noiseMetres_ = 0.0f;
     float gadgetNoise_ = 0.0f; // the loudest the player's tools were this tick
     std::vector<world::NoiseEvent> noises_;

@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -86,8 +87,15 @@ public:
 
     // A takedown has begun.
     void hold() { condition_ = GuardCondition::Held; }
-    // A dart has hit: unconscious after this long.
+    // Unconscious after this long.
     void sedate(float seconds);
+    // A dart, or a breath of sleep gas. True if that was the last one it takes: it drops after
+    // sleepSeconds. If it takes more, it stays up and goes to search `from`, where this one
+    // came from.
+    bool dose(float sleepSeconds, const glm::vec3& from);
+    int doses() const { return doses_; }
+    // True the first time for each gas cloud: one cloud is one dose.
+    bool inhale(unsigned cloud) { return inhaled_.insert(cloud).second; }
     void knockOut();
     void carry() { condition_ = GuardCondition::Carried; }
     // Puts an unconscious guard down, its middle at position.
@@ -181,6 +189,8 @@ private:
     GuardPose previous_;
     GuardCondition condition_ = GuardCondition::Awake;
     float drowsyLeft_ = 0.0f;
+    int doses_ = 0;
+    std::set<unsigned> inhaled_; // gas clouds already breathed
     float strikeShown_ = 0.0f; // seconds left of the arm going out
     bool stepped_ = false;
     bool moved_ = false;

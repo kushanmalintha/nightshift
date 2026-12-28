@@ -68,6 +68,26 @@ TEST_CASE("walking swings the legs apart") {
     CHECK(walking[2].transform[3].z < still[2].transform[3].z - 0.1f);
 }
 
+TEST_CASE("a heavy guard is broader than a patrol guard and no taller to speak of") {
+    const auto size = [](const Figure& figure) {
+        glm::vec3 low(100.0f);
+        glm::vec3 high(-100.0f);
+        for (const FigurePart& part : figureParts(figure)) {
+            const auto box = partBounds(part);
+            low = glm::min(low, box.center - box.size * 0.5f);
+            high = glm::max(high, box.center + box.size * 0.5f);
+        }
+        return high - low;
+    };
+    Figure figure = standing();
+    const glm::vec3 patrol = size(figure);
+    figure.heavy = true;
+    const glm::vec3 big = size(figure);
+
+    CHECK(big.x > patrol.x + 0.1f);
+    CHECK(big.y == doctest::Approx(patrol.y).epsilon(0.05));
+}
+
 TEST_CASE("an oriented box is turned, placed and one colour") {
     MeshData mesh;
     const glm::mat4 turned = glm::rotate(glm::translate(glm::mat4(1.0f), {5, 0, 0}),

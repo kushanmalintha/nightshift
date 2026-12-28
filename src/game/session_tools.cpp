@@ -59,7 +59,8 @@ void Session::act(const TickInput& input) {
 void Session::perform(const Interaction& what) {
     const std::size_t i = what.target;
     switch (what.action) {
-    case Action::None: break;
+    case Action::None:
+    case Action::TooStrong: break;
     case Action::SwitchOn:
     case Action::SwitchOff:
     case Action::ThrowBreaker:
@@ -278,8 +279,7 @@ void Session::shootDart() {
         world_.breakLight(*lamp);
         cue(audio::Sound::LampBreak, end);
     } else if (guard) {
-        guards_.guard(*guard).sedate(dart.sleepSeconds);
-        mission_.guardDown();
+        dose(*guard, dart.sleepSeconds, player_.feet());
         cue(audio::Sound::DartHit, end);
     } else if (wall) {
         cue(audio::Sound::DartHit, end);
@@ -314,6 +314,18 @@ void Session::throwGas() {
     cue(audio::Sound::ThrowCoin, player_.eyePosition(1.0f));
 }
 
+void Session::dose(std::size_t guard, float sleepSeconds, const glm::vec3& from) {
+    ai::Guard& target = guards_.guard(guard);
+    if (target.drugged()) {
+        return; // already on the way down
+    }
+    if (target.dose(sleepSeconds, from)) {
+        mission_.guardDown();
+    } else {
+        stillStanding_ = true;
+    }
+}
+
 void Session::updateGas() {
     for (std::size_t i = 0; i < guards_.guards().size(); ++i) {
         const ai::Guard& guard = guards_.guards()[i];
@@ -322,15 +334,16 @@ void Session::updateGas() {
         }
         const glm::vec3 chest =
             guard.capsule().feet + glm::vec3(0.0f, guard.type().height * 0.5f, 0.0f);
-        const bool breathes = std::any_of(
-            world_.gas().begin(), world_.gas().end(), [&](const world::GasCloud& cloud) {
-                // Walls and closed doors keep it out.
-                return glm::distance(cloud.center, chest) <= cloud.radius &&
-                       !world::blockedBetween(world_.solids(), cloud.center, chest);
-            });
-        if (breathes) {
-            guards_.guard(i).sedate(settings_.gadgets.gas.sleepSeconds);
-            mission_.guardDown();
+        const GasSettings& gas = settings_.gadgets.gas;
+        for (const world::GasCloud& cloud : world_.gas()) {
+            // Walls and closed doors keep it out.
+            if (glm::distance(cloud.center, chest) <= cloud.radius &&
+                !world::blockedBetween(world_.solids(), cloud.center, chest) &&
+                guards_.guard(i).inhale(cloud.id)) {
+                // It burst on the floor, below the middle of the cloud.
+                dose(i, gas.sleepSeconds,
+                     cloud.center - glm::vec3(0.0f, gas.riseMetres, 0.0f));
+            }
         }
     }
 }

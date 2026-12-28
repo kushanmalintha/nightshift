@@ -114,6 +114,18 @@ void Guard::sedate(float seconds) {
     }
 }
 
+bool Guard::dose(float sleepSeconds, const glm::vec3& from) {
+    if (out() || drugged()) {
+        return false;
+    }
+    if (++doses_ < type_.dartsToSleep) {
+        call(from);
+        return false;
+    }
+    sedate(sleepSeconds);
+    return true;
+}
+
 void Guard::knockOut() {
     condition_ = GuardCondition::Down;
     brain_ = AlertBrain(type_.timers);
